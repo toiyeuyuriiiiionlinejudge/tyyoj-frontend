@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Code2, Trophy, Clock, Users, Shield, LogIn, LogOut, Info, User, Building2, Newspaper, Server } from 'lucide-react';
+import { Code2, Trophy, Clock, Users, Shield, LogIn, LogOut, Info, User, Building2, Newspaper, Server, Terminal } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { ThemeSwitcher } from './ThemeSwitcher';
@@ -13,6 +13,7 @@ export const Navbar: React.FC = () => {
 
   const baseLinks = [
     { to: '/problems', label: t('nav.problems'), icon: Code2 },
+    { to: '/liveide', label: t('nav.liveide'), icon: Terminal },
     { to: '/submissions', label: t('nav.submissions'), icon: Clock },
     { to: '/status', label: t('nav.status'), icon: Server },
     { to: '/contests', label: t('nav.contests'), icon: Trophy },

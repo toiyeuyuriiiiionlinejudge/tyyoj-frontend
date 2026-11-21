@@ -18,6 +18,7 @@ import { BlogView } from './views/BlogView.tsx';
 import { LoginView } from './views/LoginView.tsx';
 import { AboutView } from './views/AboutView.tsx';
 import { AdminView } from './views/AdminView.tsx';
+import { LiveIdeView } from './views/LiveIdeView.tsx';
 
 export const App: React.FC = () => {
   return (
@@ -43,6 +44,7 @@ export const App: React.FC = () => {
                   <Route path="/blog" element={<BlogView />} />
                   <Route path="/login" element={<LoginView />} />
                   <Route path="/about" element={<AboutView />} />
+                  <Route path="/liveide" element={<LiveIdeView />} />
                   <Route path="/admin" element={<AdminView />} />
                   {/* Catch-all route mapping any other URL to Home */}
                   <Route path="*" element={<Navigate to="/" replace />} />

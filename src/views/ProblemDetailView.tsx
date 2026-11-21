@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Send, ArrowLeft, Clock, HardDrive, Award, Copy, Check, ShieldAlert, Globe, BookOpen, FileText } from 'lucide-react';
+import { Send, ArrowLeft, Clock, HardDrive, Award, Copy, Check, ShieldAlert, Globe, BookOpen, FileText, Play, Terminal, Lock, ChevronDown, ChevronUp } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
@@ -46,6 +46,19 @@ export const ProblemDetailView: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const [copiedSample, setCopiedSample] = useState<string | null>(null);
+  const [customInput, setCustomInput] = useState<string>('10 20');
+  const [isCustomTestOpen, setIsCustomTestOpen] = useState<boolean>(true);
+  const [ideRunning, setIdeRunning] = useState<boolean>(false);
+  const [ideResult, setIdeResult] = useState<{
+    status: string;
+    stdout: string;
+    stderr: string;
+    time_used: number;
+    memory_used: number;
+    applied_time_limit: number;
+    applied_memory_limit: number;
+  } | null>(null);
+  const [ideError, setIdeError] = useState<string | null>(null);
 
   const fetchProblem = useCallback((targetLang: Language) => {
     if (!code) return;
@@ -414,6 +427,131 @@ export const ProblemDetailView: React.FC = () => {
                 {submitting ? t('problem.submitting') : !token ? t('auth.signin') : t('problem.submit_button')}
               </button>
             </form>
+
+            {/* Embedded Live IDE Custom Test Panel */}
+            <div className="mt-6 pt-5 border-t border-slate-200 dark:border-zinc-800">
+              <div
+                onClick={() => setIsCustomTestOpen(!isCustomTestOpen)}
+                className="flex items-center justify-between cursor-pointer select-none py-1"
+              >
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-zinc-200">
+                  <Terminal className="w-4 h-4 text-rose-500" />
+                  <span>{t('ide.custom_test')}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400">
+                    <Lock className="w-3 h-3 text-amber-500" />
+                    {problem.time_limit}s / {Math.ceil(problem.memory_limit / 1024)}MB
+                  </span>
+                  {isCustomTestOpen ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                </div>
+              </div>
+
+              {isCustomTestOpen && (
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400">
+                        {t('ide.stdin')}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setCustomInput('10 20')}
+                        className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                      >
+                        {t('ide.load_sample')}
+                      </button>
+                    </div>
+                    <textarea
+                      value={customInput}
+                      onChange={(e) => setCustomInput(e.target.value)}
+                      rows={3}
+                      placeholder="Input data to feed into program..."
+                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2.5 font-mono text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!code || !sourceCode.trim()) return;
+                        setIdeRunning(true);
+                        setIdeError(null);
+                        try {
+                          const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                          if (token) headers['Authorization'] = `Bearer ${token}`;
+                          const res = await fetch('/api/v2/ide/run', {
+                            method: 'POST',
+                            headers,
+                            body: JSON.stringify({
+                              language,
+                              code: sourceCode,
+                              input: customInput,
+                              problem_code: code,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) {
+                            setIdeError(data.error || 'Execution failed');
+                          } else {
+                            setIdeResult(data);
+                          }
+                        } catch (err: any) {
+                          setIdeError(err.message || 'Execution error');
+                        } finally {
+                          setIdeRunning(false);
+                        }
+                      }}
+                      disabled={ideRunning || !sourceCode.trim() || !token}
+                      className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 disabled:opacity-50 py-2 text-xs font-semibold text-white transition cursor-pointer"
+                    >
+                      <Play className={`w-3.5 h-3.5 ${ideRunning ? 'animate-spin' : ''}`} />
+                      <span>{ideRunning ? t('ide.running') : !token ? t('auth.signin') : t('ide.run')}</span>
+                    </button>
+                    <Link
+                      to="/liveide"
+                      target="_blank"
+                      className="px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium text-slate-600 dark:text-zinc-300 transition"
+                      title="Open Dedicated Live IDE"
+                    >
+                      Full IDE ↗
+                    </Link>
+                  </div>
+
+                  {ideError && (
+                    <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-600 dark:text-rose-400">
+                      {ideError}
+                    </div>
+                  )}
+
+                  {ideResult && (
+                    <div className="p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-slate-700 dark:text-zinc-300">
+                          Verdict: <span className={ideResult.status === 'OK' ? 'text-emerald-500' : 'text-rose-500'}>{ideResult.status}</span>
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {ideResult.time_used.toFixed(2)}s | {(ideResult.memory_used / 1024).toFixed(1)}MB
+                        </span>
+                      </div>
+                      <div className="font-mono text-xs max-h-36 overflow-y-auto p-2 rounded bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+                        {ideResult.stdout ? (
+                          <pre className="text-slate-800 dark:text-zinc-200 whitespace-pre-wrap">{ideResult.stdout}</pre>
+                        ) : (
+                          <span className="text-slate-400 italic">(no stdout)</span>
+                        )}
+                      </div>
+                      {ideResult.stderr && (
+                        <div className="font-mono text-xs max-h-24 overflow-y-auto p-2 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                          <pre className="whitespace-pre-wrap">{ideResult.stderr}</pre>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
