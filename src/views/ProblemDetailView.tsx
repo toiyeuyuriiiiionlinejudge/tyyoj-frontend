@@ -1,30 +1,44 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Send, ArrowLeft, Clock, HardDrive, Award, Copy, Check, ShieldAlert } from 'lucide-react';
+import { Send, ArrowLeft, Clock, HardDrive, Award, Copy, Check, ShieldAlert, Globe, BookOpen, FileText } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { MathMarkdown } from '../components/MathMarkdown';
+import { TranslationModal } from '../components/TranslationModal';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useI18n, Language } from '../context/I18nContext';
 
 interface ProblemDetail {
   code: string;
   name: string;
   description: string;
+  input_format?: string;
+  output_format?: string;
+  constraints?: string;
+  notes?: string;
+  editorial?: string;
   points: number;
   time_limit: number;
   memory_limit: number;
   is_public: boolean;
+  author_id?: number;
+  lang?: string;
+  available_languages?: string[];
+  translations?: Record<string, any>;
 }
 
 export const ProblemDetailView: React.FC = () => {
   const { code } = useParams<{ code: string }>();
-  const { token } = useAuth();
+  const { token, user, hasPermission } = useAuth();
   const { resolvedTheme } = useTheme();
+  const { t, lang: globalLang } = useI18n();
 
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
+  const [activeItemLang, setActiveItemLang] = useState<Language>(globalLang);
+  const [isTranslationModalOpen, setIsTranslationModalOpen] = useState(false);
   const [sourceCode, setSourceCode] = useState('// Enter your solution here\n#include <iostream>\nusing namespace std;\n\nint main() {\n    int a, b;\n    if (cin >> a >> b) {\n        cout << a + b << endl;\n    }\n    return 0;\n}\n');
   const [language, setLanguage] = useState('CPP14');
   const [submitting, setSubmitting] = useState(false);
@@ -33,7 +47,7 @@ export const ProblemDetailView: React.FC = () => {
   const [isForbidden, setIsForbidden] = useState(false);
   const [copiedSample, setCopiedSample] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchProblem = useCallback((targetLang: Language) => {
     if (!code) return;
     setIsForbidden(false);
     setErrorMsg(null);
@@ -41,7 +55,7 @@ export const ProblemDetailView: React.FC = () => {
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    fetch(`/api/v2/problem/${code}`, { headers })
+    fetch(`/api/v2/problem/${code}?lang=${targetLang}`, { headers })
       .then(async (res) => {
         if (res.status === 403 || res.status === 401) {
           setIsForbidden(true);
@@ -52,12 +66,27 @@ export const ProblemDetailView: React.FC = () => {
       .then((d) => {
         if (d && d.data) {
           setProblem(d.data);
+          if (d.data.lang) {
+            setActiveItemLang(d.data.lang as Language);
+          }
         }
       })
       .catch(() => {
         setErrorMsg('Failed to load problem statement');
       });
   }, [code, token]);
+
+  useEffect(() => {
+    fetchProblem(activeItemLang);
+  }, [fetchProblem, activeItemLang]);
+
+  const canTranslate = user && (
+    user.is_superuser ||
+    user.is_staff ||
+    hasPermission('edit_all_problem') ||
+    hasPermission('edit_own_problem') ||
+    (problem && problem.author_id === user.id)
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,10 +170,50 @@ export const ProblemDetailView: React.FC = () => {
 
   return (
     <div className="space-y-6 py-6">
-      <Link to="/problems" className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition">
-        <ArrowLeft className="w-4 h-4" />
-        Back to Problems
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link to="/problems" className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition">
+          <ArrowLeft className="w-4 h-4" />
+          {t('problems.title')}
+        </Link>
+
+        {/* Translation management & Language Switcher */}
+        <div className="flex items-center gap-2">
+          {/* Per-item Language Pills */}
+          <div className="flex items-center p-1 bg-slate-100 dark:bg-zinc-800/80 rounded-xl border border-slate-200 dark:border-zinc-700/60">
+            <button
+              onClick={() => setActiveItemLang('vi')}
+              className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                activeItemLang === 'vi'
+                  ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+              }`}
+            >
+              🇻🇳 Tiếng Việt
+            </button>
+            <button
+              onClick={() => setActiveItemLang('en')}
+              className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                activeItemLang === 'en'
+                  ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+              }`}
+            >
+              🇬🇧 English
+            </button>
+          </div>
+
+          {/* Translation Edit Button */}
+          {canTranslate && (
+            <button
+              onClick={() => setIsTranslationModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700/60 transition shadow-xs cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 text-rose-500" />
+              {t('translations.manage')}
+            </button>
+          )}
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left: Statement with Offline KaTeX MathMarkdown */}
@@ -162,7 +231,7 @@ export const ProblemDetailView: React.FC = () => {
               </span>
               <span className="flex items-center gap-1 text-amber-500 dark:text-amber-400 font-semibold">
                 <Award className="w-3.5 h-3.5" />
-                {problem.points} pts
+                {problem.points} {t('problems.points')}
               </span>
               {!problem.is_public && (
                 <span className="px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-sans font-medium text-[11px]">
@@ -176,13 +245,53 @@ export const ProblemDetailView: React.FC = () => {
             <MathMarkdown content={problem.description} />
           </div>
 
+          {/* Input & Output Format if present */}
+          {(problem.input_format || problem.output_format) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {problem.input_format && (
+                <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm space-y-2">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-rose-500" />
+                    {t('problem.input')}
+                  </h4>
+                  <div className="text-xs text-slate-700 dark:text-zinc-300">
+                    <MathMarkdown content={problem.input_format} />
+                  </div>
+                </div>
+              )}
+              {problem.output_format && (
+                <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm space-y-2">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-rose-500" />
+                    {t('problem.output')}
+                  </h4>
+                  <div className="text-xs text-slate-700 dark:text-zinc-300">
+                    <MathMarkdown content={problem.output_format} />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Constraints if present */}
+          {problem.constraints && (
+            <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm space-y-2">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                {t('problem.constraints')}
+              </h4>
+              <div className="text-xs text-slate-700 dark:text-zinc-300">
+                <MathMarkdown content={problem.constraints} />
+              </div>
+            </div>
+          )}
+
           {/* Sample test cases section */}
           <div className="space-y-4 pt-2">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-zinc-100">Sample Tests</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-zinc-100">{t('problem.samples')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/80 rounded-xl p-4">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">Sample Input</span>
+                  <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">{t('problem.sample_input')}</span>
                   <button
                     onClick={() => handleCopySample("1 2", "sample-in-1")}
                     className="text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition cursor-pointer"
@@ -196,7 +305,7 @@ export const ProblemDetailView: React.FC = () => {
 
               <div className="border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/80 rounded-xl p-4">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">Sample Output</span>
+                  <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">{t('problem.sample_output')}</span>
                   <button
                     onClick={() => handleCopySample("3", "sample-out-1")}
                     className="text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition cursor-pointer"
@@ -209,6 +318,30 @@ export const ProblemDetailView: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Notes & Editorial if present */}
+          {problem.notes && (
+            <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800 rounded-xl p-5 shadow-sm space-y-2">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                {t('translations.notes')}
+              </h4>
+              <div className="text-xs text-slate-700 dark:text-zinc-300">
+                <MathMarkdown content={problem.notes} />
+              </div>
+            </div>
+          )}
+
+          {problem.editorial && (
+            <div className="bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 rounded-xl p-5 shadow-sm space-y-2">
+              <h4 className="text-sm font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-amber-500" />
+                {t('problem.editorial')}
+              </h4>
+              <div className="text-xs text-slate-700 dark:text-zinc-300">
+                <MathMarkdown content={problem.editorial} />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right: Code Editor & Submission Box */}
@@ -216,7 +349,7 @@ export const ProblemDetailView: React.FC = () => {
           <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-6 space-y-4 shadow-sm">
             <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
               <Send className="w-4 h-4 text-rose-500" />
-              Submit Solution
+              {t('problem.submit')}
             </h3>
 
             {submittedId && (
@@ -242,7 +375,7 @@ export const ProblemDetailView: React.FC = () => {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Programming Language</label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">{t('problem.language')}</label>
                 <select
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
@@ -260,7 +393,7 @@ export const ProblemDetailView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Source Code</label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">{t('problem.source_code')}</label>
                 <div className="rounded-xl overflow-hidden border border-slate-300 dark:border-zinc-800 text-sm">
                   <CodeMirror
                     value={sourceCode}
@@ -278,12 +411,25 @@ export const ProblemDetailView: React.FC = () => {
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 transition cursor-pointer"
               >
                 <Send className="w-4 h-4" />
-                {submitting ? 'Evaluating Code...' : !token ? 'Sign In to Submit' : 'Submit Code'}
+                {submitting ? t('problem.submitting') : !token ? t('auth.signin') : t('problem.submit_button')}
               </button>
             </form>
           </div>
         </div>
       </div>
+
+      {/* Translation Management Modal */}
+      {code && (
+        <TranslationModal
+          isOpen={isTranslationModalOpen}
+          onClose={() => setIsTranslationModalOpen(false)}
+          entityType="problem"
+          entityId={code}
+          initialLang={activeItemLang}
+          existingTranslations={problem.translations}
+          onSuccess={() => fetchProblem(activeItemLang)}
+        />
+      )}
     </div>
   );
 };

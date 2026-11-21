@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Trophy, Calendar, Lock, Users, BarChart3, AlertCircle, X, CheckCircle } from 'lucide-react';
+import { Trophy, Calendar, Lock, Users, BarChart3, AlertCircle, X, CheckCircle, Globe } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
+import { TranslationModal } from '../components/TranslationModal';
 import { useAuth } from '../context/AuthContext';
-import { useI18n } from '../context/I18nContext';
+import { useI18n, Language } from '../context/I18nContext';
 
 interface Contest {
   key: string;
@@ -27,8 +28,10 @@ interface Standing {
 
 export const ContestsView: React.FC = () => {
   const { token, user, hasPermission } = useAuth();
-  const { t } = useI18n();
+  const { t, lang: globalLang } = useI18n();
   const [contests, setContests] = useState<Contest[]>([]);
+  const [itemLang, setItemLang] = useState<Language>(globalLang);
+  const [editingContestKey, setEditingContestKey] = useState<string | null>(null);
   const [selectedContest, setSelectedContest] = useState<string | null>(null);
   const [scoreboardData, setScoreboardData] = useState<{
     format: string;
@@ -42,15 +45,20 @@ export const ContestsView: React.FC = () => {
   const [regMsg, setRegMsg] = useState<{ text: string; isError: boolean } | null>(null);
 
   const canRate = hasPermission('rate_contest') || (user && user.is_superuser);
+  const canTranslate = user && (user.is_superuser || user.is_staff || hasPermission('edit_all_contest') || hasPermission('edit_own_contest'));
 
-  useEffect(() => {
-    fetch('/api/v2/contests')
+  const fetchContests = useCallback((targetLang: Language) => {
+    fetch(`/api/v2/contests?lang=${targetLang}`)
       .then((r) => r.json())
       .then((d) => {
         if (d.data) setContests(d.data);
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    fetchContests(itemLang);
+  }, [fetchContests, itemLang]);
 
   const handleOpenScoreboard = async (key: string) => {
     setSelectedContest(key);
@@ -122,12 +130,38 @@ export const ContestsView: React.FC = () => {
 
   return (
     <div className="space-y-6 py-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-          <Trophy className="w-6 h-6 text-amber-500" />
-          Contests &amp; Competitions
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-zinc-400">Participate in scheduled rated rounds, olympiad selections, and virtual simulations</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+            <Trophy className="w-6 h-6 text-amber-500" />
+            {t('contests.title')}
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-zinc-400">{t('contests.subtitle')}</p>
+        </div>
+
+        {/* Language Switcher Pills */}
+        <div className="flex items-center p-1 bg-slate-100 dark:bg-zinc-800/80 rounded-xl border border-slate-200 dark:border-zinc-700/60">
+          <button
+            onClick={() => setItemLang('vi')}
+            className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
+              itemLang === 'vi'
+                ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+            }`}
+          >
+            🇻🇳 Tiếng Việt
+          </button>
+          <button
+            onClick={() => setItemLang('en')}
+            className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
+              itemLang === 'en'
+                ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+            }`}
+          >
+            🇬🇧 English
+          </button>
+        </div>
       </div>
 
       {/* Contest Rules & Information Guide */}
@@ -195,17 +229,27 @@ export const ContestsView: React.FC = () => {
                 {new Date(c.start_time).toLocaleDateString()}
               </span>
               <div className="flex items-center gap-2">
+                {canTranslate && (
+                  <button
+                    onClick={() => setEditingContestKey(c.key)}
+                    className="bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1 cursor-pointer"
+                    title={t('translations.manage')}
+                  >
+                    <Globe className="w-3.5 h-3.5 text-rose-500" />
+                    {t('translations.edit')}
+                  </button>
+                )}
                 <button
                   onClick={() => setRegisteringKey(c.key)}
                   className="bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition active:scale-[0.97] cursor-pointer"
                 >
-                  Register
+                  {t('contests.register')}
                 </button>
                 <button
                   onClick={() => handleOpenScoreboard(c.key)}
                   className="bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition active:scale-[0.97] flex items-center gap-1 cursor-pointer"
                 >
-                  <BarChart3 className="w-3.5 h-3.5" /> Scoreboard
+                  <BarChart3 className="w-3.5 h-3.5" /> {t('contests.scoreboard')}
                 </button>
                 {canRate && (
                   <button
@@ -380,6 +424,17 @@ export const ContestsView: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+      {/* Translation Modal */}
+      {editingContestKey && (
+        <TranslationModal
+          isOpen={!!editingContestKey}
+          onClose={() => setEditingContestKey(null)}
+          entityType="contest"
+          entityId={editingContestKey}
+          initialLang={itemLang}
+          onSuccess={() => fetchContests(itemLang)}
+        />
       )}
     </div>
   );
