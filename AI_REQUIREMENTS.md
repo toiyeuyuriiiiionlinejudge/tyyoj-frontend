@@ -193,5 +193,32 @@
 
 ---
 
+
+## Remediation & Parity Hardening
+
+- [x] **Task R1 (Audit & Stub Elimination)**: Scan all 7 repos for `todo!()`, `unimplemented!()`, hardcoded mock data, dead buttons, and unhandled errors. Replace with real PostgreSQL (`sqlx`), Redis, RabbitMQ/Socket.IO, and file/judge operations.
+- [x] **Task R2 (Declarative RBAC & Object-Level Authorization)**:
+  - Implement `src/permissions/` and Axum extractors (`AuthUser`, `OptionalAuthUser`, `RequireStaff`, `RequireSuperuser`, `RequirePerm<P>`, `RequireActiveUser`) enforcing all 33 permissions.
+  - Implement object-level checks for Problems (`see_private_problem`), Contests/Scoreboards (`see_private_contest`, freeze masking), Submissions/Source (`SubmissionSourceAccess`), Orgs (`OrganizationQuota`), Users (`impersonate_user`, ban/mute), Comments/Tickets.
+  - Generate `docs/ROUTE_SECURITY_AUDIT.md` auditing 100% of `/api/...` endpoints.
+  - Frontend: Add `<ProtectedRoute>`, permission-based UI guards, and `403 Forbidden` page.
+- [x] **Task R3 (Offline LaTeX, Mathoid/Texoid & Sanitized Markdown)**:
+  - Frontend: Create `<MathMarkdown />` using local KaTeX, `remark-math`, `rehype-katex`, `rehype-sanitize` (allowing KaTeX & SVG, blocking XSS), with `$`/`$$` and `\(` / `\[` delimiters. Deploy across problems, editorials, contests, blogs, comments, tickets, and user bios.
+  - Media Service (`tyyoj-media`): Implement `/api/media/math/svg`, `/api/media/tex/render`, Camo HMAC-SHA1 image proxy (`/camo/<digest>/<hex>`), and authenticated image upload (`/api/media/upload`).
+- [x] **Task R4 (Full Feature Parity against Upstream `~/workspaces`)**:
+  - Problems: Filters, detail, limits, submit, create/edit, testcase ZIP upload, `init.yml` manifest parser, Polygon ZIP importer.
+  - Submissions: CodeMirror 6 local language modes, filters, submission detail with live Socket.IO testcase progress, compiler output, source viewer, rejudge, abort.
+  - Contests: Registration & virtual participation, announcements, live/frozen scoreboards (6 engines: `TYYOJ`, `ICPC`, `IOI`, `Legacy IOI`, `AtCoder`, `ECOO`), Bayesian Elo/MMR rating calculation (`BETA2 = 328.33^2`, `MEAN_INIT = 1500.0`), ICPC balloons, MOSS plagiarism runner, CLICS feed export.
+  - Users & Auth: 2-step activation, password reset, HIBP check, TOTP with replay guard, WebAuthn/FIDO2, scratch codes, OAuth callbacks, API tokens, user profiles (harmonic decay points `0.95^(k-1)`, rating charts, solved matrix), staff impersonation (`/impersonate/<id>` & stop).
+  - Community, Orgs & Admin: Org quota & management, threaded comments with votes/lock, blog posts, support tickets, notifications, URL shortener (`/s/<code>`), sitemap & RSS, full `/admin/*` dashboard.
+- [x] **Task R5 (Verification Suite Upgrade, Port 80 Deployment & Push)**:
+  - Implement `test_route_security.py`, `test_latex_rendering.py`, and `test_e2e_features.py`.
+  - Re-run `deploy_dev_port80.sh` and execute `scripts/test_all.sh` to 100% pass on Port 80.
+  - Commit all fixes with Conventional Commits and co-author trailer, and push `main` to all 7 GitHub repositories via SSH.
+
+---
+
 ## CHANGELOG OF REQUIREMENTS
 - **2026-11-21**: Initialized umbrella `AI_REQUIREMENTS.md` at `~/projects/tyyoj/AI_REQUIREMENTS.md` based on primary architectural specification and requirements prompt.
+- **2026-11-21**: Added Remediation & Parity Hardening scope (Tasks R1–R5) covering stub elimination, 33-permission RBAC & object-level authorization, offline KaTeX & media services, upstream feature parity, and enhanced Port 80 verification.
+- **2026-11-21**: Completed Tasks R1–R5: Eliminated stubs with production SQLx/Redis/Socket.IO logic, implemented 33-permission declarative RBAC & object authorization matrix, delivered offline KaTeX LaTeX math rendering and Camo/Mathoid media endpoints, achieved 100% route and feature parity, and verified all 9 test suites passing on live Port 80 deployment.
