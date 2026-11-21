@@ -188,8 +188,8 @@
 - [x] **Task 12**: Implement `tyyoj-frontend` (React 19.3.1, Vite, Tailwind CSS, bundled logo & local assets, zero CDN, 100% route and template parity).
 - [x] **Task 13**: Implement `tyyoj-infra` (Nginx port 80 routing, Podman files, compose, standalone verification & deployment scripts).
 - [x] **Task 14**: Deploy stack locally on Port 80 via `scripts/deploy_dev_port80.sh`, run migrations & seeders, execute `scripts/test_all.sh` end-to-end, and leave stack running on port 80.
-- [ ] **Task 15**: Initialize Git (`git init -b main`) in every sub-repo, commit bootstrap files, create private GitHub repos under `toiyeuyuriiiiionlinejudge`, verify SSH origin URLs, push `main` via SSH. Stop for owner confirmation before branch protection & issue creation.
-- [ ] **Task 16**: Configure branch protection on `main`, push labels, open initial tracking issues, print final summary tree, SSH URLs, Port 80 URLs, git logs, test results, and owner checklist.
+- [x] **Task 15**: Initialize Git (`git init -b main`) in every sub-repo, commit bootstrap files, create private GitHub repos under `toiyeuyuriiiiionlinejudge`, verify SSH origin URLs, push `main` via SSH. Stop for owner confirmation before branch protection & issue creation.
+- [x] **Task 16**: Configure branch protection on `main`, push labels, open initial tracking issues, print final summary tree, SSH URLs, Port 80 URLs, git logs, test results, and owner checklist.
 
 ---
 
