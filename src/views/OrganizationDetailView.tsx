@@ -148,6 +148,12 @@ export const OrganizationDetailView: React.FC = () => {
     is_rated: true,
   });
 
+  const isStaff = Boolean(user?.is_staff || user?.is_superuser);
+  const canViewOrgResources = Boolean(
+    org && (org.is_member || org.is_org_admin || isStaff)
+  );
+  const canManage = Boolean(org?.is_org_admin || isStaff);
+
   const notify = (msg: string, err = false) => {
     setToast({ msg, err });
     setTimeout(() => setToast(null), 3500);
@@ -204,6 +210,7 @@ export const OrganizationDetailView: React.FC = () => {
   const loadTabData = useCallback(
     async (tab: OrgTab) => {
       if (!slug) return;
+      if (tab !== 'home' && !canViewOrgResources) return;
       try {
         if (tab === 'home') {
           const res = await fetch(`/api/v2/organization/${slug}/blogs?lang=${itemLang}`, {
@@ -250,7 +257,7 @@ export const OrganizationDetailView: React.FC = () => {
         // Ignore transient tab fetch failures so the workspace shell remains interactive
       }
     },
-    [slug, itemLang, getHeaders]
+    [slug, itemLang, getHeaders, canViewOrgResources]
   );
 
   useEffect(() => {
@@ -258,8 +265,12 @@ export const OrganizationDetailView: React.FC = () => {
   }, [loadOrganization]);
 
   useEffect(() => {
+    if (!canViewOrgResources && activeTab !== 'home') {
+      setActiveTab('home');
+      return;
+    }
     loadTabData(activeTab);
-  }, [activeTab, loadTabData]);
+  }, [activeTab, canViewOrgResources, loadTabData]);
 
   const loadRequests = async () => {
     if (!slug || !token) return;
@@ -297,8 +308,12 @@ export const OrganizationDetailView: React.FC = () => {
     const d = await res.json();
     if (res.ok) {
       notify(d.message || 'Left organization');
+      setMembers([]);
+      setProblems([]);
+      setContests([]);
+      setSubmissions([]);
+      setActiveTab('home');
       loadOrganization();
-      if (activeTab === 'users') loadTabData('users');
     } else {
       notify(d.error || 'Cannot leave organization', true);
     }
@@ -331,8 +346,6 @@ export const OrganizationDetailView: React.FC = () => {
   }
 
   const logoSrc = org.logo_override_image?.trim() || '/logo.webp';
-  const isStaff = Boolean(user?.is_staff || user?.is_superuser);
-  const canManage = org.is_org_admin || isStaff;
   const remainingCredit =
     org.paid_credit != null && org.current_consumed_credit != null
       ? org.paid_credit - org.current_consumed_credit
@@ -445,35 +458,37 @@ export const OrganizationDetailView: React.FC = () => {
           </div>
         </div>
 
-        {/* 6 Sub-Navigation Tabs */}
-        <div className="flex items-center gap-1.5 border-t border-slate-200 dark:border-zinc-800 pt-4 overflow-x-auto">
-          {[
-            { key: 'home' as OrgTab, label: t('orgs.tab_home'), icon: Home },
-            { key: 'users' as OrgTab, label: t('orgs.tab_users'), icon: Users },
-            { key: 'problems' as OrgTab, label: t('orgs.tab_problems'), icon: Code2 },
-            { key: 'contests' as OrgTab, label: t('orgs.tab_contests'), icon: Trophy },
-            { key: 'submissions' as OrgTab, label: t('orgs.tab_submissions'), icon: Send },
-            { key: 'tags' as OrgTab, label: t('orgs.tab_tags'), icon: Tag },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setActiveTab(tab.key)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                    : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Sub-Navigation Tabs: visible strictly to approved members, org admins, and site staff */}
+        {canViewOrgResources && (
+          <div className="flex items-center gap-1.5 border-t border-slate-200 dark:border-zinc-800 pt-4 overflow-x-auto">
+            {[
+              { key: 'home' as OrgTab, label: t('orgs.tab_home'), icon: Home },
+              { key: 'users' as OrgTab, label: t('orgs.tab_users'), icon: Users },
+              { key: 'problems' as OrgTab, label: t('orgs.tab_problems'), icon: Code2 },
+              { key: 'contests' as OrgTab, label: t('orgs.tab_contests'), icon: Trophy },
+              { key: 'submissions' as OrgTab, label: t('orgs.tab_submissions'), icon: Send },
+              ...(canManage ? [{ key: 'tags' as OrgTab, label: t('orgs.tab_tags'), icon: Tag }] : []),
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                      : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* TAB 1: HOME (2-Column Layout) */}
@@ -684,41 +699,43 @@ export const OrganizationDetailView: React.FC = () => {
               )}
             </div>
 
-            {/* NEW PROBLEMS Card */}
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-3 shadow-sm">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
-                {t('orgs.new_problems')}
-              </h3>
-              {(org.recent_problems ?? []).length === 0 ? (
-                <div className="text-xs text-slate-400 italic">No problems linked yet.</div>
-              ) : (
-                <div className="space-y-2.5">
-                  {(org.recent_problems ?? []).map((p) => (
-                    <Link
-                      key={p.code}
-                      to={`/problem/${p.code}`}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-100 dark:border-zinc-800 hover:border-rose-500/40 transition"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
-                          {p.name}
+            {/* NEW PROBLEMS Card (members/org admins/staff only) */}
+            {canViewOrgResources && (
+              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-3 shadow-sm">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+                  {t('orgs.new_problems')}
+                </h3>
+                {(org.recent_problems ?? []).length === 0 ? (
+                  <div className="text-xs text-slate-400 italic">No problems linked yet.</div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {(org.recent_problems ?? []).map((p) => (
+                      <Link
+                        key={p.code}
+                        to={`/problem/${p.code}`}
+                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-100 dark:border-zinc-800 hover:border-rose-500/40 transition"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
+                            {p.name}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400">
+                            {p.code} • {new Date(p.created_at).toLocaleDateString()}
+                          </div>
                         </div>
-                        <div className="text-[10px] font-mono text-slate-400">
-                          {p.code} • {new Date(p.created_at).toLocaleDateString()}
-                        </div>
-                      </div>
-                      <StarDifficulty value={p.difficulty ?? 1} showLabel={false} />
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
+                        <StarDifficulty value={p.difficulty ?? 1} showLabel={false} />
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* TAB 2: USERS */}
-      {activeTab === 'users' && (
+      {canViewOrgResources && activeTab === 'users' && (
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase">
@@ -786,7 +803,7 @@ export const OrganizationDetailView: React.FC = () => {
       )}
 
       {/* TAB 3: PROBLEMS LIST */}
-      {activeTab === 'problems' && (
+      {canViewOrgResources && activeTab === 'problems' && (
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase">
@@ -839,7 +856,7 @@ export const OrganizationDetailView: React.FC = () => {
       )}
 
       {/* TAB 4: CONTESTS LIST */}
-      {activeTab === 'contests' && (
+      {canViewOrgResources && activeTab === 'contests' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {contests.length === 0 ? (
             <div className="col-span-2 py-10 text-center text-sm text-slate-400 italic">
@@ -879,7 +896,7 @@ export const OrganizationDetailView: React.FC = () => {
       )}
 
       {/* TAB 5: SUBMISSIONS */}
-      {activeTab === 'submissions' && (
+      {canViewOrgResources && activeTab === 'submissions' && (
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase">
@@ -929,7 +946,7 @@ export const OrganizationDetailView: React.FC = () => {
       )}
 
       {/* TAB 6: MANAGE TAGS */}
-      {activeTab === 'tags' && (
+      {canViewOrgResources && canManage && activeTab === 'tags' && (
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-sm">
           <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
             <Tag className="w-4 h-4 text-rose-500" />
