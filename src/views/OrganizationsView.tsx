@@ -16,7 +16,7 @@ import {
 import { TranslationModal } from '../components/TranslationModal';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { useAuth } from '../context/AuthContext';
-import { useI18n, Language } from '../context/I18nContext';
+import { useI18n } from '../context/I18nContext';
 
 interface OrganizationItem {
   id: number;
@@ -41,7 +41,6 @@ export const OrganizationsView: React.FC = () => {
   const { token, user } = useAuth();
   const { t, lang: globalLang } = useI18n();
   const [orgs, setOrgs] = useState<OrganizationItem[]>([]);
-  const [itemLang, setItemLang] = useState<Language>(globalLang);
   const [search, setSearch] = useState('');
   const [editingOrgSlug, setEditingOrgSlug] = useState<string | null>(null);
   const [joiningSlug, setJoiningSlug] = useState<string | null>(null);
@@ -51,7 +50,7 @@ export const OrganizationsView: React.FC = () => {
   const canTranslate = Boolean(user && (user.is_superuser || user.is_staff));
 
   const fetchOrgs = useCallback(
-    (targetLang: Language, query: string) => {
+    (targetLang: 'vi' | 'en', query: string) => {
       setLoading(true);
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -70,8 +69,8 @@ export const OrganizationsView: React.FC = () => {
   );
 
   useEffect(() => {
-    fetchOrgs(itemLang, search);
-  }, [fetchOrgs, itemLang, search]);
+    fetchOrgs(globalLang, search);
+  }, [fetchOrgs, globalLang, search]);
 
   const handleQuickJoin = async (org: OrganizationItem) => {
     if (!token) return;
@@ -89,7 +88,7 @@ export const OrganizationsView: React.FC = () => {
       if (res.ok) {
         setToastMsg(d.message || 'Success');
         setTimeout(() => setToastMsg(null), 3000);
-        fetchOrgs(itemLang, search);
+        fetchOrgs(globalLang, search);
       } else {
         setToastMsg(d.error || 'Failed to join');
         setTimeout(() => setToastMsg(null), 3500);
@@ -122,29 +121,6 @@ export const OrganizationsView: React.FC = () => {
               placeholder="Search organizations..."
               className="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
             />
-          </div>
-
-          <div className="flex items-center p-1 bg-slate-100 dark:bg-zinc-800/80 rounded-xl border border-slate-200 dark:border-zinc-700/60">
-            <button
-              onClick={() => setItemLang('vi')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                itemLang === 'vi'
-                  ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-              }`}
-            >
-              Tiếng Việt
-            </button>
-            <button
-              onClick={() => setItemLang('en')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                itemLang === 'en'
-                  ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-              }`}
-            >
-              English
-            </button>
           </div>
         </div>
       </div>
@@ -323,8 +299,8 @@ export const OrganizationsView: React.FC = () => {
           onClose={() => setEditingOrgSlug(null)}
           entityType="organization"
           entityId={editingOrgSlug}
-          initialLang={itemLang}
-          onSuccess={() => fetchOrgs(itemLang, search)}
+          initialLang={globalLang}
+          onSuccess={() => fetchOrgs(globalLang, search)}
         />
       )}
     </div>

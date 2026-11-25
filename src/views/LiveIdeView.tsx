@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
-import { oneDark } from '@codemirror/theme-one-dark';
 import { Play, RotateCcw, Copy, Check, Clock, Cpu, Terminal, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useI18n } from '../context/I18nContext';
+import { getCodeMirrorTheme } from '../utils/editorThemes';
 
 const DEFAULT_CODE_TEMPLATES: Record<string, string> = {
   CPP14: `#include <iostream>
@@ -83,15 +83,26 @@ public class Main {
 };
 
 export const LiveIdeView: React.FC = () => {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { resolvedTheme } = useTheme();
   const { t } = useI18n();
 
-  const [language, setLanguage] = useState<string>('CPP14');
-  const [code, setCode] = useState<string>(DEFAULT_CODE_TEMPLATES.CPP14);
+  const initialLang = user?.default_language && DEFAULT_CODE_TEMPLATES[user.default_language]
+    ? user.default_language
+    : 'CPP14';
+  const [language, setLanguage] = useState<string>(initialLang);
+  const [code, setCode] = useState<string>(DEFAULT_CODE_TEMPLATES[initialLang] || DEFAULT_CODE_TEMPLATES.CPP14);
   const [stdin, setStdin] = useState<string>('12 30');
   const [timeLimit, setTimeLimit] = useState<number>(2.0);
   const [memoryLimit, setMemoryLimit] = useState<number>(256);
+
+  useEffect(() => {
+    const def = user?.default_language;
+    if (def && DEFAULT_CODE_TEMPLATES[def] && Object.values(DEFAULT_CODE_TEMPLATES).includes(code)) {
+      setLanguage(def);
+      setCode(DEFAULT_CODE_TEMPLATES[def]);
+    }
+  }, [user?.default_language]);
 
   const [running, setRunning] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -295,7 +306,7 @@ export const LiveIdeView: React.FC = () => {
             <CodeMirror
               value={code}
               height="520px"
-              theme={resolvedTheme === 'dark' ? oneDark : 'light'}
+              theme={getCodeMirrorTheme(user?.ace_theme, resolvedTheme)}
               extensions={getLanguageExtension()}
               onChange={(val) => setCode(val)}
             />

@@ -31,7 +31,6 @@ export const ContestsView: React.FC = () => {
   const { token, user, hasPermission } = useAuth();
   const { t, lang: globalLang } = useI18n();
   const [contests, setContests] = useState<Contest[]>([]);
-  const [itemLang, setItemLang] = useState<Language>(globalLang);
   const [editingContestKey, setEditingContestKey] = useState<string | null>(null);
   const [selectedContest, setSelectedContest] = useState<string | null>(null);
   const [scoreboardData, setScoreboardData] = useState<{
@@ -58,8 +57,8 @@ export const ContestsView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    fetchContests(itemLang);
-  }, [fetchContests, itemLang]);
+    fetchContests(globalLang);
+  }, [fetchContests, globalLang]);
 
   const handleOpenScoreboard = async (key: string) => {
     setSelectedContest(key);
@@ -138,30 +137,6 @@ export const ContestsView: React.FC = () => {
             {t('contests.title')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-zinc-400">{t('contests.subtitle')}</p>
-        </div>
-
-        {/* Language Switcher Pills */}
-        <div className="flex items-center p-1 bg-slate-100 dark:bg-zinc-800/80 rounded-xl border border-slate-200 dark:border-zinc-700/60">
-          <button
-            onClick={() => setItemLang('vi')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-              itemLang === 'vi'
-                ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-            }`}
-          >
-            🇻🇳 Tiếng Việt
-          </button>
-          <button
-            onClick={() => setItemLang('en')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-              itemLang === 'en'
-                ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-            }`}
-          >
-            🇬🇧 English
-          </button>
         </div>
       </div>
 
@@ -438,8 +413,8 @@ export const ContestsView: React.FC = () => {
           onClose={() => setEditingContestKey(null)}
           entityType="contest"
           entityId={editingContestKey}
-          initialLang={itemLang}
-          onSuccess={() => fetchContests(itemLang)}
+          initialLang={globalLang}
+          onSuccess={() => fetchContests(globalLang)}
         />
       )}
     </div>

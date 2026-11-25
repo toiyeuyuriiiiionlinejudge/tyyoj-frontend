@@ -1,10 +1,8 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Code2, Trophy, Clock, Users, Shield, LogIn, LogOut, Info, User, Building2, Newspaper, Server, Terminal } from 'lucide-react';
+import { Code2, Trophy, Clock, Users, Shield, LogIn, LogOut, Info, User, Building2, Newspaper, Server, Terminal, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
-import { ThemeSwitcher } from './ThemeSwitcher';
-import { LanguageSwitcher } from './LanguageSwitcher';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
@@ -66,11 +64,8 @@ export const Navbar: React.FC = () => {
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <LanguageSwitcher />
-          <ThemeSwitcher />
-
           {token && user ? (
-            <div className="flex items-center gap-3 pl-1 border-l border-slate-200 dark:border-zinc-800">
+            <div className="flex items-center gap-3">
               <Link
                 to={`/user/${user.username}`}
                 className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-400 transition"
@@ -82,6 +77,18 @@ export const Navbar: React.FC = () => {
                 ) : user.is_staff ? (
                   <span className="px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px]">Staff</span>
                 ) : null}
+              </Link>
+              <Link
+                to="/settings"
+                className={`inline-flex items-center gap-1 text-xs font-medium transition ${
+                  location.pathname.startsWith('/settings')
+                    ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                    : 'text-slate-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400'
+                }`}
+                title={t('nav.settings')}
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{t('nav.settings')}</span>
               </Link>
               <button
                 onClick={logout}

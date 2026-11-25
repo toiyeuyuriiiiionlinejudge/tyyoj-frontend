@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { User, Award, Calendar, Check, AlertCircle, Sun, Moon, Monitor, Edit3, CheckCircle2, Languages, Clock, Code2 } from 'lucide-react';
+import { User, Award, Calendar, Check, AlertCircle, Edit3, CheckCircle2, Clock, Code2, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme, ThemeMode } from '../context/ThemeContext';
-import { useI18n, Language } from '../context/I18nContext';
+import { useI18n } from '../context/I18nContext';
 import { MathMarkdown } from '../components/MathMarkdown';
 
 interface RecentSubmission {
@@ -39,8 +38,7 @@ interface UserProfileData {
 export const ProfileView: React.FC = () => {
   const { username } = useParams<{ username: string }>();
   const { user: currentUser, token, refreshUser } = useAuth();
-  const { theme, setTheme } = useTheme();
-  const { lang, setLang, t } = useI18n();
+  const { t } = useI18n();
 
   const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,40 +80,6 @@ export const ProfileView: React.FC = () => {
         setLoading(false);
       });
   }, [username, token, t]);
-
-  const handleThemeChange = async (newTheme: ThemeMode) => {
-    setTheme(newTheme);
-    if (isSelf && token) {
-      try {
-        await fetch('/api/v2/auth/me', {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ site_theme: newTheme }),
-        });
-        await refreshUser();
-      } catch (_) {}
-    }
-  };
-
-  const handleLangChange = async (newLang: Language) => {
-    setLang(newLang);
-    if (isSelf && token) {
-      try {
-        await fetch('/api/v2/auth/me', {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ language: newLang }),
-        });
-        await refreshUser();
-      } catch (_) {}
-    }
-  };
 
   const handleSaveAbout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,9 +173,13 @@ export const ProfileView: React.FC = () => {
           </div>
 
           {isSelf && (
-            <div className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
-              {t('profile.title')} ({t('nav.profile')})
-            </div>
+            <Link
+              to="/settings"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/10 hover:text-rose-600 text-slate-700 dark:text-slate-200 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 transition"
+            >
+              <Settings className="w-3.5 h-3.5 text-rose-500" />
+              <span>{t('nav.settings')}</span>
+            </Link>
           )}
         </div>
 
@@ -391,75 +359,6 @@ export const ProfileView: React.FC = () => {
           </div>
         )}
       </div>
-
-      {/* Account Settings if Self */}
-      {isSelf && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Theme Settings */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-6 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
-              <Sun className="w-4 h-4 text-rose-500" />
-              {t('profile.theme_settings')}
-            </h2>
-            <div className="grid grid-cols-3 gap-2 mt-4">
-              {[
-                { mode: 'light' as ThemeMode, label: 'Light', icon: Sun },
-                { mode: 'dark' as ThemeMode, label: 'Dark', icon: Moon },
-                { mode: 'system' as ThemeMode, label: 'System', icon: Monitor },
-              ].map((opt) => {
-                const Icon = opt.icon;
-                const isSelected = theme === opt.mode;
-                return (
-                  <button
-                    key={opt.mode}
-                    type="button"
-                    onClick={() => handleThemeChange(opt.mode)}
-                    className={`flex flex-col items-center gap-2 p-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
-                      isSelected
-                        ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Language Settings */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-6 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
-              <Languages className="w-4 h-4 text-rose-500" />
-              {t('profile.lang_settings')}
-            </h2>
-            <div className="grid grid-cols-2 gap-3 mt-4">
-              {[
-                { code: 'vi' as Language, label: 'Tiếng Việt', sub: 'Vietnamese' },
-                { code: 'en' as Language, label: 'English', sub: 'Tiếng Anh' },
-              ].map((opt) => {
-                const isSelected = lang === opt.code;
-                return (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    onClick={() => handleLangChange(opt.code)}
-                    className={`flex flex-col items-center gap-1 p-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
-                      isSelected
-                        ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                    }`}
-                  >
-                    <span className="font-bold text-sm">{opt.label}</span>
-                    <span className="text-[11px] font-normal text-slate-400 dark:text-slate-500">{opt.sub}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

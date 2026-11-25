@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext.tsx';
-import { ThemeProvider } from './context/ThemeContext.tsx';
+import { AuthProvider, useAuth } from './context/AuthContext.tsx';
+import { ThemeProvider, useTheme, ThemeMode } from './context/ThemeContext.tsx';
 import { LanguageProvider } from './context/I18nContext.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { Footer } from './components/Footer.tsx';
+import { CustomScriptExecutor } from './components/CustomScriptExecutor.tsx';
 import { HomeView } from './views/HomeView.tsx';
 import { ProblemsView } from './views/ProblemsView.tsx';
 import { ProblemDetailView } from './views/ProblemDetailView.tsx';
@@ -13,6 +14,7 @@ import { JudgeStatusView } from './views/JudgeStatusView.tsx';
 import { ContestsView } from './views/ContestsView.tsx';
 import { UsersView } from './views/UsersView.tsx';
 import { ProfileView } from './views/ProfileView.tsx';
+import { SettingsView } from './views/SettingsView.tsx';
 import { OrganizationsView } from './views/OrganizationsView.tsx';
 import { OrganizationDetailView } from './views/OrganizationDetailView.tsx';
 import { BlogView } from './views/BlogView.tsx';
@@ -23,12 +25,28 @@ import { LiveIdeView } from './views/LiveIdeView.tsx';
 import { ProblemDataEditorView } from './views/ProblemDataEditorView.tsx';
 import { ProtectedRoute } from './components/ProtectedRoute.tsx';
 
+const UserPreferencesSync: React.FC = () => {
+  const { user } = useAuth();
+  const { setTheme } = useTheme();
+
+  useEffect(() => {
+    const t = user?.site_theme;
+    if (t === 'light' || t === 'dark' || t === 'system') {
+      setTheme(t as ThemeMode);
+    }
+  }, [user?.site_theme]);
+
+  return null;
+};
+
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
       <AuthProvider>
         <LanguageProvider>
+          <UserPreferencesSync />
           <BrowserRouter>
+            <CustomScriptExecutor />
             <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
               <Navbar />
               <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -43,6 +61,14 @@ export const App: React.FC = () => {
                   <Route path="/rankings" element={<UsersView />} />
                   <Route path="/users" element={<UsersView />} />
                   <Route path="/user/:username" element={<ProfileView />} />
+                  <Route
+                    path="/settings"
+                    element={
+                      <ProtectedRoute>
+                        <SettingsView />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route path="/organizations" element={<OrganizationsView />} />
                   <Route path="/organization/:slug" element={<OrganizationDetailView />} />
                   <Route path="/organizations/:slug" element={<OrganizationDetailView />} />

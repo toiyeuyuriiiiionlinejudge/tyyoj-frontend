@@ -5,7 +5,7 @@ export type Language = 'vi' | 'en';
 
 export interface I18nContextType {
   lang: Language;
-  setLang: (lang: Language) => void;
+  setLang: (lang: Language, persistRemote?: boolean) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
 }
 
@@ -456,6 +456,37 @@ const translations: Record<Language, Record<string, string>> = {
     'orgs.save': 'Lưu',
     'orgs.save_add': 'Lưu & thêm mới',
     'orgs.save_continue': 'Lưu & tiếp tục sửa',
+
+    // Settings
+    'settings.title': 'Cài Đặt Tài Khoản',
+    'settings.subtitle': 'Tùy chỉnh giao diện, ngôn ngữ, trình soạn thảo code, script cá nhân và bảo mật',
+    'settings.save_btn': 'Lưu cài đặt',
+    'settings.saving': 'Đang lưu...',
+    'settings.saved': 'Đã lưu cài đặt thành công!',
+    'settings.tab_appearance': 'Giao diện & Ngôn ngữ',
+    'settings.tab_profile': 'Hồ sơ & Tùy chọn',
+    'settings.tab_script': 'Script tự định nghĩa',
+    'settings.tab_security': 'Bảo mật & API',
+    'settings.language_label': 'Ngôn ngữ giao diện & nội dung',
+    'settings.site_theme_label': 'Giao diện trang (Light / Dark / System)',
+    'settings.ace_theme_label': 'Giao diện trình soạn thảo CodeMirror',
+    'settings.math_engine_label': 'Bộ kết xuất công thức toán',
+    'settings.about_label': 'Giới thiệu bản thân (Markdown & LaTeX)',
+    'settings.default_lang_label': 'Ngôn ngữ lập trình mặc định',
+    'settings.timezone_label': 'Múi giờ',
+    'settings.primary_org_label': 'Tổ chức chính hiển thị',
+    'settings.script_enable': 'Kích hoạt script tự định nghĩa',
+    'settings.script_warning_title': 'Lưu ý bảo mật cho Custom Script',
+    'settings.script_warning_body': 'Đoạn JavaScript này chỉ thực thi trong phiên trình duyệt đã đăng nhập của chính bạn và tự động bị vô hiệu hóa tại các trang nhạy cảm (/admin, /settings, /login, /register).',
+    'settings.change_password': 'Đổi mật khẩu',
+    'settings.current_password': 'Mật khẩu hiện tại',
+    'settings.new_password': 'Mật khẩu mới',
+    'settings.update_password_btn': 'Cập nhật mật khẩu',
+    'settings.pwd_updated': 'Đã cập nhật mật khẩu thành công.',
+    'settings.totp_title': 'Xác thực hai lớp (TOTP 2FA)',
+    'settings.totp_setup_btn': 'Thiết lập TOTP',
+    'settings.webauthn_title': 'Khóa bảo mật WebAuthn / FIDO2',
+    'settings.tokens_title': 'API Bearer Tokens (tyyoj_...)',
   },
   en: {
     // Nav
@@ -903,6 +934,37 @@ const translations: Record<Language, Record<string, string>> = {
     'orgs.save': 'Save',
     'orgs.save_add': 'Save and add another',
     'orgs.save_continue': 'Save and continue editing',
+
+    // Settings
+    'settings.title': 'Account Settings',
+    'settings.subtitle': 'Customize appearance, language, code editor theme, user script, and security controls',
+    'settings.save_btn': 'Save Settings',
+    'settings.saving': 'Saving...',
+    'settings.saved': 'Settings saved successfully!',
+    'settings.tab_appearance': 'Appearance & Language',
+    'settings.tab_profile': 'Profile & Preferences',
+    'settings.tab_script': 'Custom User Script',
+    'settings.tab_security': 'Security & API Tokens',
+    'settings.language_label': 'Interface & Content Language',
+    'settings.site_theme_label': 'Site Theme (Light / Dark / System)',
+    'settings.ace_theme_label': 'Code Editor Theme',
+    'settings.math_engine_label': 'Math Rendering Engine',
+    'settings.about_label': 'Bio / About (Markdown & LaTeX)',
+    'settings.default_lang_label': 'Default Submission Language',
+    'settings.timezone_label': 'Timezone',
+    'settings.primary_org_label': 'Primary Organization Badge',
+    'settings.script_enable': 'Enable custom user script',
+    'settings.script_warning_title': 'Custom Script Security Notice',
+    'settings.script_warning_body': 'This JavaScript executes strictly inside your own authenticated browser session and is automatically disabled on sensitive routes (/admin, /settings, /login, /register).',
+    'settings.change_password': 'Change Password',
+    'settings.current_password': 'Current Password',
+    'settings.new_password': 'New Password',
+    'settings.update_password_btn': 'Update Password',
+    'settings.pwd_updated': 'Password updated successfully.',
+    'settings.totp_title': 'Two-Factor Authentication (TOTP 2FA)',
+    'settings.totp_setup_btn': 'Set Up TOTP',
+    'settings.webauthn_title': 'WebAuthn / Security Keys',
+    'settings.tokens_title': 'API Bearer Tokens (tyyoj_...)',
   },
 };
 
@@ -916,12 +978,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return 'vi';
   });
 
-  const setLang = (newLang: Language) => {
+  const setLang = (newLang: Language, persistRemote = true) => {
     setLangState(newLang);
     localStorage.setItem('tyyoj-lang', newLang);
 
-    // Sync to backend user profile if authenticated
-    if (token) {
+    if (persistRemote && token) {
       fetch('/api/v2/auth/me', {
         method: 'PATCH',
         headers: {

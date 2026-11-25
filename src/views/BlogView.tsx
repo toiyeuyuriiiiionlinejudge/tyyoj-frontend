@@ -21,11 +21,10 @@ export const BlogView: React.FC = () => {
   const { token, user, hasPermission } = useAuth();
   const { t, lang: globalLang } = useI18n();
   const [blogs, setBlogs] = useState<BlogPost[]>([]);
-  const [itemLang, setItemLang] = useState<Language>(globalLang);
   const [editingBlogSlug, setEditingBlogSlug] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchBlogs = useCallback((targetLang: Language) => {
+  const fetchBlogs = useCallback((targetLang: 'vi' | 'en') => {
     setLoading(true);
     fetch(`/api/v2/blogs?lang=${targetLang}`)
       .then((r) => r.json())
@@ -37,8 +36,8 @@ export const BlogView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    fetchBlogs(itemLang);
-  }, [fetchBlogs, itemLang]);
+    fetchBlogs(globalLang);
+  }, [fetchBlogs, globalLang]);
 
   return (
     <div className="space-y-6 py-6 max-w-5xl mx-auto">
@@ -51,30 +50,6 @@ export const BlogView: React.FC = () => {
           <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
             {t('blog.subtitle')}
           </p>
-        </div>
-
-        {/* Language Switcher Pills */}
-        <div className="flex items-center p-1 bg-slate-100 dark:bg-zinc-800/80 rounded-xl border border-slate-200 dark:border-zinc-700/60">
-          <button
-            onClick={() => setItemLang('vi')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-              itemLang === 'vi'
-                ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-            }`}
-          >
-            🇻🇳 Tiếng Việt
-          </button>
-          <button
-            onClick={() => setItemLang('en')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-              itemLang === 'en'
-                ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-            }`}
-          >
-            🇬🇧 English
-          </button>
         </div>
       </div>
 
@@ -162,8 +137,8 @@ export const BlogView: React.FC = () => {
           onClose={() => setEditingBlogSlug(null)}
           entityType="blog"
           entityId={editingBlogSlug}
-          initialLang={itemLang}
-          onSuccess={() => fetchBlogs(itemLang)}
+          initialLang={globalLang}
+          onSuccess={() => fetchBlogs(globalLang)}
         />
       )}
     </div>

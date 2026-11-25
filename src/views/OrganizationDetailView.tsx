@@ -79,7 +79,6 @@ export const OrganizationDetailView: React.FC = () => {
   const { token, user } = useAuth();
   const { t, lang: globalLang } = useI18n();
 
-  const [itemLang, setItemLang] = useState<Language>(globalLang);
   const [org, setOrg] = useState<OrgDetailData | null>(null);
   const [activeTab, setActiveTab] = useState<OrgTab>('home');
   const [loading, setLoading] = useState(true);
@@ -174,7 +173,7 @@ export const OrganizationDetailView: React.FC = () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/v2/organization/${slug}?lang=${itemLang}`, {
+      const res = await fetch(`/api/v2/organization/${slug}?lang=${globalLang}`, {
         headers: getHeaders(false),
       });
       const json = await res.json();
@@ -205,7 +204,7 @@ export const OrganizationDetailView: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [slug, itemLang, getHeaders]);
+  }, [slug, globalLang, getHeaders]);
 
   const loadTabData = useCallback(
     async (tab: OrgTab) => {
@@ -213,7 +212,7 @@ export const OrganizationDetailView: React.FC = () => {
       if (tab !== 'home' && !canViewOrgResources) return;
       try {
         if (tab === 'home') {
-          const res = await fetch(`/api/v2/organization/${slug}/blogs?lang=${itemLang}`, {
+          const res = await fetch(`/api/v2/organization/${slug}/blogs?lang=${globalLang}`, {
             headers: getHeaders(false),
           });
           if (res.ok) {
@@ -229,7 +228,7 @@ export const OrganizationDetailView: React.FC = () => {
             if (Array.isArray(d.data)) setMembers(d.data);
           }
         } else if (tab === 'problems') {
-          const res = await fetch(`/api/v2/organization/${slug}/problems?lang=${itemLang}`, {
+          const res = await fetch(`/api/v2/organization/${slug}/problems?lang=${globalLang}`, {
             headers: getHeaders(false),
           });
           if (res.ok) {
@@ -237,7 +236,7 @@ export const OrganizationDetailView: React.FC = () => {
             if (Array.isArray(d.data)) setProblems(d.data);
           }
         } else if (tab === 'contests') {
-          const res = await fetch(`/api/v2/organization/${slug}/contests?lang=${itemLang}`, {
+          const res = await fetch(`/api/v2/organization/${slug}/contests?lang=${globalLang}`, {
             headers: getHeaders(false),
           });
           if (res.ok) {
@@ -257,7 +256,7 @@ export const OrganizationDetailView: React.FC = () => {
         // Ignore transient tab fetch failures so the workspace shell remains interactive
       }
     },
-    [slug, itemLang, getHeaders, canViewOrgResources]
+    [slug, globalLang, getHeaders, canViewOrgResources]
   );
 
   useEffect(() => {
@@ -430,31 +429,6 @@ export const OrganizationDetailView: React.FC = () => {
                 </button>
               </>
             )}
-
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-zinc-800 rounded-xl border border-slate-200 dark:border-zinc-700">
-              <button
-                type="button"
-                onClick={() => setItemLang('vi')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-lg cursor-pointer ${
-                  itemLang === 'vi'
-                    ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400'
-                    : 'text-slate-500'
-                }`}
-              >
-                VI
-              </button>
-              <button
-                type="button"
-                onClick={() => setItemLang('en')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-lg cursor-pointer ${
-                  itemLang === 'en'
-                    ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400'
-                    : 'text-slate-500'
-                }`}
-              >
-                EN
-              </button>
-            </div>
           </div>
         </div>
 
@@ -1192,7 +1166,7 @@ export const OrganizationDetailView: React.FC = () => {
               const res = await fetch(`/api/v2/organization/${org.slug}/settings`, {
                 method: 'PUT',
                 headers: getHeaders(true),
-                body: JSON.stringify({ ...settingsForm, lang: itemLang }),
+                body: JSON.stringify({ ...settingsForm, lang: globalLang }),
               });
               const d = await res.json();
               if (res.ok) {

@@ -4,13 +4,13 @@ import { Send, ArrowLeft, Clock, HardDrive, Award, Copy, Check, ShieldAlert, Glo
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
-import { oneDark } from '@codemirror/theme-one-dark';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
 import { StarDifficulty } from '../components/StarDifficulty';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useI18n, Language } from '../context/I18nContext';
+import { getCodeMirrorTheme } from '../utils/editorThemes';
 
 interface ProblemDetail {
   code: string;
@@ -52,10 +52,9 @@ export const ProblemDetailView: React.FC = () => {
   const { t, lang: globalLang } = useI18n();
 
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
-  const [activeItemLang, setActiveItemLang] = useState<Language>(globalLang);
   const [isTranslationModalOpen, setIsTranslationModalOpen] = useState(false);
   const [sourceCode, setSourceCode] = useState('// Enter your solution here\n#include <iostream>\nusing namespace std;\n\nint main() {\n    int a, b;\n    if (cin >> a >> b) {\n        cout << a + b << endl;\n    }\n    return 0;\n}\n');
-  const [language, setLanguage] = useState('CPP14');
+  const [language, setLanguage] = useState<string>(user?.default_language || 'CPP14');
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -94,18 +93,17 @@ export const ProblemDetailView: React.FC = () => {
       .then((d) => {
         if (d && d.data) {
           setProblem(d.data);
-          if (d.data.lang) {
-            setActiveItemLang(d.data.lang as Language);
-          }
           if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
             const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
+            const preferred = (user?.default_language || 'CPP14').toUpperCase();
             setLanguage((prev) => {
-              const p = prev.toUpperCase();
+              const p = (prev || preferred).toUpperCase();
               const isAllowed =
                 allowed.includes(p) ||
                 (p === 'CPP20' && allowed.includes('CPP14')) ||
                 (p === 'C' && allowed.includes('C11'));
-              return isAllowed ? prev : allowed[0];
+              if (isAllowed) return prev;
+              return allowed.includes(preferred) ? preferred : allowed[0];
             });
           }
         }
@@ -113,11 +111,11 @@ export const ProblemDetailView: React.FC = () => {
       .catch(() => {
         setErrorMsg('Failed to load problem statement');
       });
-  }, [code, token]);
+  }, [code, token, user?.default_language]);
 
   useEffect(() => {
-    fetchProblem(activeItemLang);
-  }, [fetchProblem, activeItemLang]);
+    fetchProblem(globalLang);
+  }, [fetchProblem, globalLang]);
 
   const canTranslate = Boolean(
     problem?.can_edit ||
@@ -254,33 +252,8 @@ export const ProblemDetailView: React.FC = () => {
           {t('problems.title')}
         </Link>
 
-        {/* Translation management & Language Switcher */}
+        {/* Translation Edit Button */}
         <div className="flex items-center gap-2">
-          {/* Per-item Language Pills */}
-          <div className="flex items-center p-1 bg-slate-100 dark:bg-zinc-800/80 rounded-xl border border-slate-200 dark:border-zinc-700/60">
-            <button
-              onClick={() => setActiveItemLang('vi')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                activeItemLang === 'vi'
-                  ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-              }`}
-            >
-              🇻🇳 Tiếng Việt
-            </button>
-            <button
-              onClick={() => setActiveItemLang('en')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                activeItemLang === 'en'
-                  ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-              }`}
-            >
-              🇬🇧 English
-            </button>
-          </div>
-
-          {/* Translation Edit Button */}
           {canTranslate && (
             <button
               onClick={() => setIsTranslationModalOpen(true)}
@@ -560,7 +533,7 @@ export const ProblemDetailView: React.FC = () => {
                   <CodeMirror
                     value={sourceCode}
                     height="280px"
-                    theme={resolvedTheme === 'dark' ? oneDark : 'light'}
+                    theme={getCodeMirrorTheme(user?.ace_theme, resolvedTheme)}
                     extensions={getLanguageExtension()}
                     onChange={(val) => setSourceCode(val)}
                   />
@@ -712,9 +685,9 @@ export const ProblemDetailView: React.FC = () => {
           onClose={() => setIsTranslationModalOpen(false)}
           entityType="problem"
           entityId={code}
-          initialLang={activeItemLang}
+          initialLang={globalLang}
           existingTranslations={problem.translations}
-          onSuccess={() => fetchProblem(activeItemLang)}
+          onSuccess={() => fetchProblem(globalLang)}
         />
       )}
     </div>

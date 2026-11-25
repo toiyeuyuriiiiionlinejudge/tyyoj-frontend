@@ -10,6 +10,15 @@ export interface UserInfo {
   is_banned: boolean;
   is_muted: boolean;
   site_theme?: string;
+  language?: 'vi' | 'en';
+  ace_theme?: string;
+  math_engine?: 'katex' | 'mathoid';
+  timezone?: string;
+  default_language?: string;
+  about?: string;
+  custom_script?: string;
+  custom_script_enabled?: boolean;
+  current_organization_id?: number | null;
   permissions: string[];
 }
 
