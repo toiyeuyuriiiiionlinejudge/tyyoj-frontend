@@ -104,7 +104,6 @@ const translations: Record<Language, Record<string, string>> = {
     'status.blocked': 'Trạng thái khóa',
     'status.not_blocked': 'Bình thường',
     'status.is_blocked': 'Bị tạm khóa',
-    'status.public_notice': 'Thông tin chi tiết hạ tầng nội bộ được bảo vệ và ẩn đối với người dùng thông thường.',
 
     // Contests
     'contests.title': 'Các Kỳ Thi Lập Trình',
@@ -582,7 +581,6 @@ const translations: Record<Language, Record<string, string>> = {
     'status.blocked': 'Judge Block State',
     'status.not_blocked': 'Active',
     'status.is_blocked': 'Blocked',
-    'status.public_notice': 'Internal infrastructure telemetry is strictly redacted for regular users and guests.',
 
     // Contests
     'contests.title': 'Programming Contests',

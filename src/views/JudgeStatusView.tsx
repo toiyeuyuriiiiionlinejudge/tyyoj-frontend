@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Server, Activity, ShieldAlert, Cpu, HardDrive, CheckCircle2, XCircle, Info, RefreshCw } from 'lucide-react';
+import { Server, Activity, ShieldAlert, Cpu, HardDrive, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 
@@ -82,13 +82,8 @@ export const JudgeStatusView: React.FC = () => {
         </button>
       </div>
 
-      {/* Role-based Notice */}
-      {!isAdmin ? (
-        <div className="flex items-start gap-3 p-4 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-300 text-xs leading-relaxed">
-          <Info className="w-4 h-4 shrink-0 mt-0.5 text-blue-500" />
-          <span>{t('status.public_notice')}</span>
-        </div>
-      ) : (
+      {/* Role-based Telemetry Notice (Staff / Admin Only) */}
+      {isAdmin && (
         <div className="flex items-start gap-3 p-4 rounded-xl border border-purple-200 dark:border-purple-900/50 bg-purple-50/50 dark:bg-purple-950/20 text-purple-700 dark:text-purple-300 text-xs leading-relaxed">
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-purple-500" />
           <span>{t('status.telemetry')} &bull; Authenticated administrator telemetry view active.</span>
