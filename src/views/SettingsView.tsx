@@ -28,9 +28,9 @@ import {
 } from 'lucide-react';
 import { MartorMarkdownEditor } from '../components/MartorMarkdownEditor';
 import { MathMarkdown } from '../components/MathMarkdown';
-import { useAuth } from '../context/AuthContext';
-import { useI18n, Language } from '../context/I18nContext';
-import { useTheme, ThemeMode } from '../context/ThemeContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n, Language } from '../context/useI18n';
+import { useTheme, ThemeMode } from '../context/useTheme';
 import { EDITOR_THEMES, getCodeMirrorTheme } from '../utils/editorThemes';
 
 type SettingsTab = 'appearance' | 'profile' | 'script' | 'security';
@@ -155,7 +155,22 @@ export const SettingsView: React.FC = () => {
     [token]
   );
 
-  const applyResponseData = useCallback((d: any) => {
+  interface SettingsApiPayload {
+    language?: string;
+    site_theme?: string;
+    ace_theme?: string;
+    math_engine?: string;
+    about?: string;
+    default_language?: string;
+    timezone?: string;
+    current_organization_id?: number | null;
+    custom_script?: string;
+    custom_script_enabled?: boolean;
+    member_organizations?: MemberOrg[];
+    security?: Partial<SecurityState>;
+  }
+
+  const applyResponseData = useCallback((d: SettingsApiPayload) => {
     setLanguage(d.language === 'en' ? 'en' : 'vi');
     setSiteTheme(d.site_theme === 'dark' || d.site_theme === 'light' ? d.site_theme : 'system');
     setAceTheme(d.ace_theme || 'github-light');
@@ -199,8 +214,28 @@ export const SettingsView: React.FC = () => {
   }, [token, authHeaders, applyResponseData]);
 
   useEffect(() => {
-    loadSettings();
-  }, [loadSettings]);
+    if (!token) return;
+    let active = true;
+    fetch('/api/v2/user/settings', { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+      .then(({ ok, json }) => {
+        if (!active) return;
+        if (ok && json.data) {
+          applyResponseData(json.data);
+        } else {
+          notify(json.error || 'Failed to load settings', true);
+        }
+      })
+      .catch(() => {
+        if (active) notify('Failed to load user settings', true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, applyResponseData]);
 
   const handleSaveSettings = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();

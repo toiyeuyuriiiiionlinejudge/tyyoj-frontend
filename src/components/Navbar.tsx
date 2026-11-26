@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Code2, Trophy, Clock, Users, Shield, LogIn, LogOut, Info, User, Building2, Newspaper, Server, Terminal, Settings } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
@@ -21,7 +21,7 @@ export const Navbar: React.FC = () => {
     { to: '/about', label: t('nav.about'), icon: Info },
   ];
 
-  if (user && (user.is_staff || user.is_superuser)) {
+  if (user && (user.is_staff || user.is_superuser || (user.admin_tier && user.admin_tier !== 'none'))) {
     baseLinks.push({ to: '/admin', label: t('nav.admin'), icon: Shield });
   }
 

@@ -3,10 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
-  BookOpen,
   Building2,
   Check,
-  CheckCircle2,
   Clock,
   Code2,
   CreditCard,
@@ -30,10 +28,64 @@ import {
 import { MathMarkdown } from '../components/MathMarkdown';
 import { MartorMarkdownEditor } from '../components/MartorMarkdownEditor';
 import { StarDifficulty } from '../components/StarDifficulty';
-import { useAuth } from '../context/AuthContext';
-import { useI18n, Language } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 
 type OrgTab = 'home' | 'users' | 'problems' | 'contests' | 'submissions' | 'tags';
+
+interface OrgMemberRow {
+  id: number;
+  rank: number;
+  username: string;
+  rating: number;
+  points: number;
+  joined_at: string;
+  is_admin?: boolean;
+}
+
+interface OrgProblemRow {
+  id: number;
+  code: string;
+  name: string;
+  difficulty?: number;
+  time_limit: number;
+  memory_limit: number;
+  points: number;
+  is_organization_private?: boolean;
+}
+
+interface OrgContestRow {
+  key: string;
+  name: string;
+  format: string;
+  start_time: string;
+  end_time: string;
+}
+
+interface OrgSubmissionRow {
+  id: number;
+  user: string;
+  problem: string;
+  language: string;
+  verdict: string;
+  points: number;
+}
+
+interface OrgBlogRow {
+  id: number;
+  title: string;
+  content: string;
+  author: string;
+  created_at: string;
+}
+
+interface OrgJoinRequestRow {
+  id: number;
+  username: string;
+  rating: number;
+  status: string;
+  message?: string;
+}
 
 interface OrgDetailData {
   id: number;
@@ -80,18 +132,18 @@ export const OrganizationDetailView: React.FC = () => {
   const { t, lang: globalLang } = useI18n();
 
   const [org, setOrg] = useState<OrgDetailData | null>(null);
-  const [activeTab, setActiveTab] = useState<OrgTab>('home');
+  const [selectedTab, setSelectedTab] = useState<OrgTab>('home');
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; err?: boolean } | null>(null);
 
   // Tab datasets
-  const [members, setMembers] = useState<any[]>([]);
-  const [problems, setProblems] = useState<any[]>([]);
-  const [contests, setContests] = useState<any[]>([]);
-  const [submissions, setSubmissions] = useState<any[]>([]);
-  const [blogs, setBlogs] = useState<any[]>([]);
-  const [requests, setRequests] = useState<any[]>([]);
+  const [members, setMembers] = useState<OrgMemberRow[]>([]);
+  const [problems, setProblems] = useState<OrgProblemRow[]>([]);
+  const [contests, setContests] = useState<OrgContestRow[]>([]);
+  const [submissions, setSubmissions] = useState<OrgSubmissionRow[]>([]);
+  const [blogs, setBlogs] = useState<OrgBlogRow[]>([]);
+  const [requests, setRequests] = useState<OrgJoinRequestRow[]>([]);
 
   // Join inputs
   const [joinCode, setJoinCode] = useState('');
@@ -136,7 +188,7 @@ export const OrganizationDetailView: React.FC = () => {
     is_organization_private: true,
   });
 
-  const [contestForm, setContestForm] = useState({
+  const [contestForm, setContestForm] = useState(() => ({
     key: '',
     name: '',
     description: '',
@@ -145,13 +197,15 @@ export const OrganizationDetailView: React.FC = () => {
     format: 'tyyoj',
     is_private: true,
     is_rated: true,
-  });
+  }));
 
   const isStaff = Boolean(user?.is_staff || user?.is_superuser);
   const canViewOrgResources = Boolean(
     org && (org.is_member || org.is_org_admin || isStaff)
   );
   const canManage = Boolean(org?.is_org_admin || isStaff);
+  const activeTab: OrgTab = !canViewOrgResources && selectedTab !== 'home' ? 'home' : selectedTab;
+  const setActiveTab = (tab: OrgTab) => setSelectedTab(tab);
 
   const notify = (msg: string, err = false) => {
     setToast({ msg, err });
@@ -260,16 +314,84 @@ export const OrganizationDetailView: React.FC = () => {
   );
 
   useEffect(() => {
-    loadOrganization();
-  }, [loadOrganization]);
+    if (!slug) return;
+    let active = true;
+    fetch(`/api/v2/organization/${slug}?lang=${globalLang}`, {
+      headers: getHeaders(false),
+    })
+      .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+      .then(({ ok, json }) => {
+        if (!active) return;
+        setErrorMsg(null);
+        if (!ok) {
+          setErrorMsg(json.error || 'Organization not found');
+        } else if (json.data) {
+          const d = json.data;
+          setOrg({
+            ...d,
+            administrators: Array.isArray(d.administrators) ? d.administrators : [],
+            recent_problems: Array.isArray(d.recent_problems) ? d.recent_problems : [],
+            tags: Array.isArray(d.tags) ? d.tags : [],
+            quota_grants: Array.isArray(d.quota_grants) ? d.quota_grants : [],
+          });
+          setSettingsForm({
+            name: d.name || '',
+            short_name: d.short_name || '',
+            about: d.about || '',
+            notice: d.notice || '',
+            logo_override_image: d.logo_override_image || '',
+            is_open: Boolean(d.is_open),
+            is_unlisted: Boolean(d.is_unlisted),
+            access_code: '',
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setErrorMsg('Failed to load organization workspace');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug, globalLang, getHeaders]);
 
   useEffect(() => {
-    if (!canViewOrgResources && activeTab !== 'home') {
-      setActiveTab('home');
-      return;
-    }
-    loadTabData(activeTab);
-  }, [activeTab, canViewOrgResources, loadTabData]);
+    if (!slug) return;
+    if (activeTab !== 'home' && !canViewOrgResources) return;
+    let active = true;
+    const url =
+      activeTab === 'home'
+        ? `/api/v2/organization/${slug}/blogs?lang=${globalLang}`
+        : activeTab === 'users'
+        ? `/api/v2/organization/${slug}/members`
+        : activeTab === 'problems'
+        ? `/api/v2/organization/${slug}/problems?lang=${globalLang}`
+        : activeTab === 'contests'
+        ? `/api/v2/organization/${slug}/contests?lang=${globalLang}`
+        : activeTab === 'submissions'
+        ? `/api/v2/organization/${slug}/submissions`
+        : null;
+    if (!url) return;
+
+    fetch(url, { headers: getHeaders(false) })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (!active || !Array.isArray(d?.data)) return;
+        if (activeTab === 'home') setBlogs(d.data);
+        else if (activeTab === 'users') setMembers(d.data);
+        else if (activeTab === 'problems') setProblems(d.data);
+        else if (activeTab === 'contests') setContests(d.data);
+        else if (activeTab === 'submissions') setSubmissions(d.data);
+      })
+      .catch(() => {
+        // Ignore transient tab fetch failures so the workspace shell remains interactive
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug, activeTab, canViewOrgResources, globalLang, getHeaders]);
 
   const loadRequests = async () => {
     if (!slug || !token) return;

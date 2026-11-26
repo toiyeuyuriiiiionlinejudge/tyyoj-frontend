@@ -1,13 +1,6 @@
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
-import { useAuth } from './AuthContext';
-
-export type Language = 'vi' | 'en';
-
-export interface I18nContextType {
-  lang: Language;
-  setLang: (lang: Language, persistRemote?: boolean) => void;
-  t: (key: string, params?: Record<string, string | number>) => string;
-}
+import React, { useMemo, useState } from 'react';
+import { useAuth } from './useAuth';
+import { I18nContext, Language } from './useI18n';
 
 const translations: Record<Language, Record<string, string>> = {
   vi: {
@@ -249,6 +242,49 @@ const translations: Record<Language, Record<string, string>> = {
     'admin.unblock_judge': 'Bỏ chặn máy chấm',
     'admin.close_ticket': 'Đóng yêu cầu',
     'admin.reply_ticket': 'Trả lời yêu cầu',
+    'admin.media': 'Thư viện Media',
+    'admin.edit_tier': 'Cấp & Hạn mức',
+    'admin.tier_modal_title': 'Phân cấp Quản trị & Hạn mức Media',
+    'admin.admin_tier': 'Cấp quản trị',
+    'admin.media_quota': 'Hạn mức lưu trữ (MB)',
+    'admin.save_tier': 'Lưu phân cấp',
+    'media.quota_title': 'Hạn mức lưu trữ Media',
+    'media.unlimited': 'Không giới hạn (Owner)',
+    'media.used': 'Đã dùng',
+    'media.remaining': 'Còn lại',
+    'media.base_url_title': 'Cấu hình Media Base URL',
+    'media.owner_only': 'Chỉ Owner',
+    'media.save_base_url': 'Lưu Base URL',
+    'media.base_url_saved': 'Đã lưu Media Base URL thành công!',
+    'media.active_origin': 'Origin đang áp dụng',
+    'media.drop_title': 'Kéo thả tệp vào đây để tải lên (Hỗ trợ mọi loại tệp)',
+    'media.drop_subtitle': 'Ảnh, PDF, mã nguồn, tài liệu, lưu trữ nén... mỗi tệp được cấp ID ngẫu nhiên 64 ký tự hex.',
+    'media.select_files': 'Chọn tệp tải lên (*/*)',
+    'media.uploading': 'Đang tải lên',
+    'media.library_title': 'Tệp Media đã tải lên',
+    'media.empty': 'Chưa có tệp nào được tải lên.',
+    'media.col_file': 'Tệp & ID (64-char hex)',
+    'media.col_size': 'Kích thước',
+    'media.col_uploader': 'Người tải lên',
+    'media.col_urls': 'URL Tương đối & Tuyệt đối',
+    'media.col_actions': 'Thao tác',
+    'media.relative_url': 'Tương đối',
+    'media.absolute_url': 'Tuyệt đối',
+    'media.copy': 'Sao chép',
+    'media.copied': 'Đã chép!',
+    'media.confirm_delete': 'Xóa tệp media này vĩnh viễn?',
+    'media.deleted': 'Đã xóa tệp media.',
+    'upload.status_preparing': 'Đang kiểm tra băm SHA-256...',
+    'upload.status_uploading': 'Đang tải phân đoạn...',
+    'upload.status_assembling': 'Đang ghép nối & kiểm tra toàn vẹn...',
+    'upload.status_completed': 'Tải lên hoàn tất',
+    'upload.status_cancelled': 'Đã hủy tải lên',
+    'upload.status_error': 'Tải lên thất bại',
+    'upload.chunk_progress': 'Phân đoạn',
+    'upload.eta': 'Còn khoảng',
+    'upload.cancel': 'Hủy',
+    'upload.retry': 'Thử lại',
+    'upload.dismiss': 'Đóng',
     'problems.diff_1': '1★ Nhập môn',
     'problems.diff_2': '2★ Dễ',
     'problems.diff_3': '3★ Trung bình',
@@ -726,6 +762,49 @@ const translations: Record<Language, Record<string, string>> = {
     'admin.unblock_judge': 'Unblock Judge',
     'admin.close_ticket': 'Close Ticket',
     'admin.reply_ticket': 'Reply to Ticket',
+    'admin.media': 'Media Library',
+    'admin.edit_tier': 'Tier & Quota',
+    'admin.tier_modal_title': 'Admin Tier & Media Quota',
+    'admin.admin_tier': 'Admin Tier',
+    'admin.media_quota': 'Storage Quota (MB)',
+    'admin.save_tier': 'Save Tier',
+    'media.quota_title': 'Media Storage Quota',
+    'media.unlimited': 'Unlimited (Owner)',
+    'media.used': 'Used',
+    'media.remaining': 'Remaining',
+    'media.base_url_title': 'Media Base URL Configuration',
+    'media.owner_only': 'Owner Only',
+    'media.save_base_url': 'Save Base URL',
+    'media.base_url_saved': 'Media Base URL saved successfully!',
+    'media.active_origin': 'Active Base Origin',
+    'media.drop_title': 'Drag & drop any file here to upload',
+    'media.drop_subtitle': 'Images, PDFs, source code, documents, archives — every file receives a 64-character hex ID.',
+    'media.select_files': 'Select Files (*/*)',
+    'media.uploading': 'Uploading',
+    'media.library_title': 'Uploaded Media Library',
+    'media.empty': 'No media files uploaded yet.',
+    'media.col_file': 'File & 64-Char ID',
+    'media.col_size': 'Size',
+    'media.col_uploader': 'Uploader',
+    'media.col_urls': 'Relative & Absolute URLs',
+    'media.col_actions': 'Actions',
+    'media.relative_url': 'Relative',
+    'media.absolute_url': 'Absolute',
+    'media.copy': 'Copy',
+    'media.copied': 'Copied!',
+    'media.confirm_delete': 'Permanently delete this media file?',
+    'media.deleted': 'Media file deleted.',
+    'upload.status_preparing': 'Hashing & preparing...',
+    'upload.status_uploading': 'Uploading chunks...',
+    'upload.status_assembling': 'Assembling & verifying...',
+    'upload.status_completed': 'Completed',
+    'upload.status_cancelled': 'Cancelled',
+    'upload.status_error': 'Upload failed',
+    'upload.chunk_progress': 'Chunk',
+    'upload.eta': 'ETA',
+    'upload.cancel': 'Cancel',
+    'upload.retry': 'Retry',
+    'upload.dismiss': 'Dismiss',
     'problems.diff_1': '1★ Beginner',
     'problems.diff_2': '2★ Easy',
     'problems.diff_3': '3★ Medium',
@@ -966,18 +1045,27 @@ const translations: Record<Language, Record<string, string>> = {
   },
 };
 
-const I18nContext = createContext<I18nContextType | undefined>(undefined);
-
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, token } = useAuth();
-  const [lang, setLangState] = useState<Language>(() => {
+  const [savedLang, setSavedLang] = useState<Language>(() => {
     const saved = localStorage.getItem('tyyoj-lang');
-    if (saved === 'vi' || saved === 'en') return saved;
-    return 'vi';
+    return saved === 'en' ? 'en' : 'vi';
   });
+  const [userLangOverride, setUserLangOverride] = useState<{
+    userId: number | null;
+    lang: Language;
+  } | null>(null);
+
+  const currentUserId = user?.id ?? null;
+  const serverLang = user?.language === 'vi' || user?.language === 'en' ? user.language : null;
+  const lang: Language =
+    userLangOverride && userLangOverride.userId === currentUserId
+      ? userLangOverride.lang
+      : serverLang ?? savedLang;
 
   const setLang = (newLang: Language, persistRemote = true) => {
-    setLangState(newLang);
+    setSavedLang(newLang);
+    setUserLangOverride({ userId: currentUserId, lang: newLang });
     localStorage.setItem('tyyoj-lang', newLang);
 
     if (persistRemote && token) {
@@ -991,16 +1079,6 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }).catch(() => {});
     }
   };
-
-  useEffect(() => {
-    if (user && (user as any).language) {
-      const userLang = (user as any).language;
-      if (userLang === 'vi' || userLang === 'en') {
-        setLangState(userLang);
-        localStorage.setItem('tyyoj-lang', userLang);
-      }
-    }
-  }, [user]);
 
   const t = useMemo(() => {
     return (key: string, params?: Record<string, string | number>): string => {
@@ -1019,12 +1097,4 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       {children}
     </I18nContext.Provider>
   );
-};
-
-export const useI18n = (): I18nContextType => {
-  const context = useContext(I18nContext);
-  if (!context) {
-    throw new Error('useI18n must be used within a LanguageProvider');
-  }
-  return context;
 };

@@ -4,8 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trophy, Calendar, Lock, Users, BarChart3, AlertCircle, X, CheckCircle, Globe } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
-import { useAuth } from '../context/AuthContext';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
 
 interface Contest {
@@ -83,7 +83,8 @@ export const ContestsView: React.FC = () => {
       contest_update: () => {
         qc.invalidateQueries({ queryKey: ['contests'] });
       },
-      scoreboard_update: (payload: any) => {
+      scoreboard_update: (rawPayload: unknown) => {
+        const payload = rawPayload as { contest_key?: string } | null;
         if (payload?.contest_key && payload.contest_key === selectedContest) {
           qc.invalidateQueries({ queryKey: ['contest-scoreboard', selectedContest] });
         }
@@ -150,8 +151,11 @@ export const ContestsView: React.FC = () => {
       } else {
         setRegMsg({ text: data.error || 'Failed to register', isError: true });
       }
-    } catch (e: any) {
-      setRegMsg({ text: e.message || 'Registration request failed', isError: true });
+    } catch (e: unknown) {
+      setRegMsg({
+        text: e instanceof Error ? e.message : 'Registration request failed',
+        isError: true,
+      });
     }
   };
 
@@ -172,8 +176,8 @@ export const ContestsView: React.FC = () => {
       } else {
         alert(data.error || 'Failed to recalculate ratings');
       }
-    } catch (e: any) {
-      alert(e.message);
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Failed to recalculate ratings');
     }
   };
 

@@ -1,19 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-
-export type ThemeMode = 'light' | 'dark' | 'system';
-export type ResolvedTheme = 'light' | 'dark';
-
-interface ThemeContextType {
-  theme: ThemeMode;
-  resolvedTheme: ResolvedTheme;
-  setTheme: (theme: ThemeMode) => void;
-}
-
-const ThemeContext = createContext<ThemeContextType>({
-  theme: 'system',
-  resolvedTheme: 'dark',
-  setTheme: () => {},
-});
+import React, { useCallback, useEffect, useState } from 'react';
+import { ResolvedTheme, ThemeContext, ThemeMode } from './useTheme';
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
@@ -45,14 +31,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
     const applyTheme = (mode: ThemeMode) => {
-      let isDark = false;
-      if (mode === 'dark') {
-        isDark = true;
-      } else if (mode === 'light') {
-        isDark = false;
-      } else {
-        isDark = mediaQuery.matches;
-      }
+      const isDark = mode === 'dark' ? true : mode === 'light' ? false : mediaQuery.matches;
 
       setResolvedTheme(isDark ? 'dark' : 'light');
       if (isDark) {
@@ -73,18 +52,19 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (mediaQuery.addEventListener) {
       mediaQuery.addEventListener('change', handleMediaChange);
       return () => mediaQuery.removeEventListener('change', handleMediaChange);
-    } else {
-      mediaQuery.addListener(handleMediaChange);
-      return () => mediaQuery.removeListener(handleMediaChange);
     }
+    mediaQuery.addListener(handleMediaChange);
+    return () => mediaQuery.removeListener(handleMediaChange);
   }, [theme]);
 
-  const setTheme = (newTheme: ThemeMode) => {
+  const setTheme = useCallback((newTheme: ThemeMode) => {
     setThemeState(newTheme);
     try {
       localStorage.setItem('tyyoj-theme', newTheme);
-    } catch (_) {}
-  };
+    } catch {
+      // ignore storage unavailability
+    }
+  }, []);
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
@@ -92,5 +72,3 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     </ThemeContext.Provider>
   );
 };
-
-export const useTheme = () => useContext(ThemeContext);

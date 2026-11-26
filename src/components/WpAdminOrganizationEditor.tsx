@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { MartorMarkdownEditor } from './MartorMarkdownEditor';
 import { SearchableUserMultiSelect, LookupUser } from './SearchableUserMultiSelect';
-import { useI18n } from '../context/I18nContext';
+import { useI18n } from '../context/useI18n';
 
 interface QuotaGrantRow {
   id?: number;
@@ -45,7 +45,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
   const { t } = useI18n();
   const isEditing = Boolean(editSlug);
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(editSlug));
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [allUsers, setAllUsers] = useState<LookupUser[]>([]);
@@ -78,69 +78,58 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
   }, [token]);
 
   useEffect(() => {
-    if (!editSlug) {
-      setSlug('');
-      setName('');
-      setShortName('');
-      setIsOpen(false);
-      setIsUnlisted(false);
-      setPaidCredit(0);
-      setConsumedCredit(0);
-      setAbout('');
-      setNotice('');
-      setLogoOverrideImage('');
-      setMaxSizeInput('');
-      setAccessCode('');
-      setCreationDate('');
-      setAdministrators([]);
-      setQuotaGrants([]);
-      return;
-    }
+    if (!editSlug) return;
+    let active = true;
 
-    setLoading(true);
-    setErrorMsg(null);
     fetch(`/api/v2/admin/organizations/${editSlug}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => r.json())
       .then((d) => {
-        if (d.data) {
-          const o = d.data;
-          setSlug(o.slug || '');
-          setName(o.name || '');
-          setShortName(o.short_name || '');
-          setIsOpen(Boolean(o.is_open));
-          setIsUnlisted(Boolean(o.is_unlisted));
-          setPaidCredit(Number(o.paid_credit ?? 0));
-          setConsumedCredit(Number(o.current_consumed_credit ?? 0));
-          setAbout(o.about || '');
-          setNotice(o.notice || '');
-          setLogoOverrideImage(o.logo_override_image || '');
-          setMaxSizeInput(o.max_size != null ? String(o.max_size) : '');
-          setAccessCode(o.access_code || '');
-          setCreationDate(o.creation_date || o.created_at || '');
-          setAdministrators(
-            Array.isArray(o.administrators)
-              ? o.administrators.map((a: any) => a.username)
-              : []
-          );
-          setQuotaGrants(
-            Array.isArray(o.quota_grants)
-              ? o.quota_grants.map((g: any) => ({
-                  id: g.id,
-                  start_date: g.start_date || '',
-                  end_date: g.end_date || '',
-                  additional_problems: Number(g.additional_problems ?? 0),
-                  additional_storage_gb: Number(g.additional_storage_gb ?? 0),
-                  _delete: false,
-                  _uid: makeUid(),
-                }))
-              : []
-          );
-        }
+        if (!active || !d.data) return;
+        const o = d.data;
+        setSlug(o.slug || '');
+        setName(o.name || '');
+        setShortName(o.short_name || '');
+        setIsOpen(Boolean(o.is_open));
+        setIsUnlisted(Boolean(o.is_unlisted));
+        setPaidCredit(Number(o.paid_credit ?? 0));
+        setConsumedCredit(Number(o.current_consumed_credit ?? 0));
+        setAbout(o.about || '');
+        setNotice(o.notice || '');
+        setLogoOverrideImage(o.logo_override_image || '');
+        setMaxSizeInput(o.max_size != null ? String(o.max_size) : '');
+        setAccessCode(o.access_code || '');
+        setCreationDate(o.creation_date || o.created_at || '');
+        setAdministrators(
+          Array.isArray(o.administrators)
+            ? o.administrators.map((a: { username: string }) => a.username)
+            : []
+        );
+        setQuotaGrants(
+          Array.isArray(o.quota_grants)
+            ? o.quota_grants.map((g: Partial<QuotaGrantRow>) => ({
+                id: g.id,
+                start_date: g.start_date || '',
+                end_date: g.end_date || '',
+                additional_problems: Number(g.additional_problems ?? 0),
+                additional_storage_gb: Number(g.additional_storage_gb ?? 0),
+                _delete: false,
+                _uid: makeUid(),
+              }))
+            : []
+        );
       })
-      .catch(() => setErrorMsg('Failed to load organization details'))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active) setErrorMsg('Failed to load organization details');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [editSlug, token]);
 
   const submitOrg = async (mode: 'close' | 'add_another' | 'continue') => {
@@ -223,8 +212,8 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
           json.slug || slug
         );
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Network error while saving organization');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Network error while saving organization');
     } finally {
       setSaving(false);
     }

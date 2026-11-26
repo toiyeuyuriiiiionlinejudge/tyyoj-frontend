@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, Globe, Save, Trash2, Eye, Edit3, CheckCircle, AlertCircle, Columns } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';
-import { useAuth } from '../context/AuthContext';
-import { useI18n, Language } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n, Language } from '../context/useI18n';
+
+type TranslationEntry = Record<string, string | undefined>;
 
 export interface TranslationModalProps {
   isOpen: boolean;
@@ -10,12 +12,21 @@ export interface TranslationModalProps {
   entityType: 'problem' | 'contest' | 'organization' | 'blog';
   entityId: string;
   initialLang?: Language;
-  existingTranslations?: Record<string, any>;
+  existingTranslations?: Record<string, TranslationEntry>;
   onSuccess?: () => void;
 }
 
-export const TranslationModal: React.FC<TranslationModalProps> = ({
-  isOpen,
+export const TranslationModal: React.FC<TranslationModalProps> = (props) => {
+  if (!props.isOpen) return null;
+  return (
+    <TranslationModalInner
+      key={`${props.entityType}:${props.entityId}:${props.initialLang || 'vi'}`}
+      {...props}
+    />
+  );
+};
+
+const TranslationModalInner: React.FC<TranslationModalProps> = ({
   onClose,
   entityType,
   entityId,
@@ -26,29 +37,31 @@ export const TranslationModal: React.FC<TranslationModalProps> = ({
   const { token } = useAuth();
   const { t } = useI18n();
 
+  const initialEntry = existingTranslations[initialLang] || {};
   const [activeLang, setActiveLang] = useState<Language>(initialLang);
   const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>('split');
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Field states
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [inputFormat, setInputFormat] = useState('');
-  const [outputFormat, setOutputFormat] = useState('');
-  const [constraints, setConstraints] = useState('');
-  const [notes, setNotes] = useState('');
-  const [editorial, setEditorial] = useState('');
-  const [rules, setRules] = useState('');
-  const [about, setAbout] = useState('');
-  const [notice, setNotice] = useState('');
-  const [summary, setSummary] = useState('');
+  // Field states initialized synchronously from selected language entry
+  const [name, setName] = useState(initialEntry.name || initialEntry.title || '');
+  const [description, setDescription] = useState(
+    initialEntry.description || initialEntry.content || ''
+  );
+  const [inputFormat, setInputFormat] = useState(initialEntry.input_format || '');
+  const [outputFormat, setOutputFormat] = useState(initialEntry.output_format || '');
+  const [constraints, setConstraints] = useState(initialEntry.constraints || '');
+  const [notes, setNotes] = useState(initialEntry.notes || '');
+  const [editorial, setEditorial] = useState(initialEntry.editorial || '');
+  const [rules, setRules] = useState(initialEntry.rules || '');
+  const [about, setAbout] = useState(initialEntry.about || '');
+  const [notice, setNotice] = useState(initialEntry.notice || '');
+  const [summary, setSummary] = useState(initialEntry.summary || '');
 
-  // Load existing translation data when activeLang or existingTranslations change
-  useEffect(() => {
-    if (!isOpen) return;
-    const current = existingTranslations[activeLang] || {};
+  const selectLanguage = (nextLang: Language) => {
+    setActiveLang(nextLang);
+    const current = existingTranslations[nextLang] || {};
     setName(current.name || current.title || '');
     setDescription(current.description || current.content || '');
     setInputFormat(current.input_format || '');
@@ -62,11 +75,9 @@ export const TranslationModal: React.FC<TranslationModalProps> = ({
     setSummary(current.summary || '');
     setSuccessMsg(null);
     setErrorMsg(null);
-  }, [isOpen, activeLang, existingTranslations]);
+  };
 
-  if (!isOpen) return null;
-
-  const getApiPath = (method: 'PUT' | 'DELETE') => {
+  const getApiPath = () => {
     switch (entityType) {
       case 'problem':
         return `/api/v2/problem/${encodeURIComponent(entityId)}/translations/${activeLang}`;
@@ -89,7 +100,7 @@ export const TranslationModal: React.FC<TranslationModalProps> = ({
     setSuccessMsg(null);
     setErrorMsg(null);
 
-    let payload: Record<string, any> = {};
+    let payload: Record<string, string> = {};
     if (entityType === 'problem') {
       payload = {
         name,
@@ -121,7 +132,7 @@ export const TranslationModal: React.FC<TranslationModalProps> = ({
     }
 
     try {
-      const res = await fetch(getApiPath('PUT'), {
+      const res = await fetch(getApiPath(), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -138,7 +149,7 @@ export const TranslationModal: React.FC<TranslationModalProps> = ({
       } else {
         setErrorMsg(data.error || t('translations.error'));
       }
-    } catch (_) {
+    } catch {
       setErrorMsg(t('translations.error'));
     } finally {
       setLoading(false);
@@ -153,7 +164,7 @@ export const TranslationModal: React.FC<TranslationModalProps> = ({
     setErrorMsg(null);
 
     try {
-      const res = await fetch(getApiPath('DELETE'), {
+      const res = await fetch(getApiPath(), {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -179,7 +190,7 @@ export const TranslationModal: React.FC<TranslationModalProps> = ({
       } else {
         setErrorMsg(data.error || 'Failed to delete translation');
       }
-    } catch (_) {
+    } catch {
       setErrorMsg('Failed to delete translation');
     } finally {
       setLoading(false);
@@ -213,7 +224,7 @@ export const TranslationModal: React.FC<TranslationModalProps> = ({
             <div className="flex items-center p-1 bg-slate-200 dark:bg-zinc-800 rounded-xl">
               <button
                 type="button"
-                onClick={() => setActiveLang('vi')}
+                onClick={() => selectLanguage('vi')}
                 className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                   activeLang === 'vi'
                     ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
@@ -224,7 +235,7 @@ export const TranslationModal: React.FC<TranslationModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setActiveLang('en')}
+                onClick={() => selectLanguage('en')}
                 className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                   activeLang === 'en'
                     ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'

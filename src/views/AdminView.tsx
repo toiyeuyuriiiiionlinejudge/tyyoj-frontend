@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useSocketRoom } from '../utils/realtime';
@@ -20,23 +20,166 @@ import {
   Edit,
   Ban,
   VolumeX,
-  Volume2,
-  UserCheck,
   CheckCircle,
   AlertTriangle,
   Globe,
-  ExternalLink,
-  Send,
   X,
-  Lock,
+  Image as ImageIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { TranslationModal } from '../components/TranslationModal';
 import { StarDifficulty } from '../components/StarDifficulty';
 import { WpAdminProblemEditor } from '../components/WpAdminProblemEditor';
 import { WpAdminOrganizationEditor } from '../components/WpAdminOrganizationEditor';
-import { useAuth } from '../context/AuthContext';
-import { useI18n, Language } from '../context/I18nContext';
+import { AdminMediaPanel } from '../components/AdminMediaPanel';
+import { formatBytes, getTierBadgeClass } from '../utils/mediaHelpers';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
+
+interface AdminStats {
+  kpi: {
+    users_count: number;
+    active_users_24h: number;
+    banned_count: number;
+    muted_count: number;
+    problems_count: number;
+    contests_count: number;
+    organizations_count: number;
+    blogs_count: number;
+    tickets_count: number;
+    judges_count: number;
+  };
+  activity?: Array<{ date: string; count: number }>;
+  verdicts?: Record<string, number>;
+}
+
+interface AdminProblemItem {
+  id: number;
+  code: string;
+  name: string;
+  difficulty?: number;
+  points?: number;
+  time_limit?: number;
+  memory_limit?: number;
+  is_public?: boolean;
+  problem_group?: string;
+}
+
+interface AdminContestItem {
+  id: number;
+  key: string;
+  name: string;
+  format?: string;
+  start_time?: string;
+  end_time?: string;
+  is_rated?: boolean;
+  is_private?: boolean;
+}
+
+interface AdminOrganizationItem {
+  id: number;
+  slug: string;
+  name: string;
+  short_name?: string;
+  is_open?: boolean;
+  is_unlisted?: boolean;
+  member_count?: number;
+  max_size?: number | null;
+  paid_credit?: number;
+  current_consumed_credit?: number;
+}
+
+interface AdminBlogItem {
+  id: number;
+  title: string;
+  author?: string;
+  slug: string;
+  is_pinned?: boolean;
+  created_at?: string;
+}
+
+interface AdminSubmissionItem {
+  id: number;
+  username: string;
+  problem_code: string;
+  language: string;
+  verdict: string;
+  points: number;
+  time_taken?: number | null;
+  memory_taken?: number | null;
+}
+
+interface AdminUserItem {
+  id: number;
+  username: string;
+  email?: string;
+  is_staff?: boolean;
+  is_superuser?: boolean;
+  is_banned?: boolean;
+  is_muted?: boolean;
+  admin_tier?: string;
+  media_quota_bytes?: number | null;
+  media_used_bytes?: number;
+  permissions?: string[];
+}
+
+interface AdminJudgeItem {
+  id?: number;
+  name: string;
+  online?: boolean;
+  is_blocked?: boolean;
+  load?: number;
+  ping_ms?: number | null;
+  grading_slots?: number;
+}
+
+interface AdminLanguageItem {
+  id: number;
+  key: string;
+  name: string;
+  short_name?: string;
+  common_name?: string;
+  ace_mode?: string;
+}
+
+interface AdminTicketItem {
+  id: number;
+  username: string;
+  title: string;
+  status: string;
+  message_count?: number;
+}
+
+interface SiteConfigState {
+  site_name: string;
+  site_code: string;
+  default_time_limit: number;
+  default_memory_limit: number;
+  registration_open: boolean;
+  submissions_open: boolean;
+  theme_default: string;
+  max_submission_size_kb: number;
+}
+
+interface ContestFormState {
+  key: string;
+  name: string;
+  description: string;
+  start_time: string;
+  end_time: string;
+  format: string;
+  is_frozen: boolean;
+  is_rated: boolean;
+  is_private: boolean;
+}
+
+interface BlogFormState {
+  title: string;
+  content: string;
+  slug: string;
+  is_pinned: boolean;
+}
 
 type TabKey =
   | 'overview'
@@ -47,41 +190,41 @@ type TabKey =
   | 'submissions'
   | 'users'
   | 'judges'
+  | 'media'
   | 'tickets';
 
-export const AdminView: React.FC = () => {
+export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => {
   const { token, user } = useAuth();
   const { t, lang: globalLang } = useI18n();
   const [searchParams] = useSearchParams();
 
   const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    if (initialTab) return initialTab;
     const tabParam = searchParams.get('tab') as TabKey | null;
     if (
       tabParam &&
-      ['overview', 'problems', 'contests', 'organizations', 'blogs', 'submissions', 'users', 'judges', 'tickets'].includes(tabParam)
+      ['overview', 'problems', 'contests', 'organizations', 'blogs', 'submissions', 'users', 'judges', 'media', 'tickets'].includes(tabParam)
     ) {
       return tabParam;
     }
     return 'overview';
   });
-  const [loading, setLoading] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<{ text: string; isError: boolean } | null>(null);
 
   // Stats data
-  const [stats, setStats] = useState<any>(null);
-  const [systemInfo, setSystemInfo] = useState<any>(null);
+  const [stats, setStats] = useState<AdminStats | null>(null);
 
   // Entities data
-  const [problems, setProblems] = useState<any[]>([]);
-  const [contests, setContests] = useState<any[]>([]);
-  const [organizations, setOrganizations] = useState<any[]>([]);
-  const [blogs, setBlogs] = useState<any[]>([]);
-  const [submissions, setSubmissions] = useState<any[]>([]);
-  const [usersList, setUsersList] = useState<any[]>([]);
-  const [judges, setJudges] = useState<any[]>([]);
-  const [languages, setLanguages] = useState<any[]>([]);
-  const [tickets, setTickets] = useState<any[]>([]);
-  const [siteConfig, setSiteConfig] = useState<any>({
+  const [problems, setProblems] = useState<AdminProblemItem[]>([]);
+  const [contests, setContests] = useState<AdminContestItem[]>([]);
+  const [organizations, setOrganizations] = useState<AdminOrganizationItem[]>([]);
+  const [blogs, setBlogs] = useState<AdminBlogItem[]>([]);
+  const [submissions, setSubmissions] = useState<AdminSubmissionItem[]>([]);
+  const [usersList, setUsersList] = useState<AdminUserItem[]>([]);
+  const [judges, setJudges] = useState<AdminJudgeItem[]>([]);
+  const [languages, setLanguages] = useState<AdminLanguageItem[]>([]);
+  const [tickets, setTickets] = useState<AdminTicketItem[]>([]);
+  const [siteConfig, setSiteConfig] = useState<SiteConfigState>({
     site_name: 'Toi Yêu Yuri Online Judge',
     site_code: 'TYYOJ',
     default_time_limit: 2.0,
@@ -99,16 +242,19 @@ export const AdminView: React.FC = () => {
   });
 
   const [isContestModalOpen, setIsContestModalOpen] = useState(false);
-  const [contestForm, setContestForm] = useState<any>({
-    key: '',
-    name: '',
-    description: '',
-    start_time: new Date().toISOString().slice(0, 16),
-    end_time: new Date(Date.now() + 7200000).toISOString().slice(0, 16),
-    format: 'tyyoj',
-    is_frozen: false,
-    is_rated: true,
-    is_private: false,
+  const [contestForm, setContestForm] = useState<ContestFormState>(() => {
+    const now = Date.now();
+    return {
+      key: '',
+      name: '',
+      description: '',
+      start_time: new Date(now).toISOString().slice(0, 16),
+      end_time: new Date(now + 7200000).toISOString().slice(0, 16),
+      format: 'tyyoj',
+      is_frozen: false,
+      is_rated: true,
+      is_private: false,
+    };
   });
 
   const [orgEditorState, setOrgEditorState] = useState<{ open: boolean; editSlug: string | null }>(() => {
@@ -117,18 +263,11 @@ export const AdminView: React.FC = () => {
   });
 
   const [isBlogModalOpen, setIsBlogModalOpen] = useState(false);
-  const [blogForm, setBlogForm] = useState<any>({
+  const [blogForm, setBlogForm] = useState<BlogFormState>({
     title: '',
     content: '',
     slug: '',
     is_pinned: false,
-  });
-
-  const [isJudgeModalOpen, setIsJudgeModalOpen] = useState(false);
-  const [judgeForm, setJudgeForm] = useState<any>({
-    name: '',
-    auth_key: '',
-    description: '',
   });
 
   const [isTicketReplyOpen, setIsTicketReplyOpen] = useState(false);
@@ -138,6 +277,20 @@ export const AdminView: React.FC = () => {
   const [isPermModalOpen, setIsPermModalOpen] = useState(false);
   const [selectedUsername, setSelectedUsername] = useState<string>('');
   const [selectedUserPerms, setSelectedUserPerms] = useState<string[]>([]);
+  const [isTierModalOpen, setIsTierModalOpen] = useState(false);
+  const [tierForm, setTierForm] = useState<{
+    username: string;
+    admin_tier: string;
+    quota_mb: string;
+    use_default_quota: boolean;
+  }>({
+    username: '',
+    admin_tier: 'curator',
+    quota_mb: '512',
+    use_default_quota: true,
+  });
+
+  const isOwner = user?.admin_tier === 'owner';
 
   // Translation Modal State
   const [translationEntity, setTranslationEntity] = useState<{
@@ -153,110 +306,106 @@ export const AdminView: React.FC = () => {
     setTimeout(() => setToastMsg(null), 4000);
   };
 
-  const getHeaders = () => {
+  const getHeaders = useCallback(() => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
     return headers;
-  };
+  }, [token]);
 
-  const loadDataForTab = (tab: TabKey, silent = false) => {
-    if (!token) return;
-    if (!silent) setLoading(true);
+  const loadDataForTab = useCallback(
+    (tab: TabKey) => {
+      if (!token) return;
+      const headers = getHeaders();
 
-    if (tab === 'overview') {
-      fetch('/api/v2/admin/stats', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setStats(d.data);
-        })
-        .catch(() => {});
-
-      fetch('/api/v2/admin/system', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => setSystemInfo(d))
-        .catch(() => {});
-    } else if (tab === 'problems') {
-      fetch('/api/v2/admin/problems', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setProblems(d.data);
-        })
-        .catch(() => {});
-    } else if (tab === 'contests') {
-      fetch('/api/v2/admin/contests', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setContests(d.data);
-        })
-        .catch(() => {});
-    } else if (tab === 'organizations') {
-      fetch('/api/v2/admin/organizations', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setOrganizations(d.data);
-        })
-        .catch(() => {});
-    } else if (tab === 'blogs') {
-      fetch('/api/v2/admin/blogs', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setBlogs(d.data);
-        })
-        .catch(() => {});
-    } else if (tab === 'submissions') {
-      fetch('/api/v2/admin/submissions', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setSubmissions(d.data);
-        })
-        .catch(() => {});
-    } else if (tab === 'users') {
-      fetch('/api/v2/admin/users', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setUsersList(d.data);
-        })
-        .catch(() => {});
-    } else if (tab === 'judges') {
-      fetch('/api/v2/admin/judges', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setJudges(d.data);
-        })
-        .catch(() => {});
-      fetch('/api/v2/admin/languages', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setLanguages(d.data);
-        })
-        .catch(() => {});
-    } else if (tab === 'tickets') {
-      fetch('/api/v2/admin/tickets', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setTickets(d.data);
-        })
-        .catch(() => {});
-      fetch('/api/v2/admin/config', { headers: getHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setSiteConfig(d.data);
-        })
-        .catch(() => {});
-    }
-
-    if (!silent) setLoading(false);
-  };
+      if (tab === 'overview') {
+        fetch('/api/v2/admin/stats', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setStats(d.data);
+          })
+          .catch(() => {});
+      } else if (tab === 'problems') {
+        fetch('/api/v2/admin/problems', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setProblems(d.data);
+          })
+          .catch(() => {});
+      } else if (tab === 'contests') {
+        fetch('/api/v2/admin/contests', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setContests(d.data);
+          })
+          .catch(() => {});
+      } else if (tab === 'organizations') {
+        fetch('/api/v2/admin/organizations', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setOrganizations(d.data);
+          })
+          .catch(() => {});
+      } else if (tab === 'blogs') {
+        fetch('/api/v2/admin/blogs', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setBlogs(d.data);
+          })
+          .catch(() => {});
+      } else if (tab === 'submissions') {
+        fetch('/api/v2/admin/submissions', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setSubmissions(d.data);
+          })
+          .catch(() => {});
+      } else if (tab === 'users') {
+        fetch('/api/v2/admin/users', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setUsersList(d.data);
+          })
+          .catch(() => {});
+      } else if (tab === 'judges') {
+        fetch('/api/v2/admin/judges', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setJudges(d.data);
+          })
+          .catch(() => {});
+        fetch('/api/v2/admin/languages', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setLanguages(d.data);
+          })
+          .catch(() => {});
+      } else if (tab === 'tickets') {
+        fetch('/api/v2/admin/tickets', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setTickets(d.data);
+          })
+          .catch(() => {});
+        fetch('/api/v2/admin/config', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.data) setSiteConfig(d.data);
+          })
+          .catch(() => {});
+      }
+    },
+    [token, getHeaders]
+  );
 
   useEffect(() => {
     loadDataForTab(activeTab);
-  }, [activeTab, token]);
+  }, [activeTab, loadDataForTab]);
 
   useQuery({
     queryKey: ['admin-tab-sync', activeTab, Boolean(token)],
     enabled: Boolean(token),
     queryFn: async () => {
-      loadDataForTab(activeTab, true);
+      loadDataForTab(activeTab);
       return Date.now();
     },
     refetchInterval: activeTab === 'overview' || activeTab === 'submissions' || activeTab === 'judges' ? 15_000 : 30_000,
@@ -270,11 +419,12 @@ export const AdminView: React.FC = () => {
     token && (activeTab === 'judges' || activeTab === 'overview') ? 'judge_status_admin' : null,
     token,
     {
-      judge_status_update: (payload: any) => {
-        if (Array.isArray(payload?.judges)) {
-          setJudges(payload.judges);
+      judge_status_update: (payload: unknown) => {
+        const data = payload as { judges?: AdminJudgeItem[] } | null;
+        if (Array.isArray(data?.judges)) {
+          setJudges(data.judges);
         } else {
-          loadDataForTab(activeTab, true);
+          loadDataForTab(activeTab);
         }
       },
     },
@@ -286,7 +436,7 @@ export const AdminView: React.FC = () => {
     token,
     {
       submission_update: () => {
-        loadDataForTab(activeTab, true);
+        loadDataForTab(activeTab);
       },
     },
     [['admin-tab-sync', activeTab, Boolean(token)]]
@@ -380,6 +530,36 @@ export const AdminView: React.FC = () => {
     }
   };
 
+  const handleSaveUserTier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tierForm.username) return;
+    const parsedMb = parseFloat(tierForm.quota_mb);
+    const customQuotaBytes =
+      tierForm.admin_tier === 'owner' || tierForm.use_default_quota
+        ? null
+        : Number.isFinite(parsedMb) && parsedMb >= 0
+          ? Math.round(parsedMb * 1024 * 1024)
+          : 0;
+
+    const res = await fetch(`/api/v2/admin/user/${tierForm.username}/tier`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify({
+        admin_tier: tierForm.admin_tier,
+        media_quota_bytes: customQuotaBytes,
+        use_default_quota: tierForm.use_default_quota,
+      }),
+    });
+    const d = await res.json();
+    if (res.ok) {
+      showToast(d.message || 'Admin tier updated');
+      setIsTierModalOpen(false);
+      loadDataForTab('users');
+    } else {
+      showToast(d.error || 'Failed to update tier', true);
+    }
+  };
+
   const handleImpersonate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) return;
@@ -458,7 +638,7 @@ export const AdminView: React.FC = () => {
     }
   };
 
-  const tabs: { key: TabKey; label: string; icon: any }[] = [
+  const tabs: { key: TabKey; label: string; icon: LucideIcon }[] = [
     { key: 'overview', label: t('admin.overview'), icon: BarChart3 },
     { key: 'problems', label: t('admin.problems'), icon: Code2 },
     { key: 'contests', label: t('admin.contests'), icon: Trophy },
@@ -467,6 +647,7 @@ export const AdminView: React.FC = () => {
     { key: 'submissions', label: t('admin.submissions'), icon: Clock },
     { key: 'users', label: t('admin.users_roles'), icon: Users },
     { key: 'judges', label: t('admin.judges_langs'), icon: Server },
+    { key: 'media', label: t('admin.media'), icon: ImageIcon },
     { key: 'tickets', label: t('admin.tickets_config'), icon: Settings },
   ];
 
@@ -572,8 +753,8 @@ export const AdminView: React.FC = () => {
                 <div className="pt-2">
                   <div className="h-44 flex items-end gap-2 sm:gap-3 px-2 border-b border-slate-200 dark:border-zinc-800">
                     {(() => {
-                      const maxVal = Math.max(...stats.activity.map((a: any) => a.count), 5);
-                      return stats.activity.map((item: any, i: number) => {
+                      const maxVal = Math.max(...stats.activity.map((a) => a.count), 5);
+                      return stats.activity.map((item, i) => {
                         const heightPct = Math.max((item.count / maxVal) * 100, 4);
                         return (
                           <div key={i} className="flex-1 flex flex-col items-center gap-1 group relative">
@@ -602,7 +783,7 @@ export const AdminView: React.FC = () => {
               <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.verdict_distribution')}</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  {Object.entries(stats.verdicts).map(([verdict, count]: any) => (
+                  {Object.entries(stats.verdicts).map(([verdict, count]) => (
                     <div key={verdict} className="p-3 rounded-xl border border-slate-100 dark:border-zinc-800/80 bg-slate-50 dark:bg-zinc-950">
                       <div className="flex items-center justify-between text-xs mb-1">
                         <span className="font-bold text-slate-700 dark:text-zinc-300">{verdict}</span>
@@ -647,6 +828,7 @@ export const AdminView: React.FC = () => {
           <div className="space-y-4">
             {problemEditorState.open && token ? (
               <WpAdminProblemEditor
+                key={problemEditorState.editCode || 'new'}
                 editCode={problemEditorState.editCode}
                 token={token}
                 currentUsername={user?.username}
@@ -696,7 +878,7 @@ export const AdminView: React.FC = () => {
                           <td className="py-3 px-4">
                             <StarDifficulty value={p.difficulty ?? 1} showLabel={false} />
                           </td>
-                          <td className="py-3 px-4 font-mono text-slate-500">{p.time_limit}s / {Math.ceil(p.memory_limit / 1024)}MB</td>
+                          <td className="py-3 px-4 font-mono text-slate-500">{p.time_limit ?? 0}s / {Math.ceil((p.memory_limit ?? 0) / 1024)}MB</td>
                           <td className="py-3 px-4 font-mono">{p.points}</td>
                           <td className="py-3 px-4">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.is_public ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}`}>
@@ -798,7 +980,7 @@ export const AdminView: React.FC = () => {
                     <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
                       <td className="py-3 px-4 font-mono font-bold text-amber-600 dark:text-amber-400">{c.key}</td>
                       <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">{c.name}</td>
-                      <td className="py-3 px-4 font-mono text-slate-500">{c.start_time.slice(0, 10)} → {c.end_time.slice(0, 10)}</td>
+                      <td className="py-3 px-4 font-mono text-slate-500">{(c.start_time || '').slice(0, 10)} → {(c.end_time || '').slice(0, 10)}</td>
                       <td className="py-3 px-4 font-mono uppercase">{c.format}</td>
                       <td className="py-3 px-4 space-x-1">
                         {c.is_rated && <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-600 font-semibold">Rated</span>}
@@ -842,6 +1024,7 @@ export const AdminView: React.FC = () => {
           <div className="space-y-4">
             {orgEditorState.open && token ? (
               <WpAdminOrganizationEditor
+                key={orgEditorState.editSlug || 'new'}
                 editSlug={orgEditorState.editSlug}
                 token={token}
                 onCancel={() => setOrgEditorState({ open: false, editSlug: null })}
@@ -998,7 +1181,7 @@ export const AdminView: React.FC = () => {
                       <td className="py-3 px-4">
                         {b.is_pinned && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-semibold">Pinned</span>}
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-500">{b.created_at.slice(0, 10)}</td>
+                      <td className="py-3 px-4 font-mono text-slate-500">{(b.created_at || '').slice(0, 10)}</td>
                       <td className="py-3 px-4 text-right space-x-1">
                         <button
                           onClick={() => setTranslationEntity({ type: 'blog', id: b.slug || b.id.toString() })}
@@ -1063,7 +1246,7 @@ export const AdminView: React.FC = () => {
                         </span>
                       </td>
                       <td className="py-3 px-4 font-mono">{s.points}</td>
-                      <td className="py-3 px-4 font-mono text-slate-500">{s.time_taken.toFixed(2)}s | {s.memory_taken}KB</td>
+                      <td className="py-3 px-4 font-mono text-slate-500">{(s.time_taken ?? 0).toFixed(2)}s | {s.memory_taken ?? 0}KB</td>
                       <td className="py-3 px-4 text-right space-x-1">
                         <button
                           onClick={() => handleRejudge(s.id)}
@@ -1096,80 +1279,119 @@ export const AdminView: React.FC = () => {
                   <tr>
                     <th className="py-3 px-4">User</th>
                     <th className="py-3 px-4">Email</th>
-                    <th className="py-3 px-4">Role</th>
+                    <th className="py-3 px-4">Role & Tier</th>
+                    <th className="py-3 px-4">Media Quota</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Permissions</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                  {usersList.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-bold text-slate-900 dark:text-zinc-100">{u.username}</td>
-                      <td className="py-3 px-4 text-slate-500 font-mono">{u.email}</td>
-                      <td className="py-3 px-4 space-x-1">
-                        {u.is_superuser ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600">Superuser</span>
-                        ) : u.is_staff ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-600">Staff</span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-zinc-800 text-slate-500">Contestant</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 space-x-1">
-                        {u.is_banned && <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/10 text-rose-600 font-bold">Banned</span>}
-                        {u.is_muted && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-bold">Muted</span>}
-                        {!u.is_banned && !u.is_muted && <span className="text-emerald-500 font-semibold">Active</span>}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="text-[11px] font-mono text-slate-500">
-                          {u.permissions?.length || 0} perms
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right space-x-1">
-                        {!u.is_superuser && (
-                          <>
-                            <button
-                              onClick={() => handleToggleStaff(u.username)}
-                              className="px-2 py-1 rounded bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-[11px] font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
-                            >
-                              {t('admin.toggle_staff')}
-                            </button>
-                            <button
-                              onClick={() => handleToggleBan(u.username)}
-                              className={`px-2 py-1 rounded text-[11px] font-semibold transition cursor-pointer ${
-                                u.is_banned ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'
-                              }`}
-                            >
-                              {u.is_banned ? t('admin.unban') : t('admin.ban')}
-                            </button>
-                            <button
-                              onClick={() => handleToggleMute(u.username)}
-                              className={`px-2 py-1 rounded text-[11px] font-semibold transition cursor-pointer ${
-                                u.is_muted ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'
-                              }`}
-                            >
-                              {u.is_muted ? t('admin.unmute') : t('admin.mute')}
-                            </button>
+                  {usersList.map((u) => {
+                    const targetTier = u.admin_tier || (u.is_superuser ? 'owner' : u.is_staff ? 'content_admin' : 'none');
+                    const targetIsOwner = targetTier === 'owner';
+                    const canModifyTarget = isOwner || !targetIsOwner;
+                    return (
+                      <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-zinc-100">{u.username}</td>
+                        <td className="py-3 px-4 text-slate-500 font-mono">{u.email}</td>
+                        <td className="py-3 px-4 space-x-1 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${getTierBadgeClass(targetTier)}`}>
+                            {targetTier}
+                          </span>
+                          {u.is_superuser ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600">Superuser</span>
+                          ) : u.is_staff ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-600">Staff</span>
+                          ) : null}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-zinc-400 whitespace-nowrap">
+                          {targetIsOwner ? (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                              {formatBytes(u.media_used_bytes || 0)} / Unlimited
+                            </span>
+                          ) : (
+                            <span>
+                              {formatBytes(u.media_used_bytes || 0)} / {formatBytes(u.media_quota_bytes ?? 0)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 space-x-1">
+                          {u.is_banned && <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/10 text-rose-600 font-bold">Banned</span>}
+                          {u.is_muted && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-bold">Muted</span>}
+                          {!u.is_banned && !u.is_muted && <span className="text-emerald-500 font-semibold">Active</span>}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="text-[11px] font-mono text-slate-500">
+                            {u.permissions?.length || 0} perms
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                          {isOwner && (
                             <button
                               onClick={() => {
-                                setSelectedUsername(u.username);
-                                setSelectedUserPerms(u.permissions || []);
-                                setIsPermModalOpen(true);
+                                setTierForm({
+                                  username: u.username,
+                                  admin_tier: targetTier,
+                                  quota_mb: u.media_quota_bytes ? String(Math.round(u.media_quota_bytes / (1024 * 1024))) : '512',
+                                  use_default_quota: targetIsOwner,
+                                });
+                                setIsTierModalOpen(true);
                               }}
-                              className="px-2 py-1 rounded bg-purple-500/10 text-purple-600 text-[11px] font-semibold hover:bg-purple-500/20 transition cursor-pointer"
+                              className="px-2 py-1 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-semibold hover:bg-rose-500/20 transition cursor-pointer"
                             >
-                              {t('admin.permissions')}
+                              {t('admin.edit_tier')}
                             </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                          )}
+                          {!u.is_superuser && canModifyTarget && (
+                            <>
+                              <button
+                                onClick={() => handleToggleStaff(u.username)}
+                                className="px-2 py-1 rounded bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-[11px] font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
+                              >
+                                {t('admin.toggle_staff')}
+                              </button>
+                              <button
+                                onClick={() => handleToggleBan(u.username)}
+                                className={`px-2 py-1 rounded text-[11px] font-semibold transition cursor-pointer ${
+                                  u.is_banned ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'
+                                }`}
+                              >
+                                {u.is_banned ? t('admin.unban') : t('admin.ban')}
+                              </button>
+                              <button
+                                onClick={() => handleToggleMute(u.username)}
+                                className={`px-2 py-1 rounded text-[11px] font-semibold transition cursor-pointer ${
+                                  u.is_muted ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'
+                                }`}
+                              >
+                                {u.is_muted ? t('admin.unmute') : t('admin.mute')}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setSelectedUsername(u.username);
+                                  setSelectedUserPerms(u.permissions || []);
+                                  setIsPermModalOpen(true);
+                                }}
+                                className="px-2 py-1 rounded bg-purple-500/10 text-purple-600 text-[11px] font-semibold hover:bg-purple-500/20 transition cursor-pointer"
+                              >
+                                {t('admin.permissions')}
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
+        )}
+
+        {/* TAB: MEDIA LIBRARY */}
+        {activeTab === 'media' && (
+          <AdminMediaPanel token={token} isOwner={isOwner} onToast={showToast} />
         )}
 
         {/* TAB 8: JUDGES & LANGUAGES */}
@@ -1177,16 +1399,6 @@ export const AdminView: React.FC = () => {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.judges')}</h2>
-              <button
-                onClick={() => {
-                  setJudgeForm({ name: '', auth_key: '', description: '' });
-                  setIsJudgeModalOpen(true);
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t('admin.add_judge')}</span>
-              </button>
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
@@ -1660,6 +1872,105 @@ export const AdminView: React.FC = () => {
                   Save Permissions
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL: ADMIN TIER & MEDIA QUOTA */}
+        {isTierModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+            <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+                  {t('admin.tier_modal_title')}: <span className="text-rose-600">{tierForm.username}</span>
+                </h3>
+                <button onClick={() => setIsTierModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <form onSubmit={handleSaveUserTier} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                    {t('admin.admin_tier')}
+                  </label>
+                  <select
+                    value={tierForm.admin_tier}
+                    onChange={(e) => {
+                      const nextTier = e.target.value;
+                      const defaultMb =
+                        nextTier === 'super_admin'
+                          ? '10240'
+                          : nextTier === 'content_admin'
+                            ? '2048'
+                            : nextTier === 'curator'
+                              ? '512'
+                              : '0';
+                      setTierForm({
+                        ...tierForm,
+                        admin_tier: nextTier,
+                        quota_mb: defaultMb,
+                        use_default_quota: nextTier === 'owner',
+                      });
+                    }}
+                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                  >
+                    <option value="owner">owner (Unlimited)</option>
+                    <option value="super_admin">super_admin (Default 10 GB)</option>
+                    <option value="content_admin">content_admin (Default 2 GB)</option>
+                    <option value="curator">curator (Default 512 MB)</option>
+                    <option value="none">none (Regular User / 0 MB)</option>
+                  </select>
+                </div>
+
+                {tierForm.admin_tier === 'owner' ? (
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    {t('media.unlimited')}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={tierForm.use_default_quota}
+                        onChange={(e) => setTierForm({ ...tierForm, use_default_quota: e.target.checked })}
+                        className="rounded accent-rose-600"
+                      />
+                      <span>Use tier default quota</span>
+                    </label>
+                    {!tierForm.use_default_quota && (
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">
+                          {t('admin.media_quota')}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={tierForm.quota_mb}
+                          onChange={(e) => setTierForm({ ...tierForm, quota_mb: e.target.value })}
+                          className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => setIsTierModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {t('admin.save_tier')}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

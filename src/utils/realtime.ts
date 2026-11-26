@@ -44,14 +44,18 @@ export function getRealtimeSocket(token?: string | null): Socket {
 export function useSocketRoom(
   room: string | null,
   token?: string | null,
-  handlers?: Record<string, (payload: any) => void>,
+  handlers?: Record<string, (payload: unknown) => void>,
   invalidateKeys?: ReadonlyArray<ReadonlyArray<unknown>>
 ) {
   const handlersRef = useRef(handlers);
-  handlersRef.current = handlers;
-
   const invalidateRef = useRef(invalidateKeys);
-  invalidateRef.current = invalidateKeys;
+
+  useEffect(() => {
+    handlersRef.current = handlers;
+    invalidateRef.current = invalidateKeys;
+  });
+
+  const eventKey = Object.keys(handlers || {}).sort().join('\0');
 
   useEffect(() => {
     if (!room) return;
@@ -81,10 +85,10 @@ export function useSocketRoom(
     }
     socket.on('connect', onConnect);
 
-    const eventEntries = Object.keys(handlersRef.current || {});
-    const boundListeners: Array<[string, (payload: any) => void]> = [];
+    const eventEntries = eventKey ? eventKey.split('\0') : [];
+    const boundListeners: Array<[string, (payload: unknown) => void]> = [];
     for (const eventName of eventEntries) {
-      const listener = (payload: any) => {
+      const listener = (payload: unknown) => {
         handlersRef.current?.[eventName]?.(payload);
       };
       socket.on(eventName, listener);
@@ -100,5 +104,5 @@ export function useSocketRoom(
         socket.emit('leave_room', room);
       }
     };
-  }, [room, token]);
+  }, [room, token, eventKey]);
 }

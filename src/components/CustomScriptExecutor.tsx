@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 const SENSITIVE_ROUTE_PREFIXES = ['/admin', '/settings', '/login', '/register'];
 
@@ -17,18 +17,20 @@ export const CustomScriptExecutor: React.FC = () => {
   const { token, user } = useAuth();
   const { pathname } = useLocation();
 
+  const scriptEnabled = Boolean(user?.custom_script_enabled);
+  const scriptCode = user?.custom_script || '';
+
   useEffect(() => {
-    if (!token || !user) return;
-    if (!user.custom_script_enabled || !user.custom_script?.trim()) return;
+    if (!token || !scriptEnabled || !scriptCode.trim()) return;
     if (isSensitiveRoute(pathname)) return;
 
     try {
-      const runner = new Function(user.custom_script);
+      const runner = new Function(scriptCode);
       runner();
     } catch (err) {
       console.error('[TYYOJ Custom Script Error]', err);
     }
-  }, [token, user?.custom_script_enabled, user?.custom_script, pathname]);
+  }, [token, scriptEnabled, scriptCode, pathname]);
 
   return null;
 };

@@ -18,7 +18,8 @@ import {
 import { StarDifficulty } from './StarDifficulty';
 import { MartorMarkdownEditor } from './MartorMarkdownEditor';
 import { SearchableUserMultiSelect, LookupUser } from './SearchableUserMultiSelect';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 
 interface OrganizationItem {
   id: number;
@@ -117,6 +118,10 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
   onSaved,
 }) => {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const canUploadMedia = Boolean(
+    user && ((user.admin_tier && user.admin_tier !== 'none') || user.is_staff || user.is_superuser)
+  );
   const isEditing = Boolean(editCode);
   const initialDate = getTodayParts();
 
@@ -188,7 +193,6 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
       .catch(() => {});
 
     if (editCode) {
-      setLoading(true);
       fetch(`/api/v2/admin/problem/${editCode}`, { headers })
         .then((r) => r.json())
         .then((res) => {
@@ -381,8 +385,8 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
       } else {
         setErrorMsg(d.error || 'Failed to save problem');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Network error while saving problem');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Network error while saving problem');
     } finally {
       setSaving(false);
     }
@@ -483,19 +487,21 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-          {[
-            { key: 'is_public', label: t('wpadmin.is_public') },
-            { key: 'is_manually_managed', label: t('wpadmin.is_manually_managed') },
-            { key: 'allow_view_feedback', label: t('wpadmin.allow_view_feedback') },
-            { key: 'allow_full_markdown', label: t('wpadmin.allow_full_markdown') },
-          ].map((chk) => (
+          {(
+            [
+              { key: 'is_public', label: t('wpadmin.is_public') },
+              { key: 'is_manually_managed', label: t('wpadmin.is_manually_managed') },
+              { key: 'allow_view_feedback', label: t('wpadmin.allow_view_feedback') },
+              { key: 'allow_full_markdown', label: t('wpadmin.allow_full_markdown') },
+            ] as const
+          ).map((chk) => (
             <label
               key={chk.key}
               className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40 transition"
             >
               <input
                 type="checkbox"
-                checked={Boolean((form as any)[chk.key])}
+                checked={Boolean(form[chk.key])}
                 onChange={(e) => setForm({ ...form, [chk.key]: e.target.checked })}
                 className="rounded accent-rose-600 w-4 h-4"
               />
@@ -705,20 +711,22 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
                 className="w-full bg-transparent text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none"
               />
             </div>
-            <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
-              <Upload className="w-3.5 h-3.5" />
-              <span>{uploadingPdf ? '...' : 'Upload PDF'}</span>
-              <input
-                type="file"
-                accept="application/pdf,.pdf"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handlePdfUpload(f);
-                  e.target.value = '';
-                }}
-              />
-            </label>
+            {canUploadMedia && (
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{uploadingPdf ? '...' : 'Upload PDF'}</span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handlePdfUpload(f);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )}
           </div>
           <p className={`text-[11px] mt-1 ${pdfValid ? 'text-slate-400' : 'text-rose-500 font-semibold'}`}>
             {t('wpadmin.pdf_hint')}

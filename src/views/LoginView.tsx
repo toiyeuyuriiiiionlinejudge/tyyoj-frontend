@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogIn, UserPlus, CheckCircle, AlertCircle, Check, X, ShieldCheck } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 export const LoginView: React.FC = () => {
   const navigate = useNavigate();
@@ -108,7 +108,7 @@ export const LoginView: React.FC = () => {
       } else {
         setStatus({ text: data.error || 'Invalid request. Please check your input and try again.', isError: true });
       }
-    } catch (_) {
+    } catch {
       setStatus({ text: 'An unexpected server error occurred. Please try again later.', isError: true });
     } finally {
       setLoading(false);

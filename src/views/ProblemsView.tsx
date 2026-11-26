@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Code2, Search, Plus, Lock, X, Filter } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 import { StarDifficulty } from '../components/StarDifficulty';
 
 interface Problem {
@@ -37,21 +37,39 @@ export const ProblemsView: React.FC = () => {
 
   const canCreate = hasPermission('edit_own_problem') || hasPermission('edit_all_problem') || (user && user.is_superuser);
 
-  const fetchProblems = () => {
+  const fetchProblems = async (targetToken: string | null, targetLang: string) => {
+    const headers: Record<string, string> = {};
+    if (targetToken) headers['Authorization'] = `Bearer ${targetToken}`;
+
+    try {
+      const r = await fetch(`/api/v2/problems?lang=${targetLang}`, { headers });
+      const d = await r.json();
+      if (d.data) setProblems(d.data);
+    } catch {
+      // ignore fetch error
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     fetch(`/api/v2/problems?lang=${lang}`, { headers })
       .then((r) => r.json())
       .then((d) => {
-        if (d.data) setProblems(d.data);
-        setLoading(false);
+        if (active && d.data) setProblems(d.data);
       })
-      .catch(() => setLoading(false));
-  };
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  useEffect(() => {
-    fetchProblems();
+    return () => {
+      active = false;
+    };
   }, [token, lang]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
@@ -85,13 +103,13 @@ export const ProblemsView: React.FC = () => {
           setNewName('');
           setNewDesc('');
           setNewDifficulty(1);
-          fetchProblems();
+          void fetchProblems(token, lang);
         }, 1200);
       } else {
         setCreateMsg({ text: d.error || 'Failed to create problem', isError: true });
       }
-    } catch (e: any) {
-      setCreateMsg({ text: e.message || 'Network error', isError: true });
+    } catch (e: unknown) {
+      setCreateMsg({ text: e instanceof Error ? e.message : 'Network error', isError: true });
     }
   };
 

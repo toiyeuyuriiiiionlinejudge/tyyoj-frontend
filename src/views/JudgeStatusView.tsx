@@ -1,8 +1,8 @@
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Server, Activity, ShieldAlert, Cpu, HardDrive, CheckCircle2, XCircle } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
 
 interface JudgeInfo {
@@ -57,7 +57,8 @@ export const JudgeStatusView: React.FC = () => {
     isAdmin ? 'judge_status_admin' : 'judge_status_public',
     token,
     {
-      judge_status_update: (payload: any) => {
+      judge_status_update: (rawPayload: unknown) => {
+        const payload = rawPayload as { judges?: JudgeInfo[] } | null;
         if (Array.isArray(payload?.judges)) {
           qc.setQueryData<JudgeInfo[]>(queryKey, payload.judges);
         } else {

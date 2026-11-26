@@ -1,12 +1,13 @@
 import React from 'react';
 import { Navigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requireStaff?: boolean;
   requireSuperuser?: boolean;
+  requireOwner?: boolean;
   requiredPerm?: string;
   requiredAnyPerms?: string[];
 }
@@ -15,6 +16,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   requireStaff = false,
   requireSuperuser = false,
+  requireOwner = false,
   requiredPerm,
   requiredAnyPerms,
 }) => {
@@ -32,17 +34,20 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to="/login" replace />;
   }
 
-  const isStaffDenied = requireStaff && !user.is_staff && !user.is_superuser;
-  const isSuperuserDenied = requireSuperuser && !user.is_superuser;
+  const hasAdminTier = Boolean(user.admin_tier && user.admin_tier !== 'none');
+  const isStaffDenied = requireStaff && !user.is_staff && !user.is_superuser && !hasAdminTier;
+  const isSuperuserDenied = requireSuperuser && !user.is_superuser && user.admin_tier !== 'owner';
+  const isOwnerDenied = requireOwner && user.admin_tier !== 'owner';
   const isPermDenied = requiredPerm && !hasPermission(requiredPerm);
   const isAnyPermDenied =
     requiredAnyPerms &&
     requiredAnyPerms.length > 0 &&
     !user.is_staff &&
     !user.is_superuser &&
+    !hasAdminTier &&
     !requiredAnyPerms.some((p) => hasPermission(p));
 
-  if (isStaffDenied || isSuperuserDenied || isPermDenied || isAnyPermDenied) {
+  if (isStaffDenied || isSuperuserDenied || isOwnerDenied || isPermDenied || isAnyPermDenied) {
     return (
       <div className="max-w-2xl mx-auto py-16 px-4 text-center">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600 mb-6">

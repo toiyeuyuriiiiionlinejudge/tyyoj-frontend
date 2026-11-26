@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { Play, RotateCcw, Copy, Check, Clock, Cpu, Terminal, AlertCircle } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useTheme } from '../context/useTheme';
+import { useI18n } from '../context/useI18n';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 
 const DEFAULT_CODE_TEMPLATES: Record<string, string> = {
@@ -87,22 +87,18 @@ export const LiveIdeView: React.FC = () => {
   const { resolvedTheme } = useTheme();
   const { t } = useI18n();
 
-  const initialLang = user?.default_language && DEFAULT_CODE_TEMPLATES[user.default_language]
-    ? user.default_language
-    : 'CPP14';
-  const [language, setLanguage] = useState<string>(initialLang);
-  const [code, setCode] = useState<string>(DEFAULT_CODE_TEMPLATES[initialLang] || DEFAULT_CODE_TEMPLATES.CPP14);
+  const preferredLang =
+    user?.default_language && DEFAULT_CODE_TEMPLATES[user.default_language]
+      ? user.default_language
+      : 'CPP14';
+  const [selectedLang, setSelectedLang] = useState<string | null>(null);
+  const [customCode, setCustomCode] = useState<string | null>(null);
+  const language = selectedLang ?? preferredLang;
+  const code = customCode ?? (DEFAULT_CODE_TEMPLATES[language] || DEFAULT_CODE_TEMPLATES.CPP14);
+  const setCode = (next: string) => setCustomCode(next);
   const [stdin, setStdin] = useState<string>('12 30');
   const [timeLimit, setTimeLimit] = useState<number>(2.0);
   const [memoryLimit, setMemoryLimit] = useState<number>(256);
-
-  useEffect(() => {
-    const def = user?.default_language;
-    if (def && DEFAULT_CODE_TEMPLATES[def] && Object.values(DEFAULT_CODE_TEMPLATES).includes(code)) {
-      setLanguage(def);
-      setCode(DEFAULT_CODE_TEMPLATES[def]);
-    }
-  }, [user?.default_language]);
 
   const [running, setRunning] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -119,9 +115,9 @@ export const LiveIdeView: React.FC = () => {
   const [copied, setCopied] = useState<boolean>(false);
 
   const handleLanguageChange = (newLang: string) => {
-    setLanguage(newLang);
-    if (!code || Object.values(DEFAULT_CODE_TEMPLATES).includes(code)) {
-      setCode(DEFAULT_CODE_TEMPLATES[newLang] || '');
+    setSelectedLang(newLang);
+    if (customCode === null || Object.values(DEFAULT_CODE_TEMPLATES).includes(customCode)) {
+      setCustomCode(DEFAULT_CODE_TEMPLATES[newLang] || '');
     }
   };
 
@@ -166,8 +162,8 @@ export const LiveIdeView: React.FC = () => {
       } else {
         setResult(data);
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Network error occurred');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Network error occurred');
     } finally {
       setRunning(false);
     }

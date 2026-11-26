@@ -1,31 +1,64 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './utils/realtime.ts';
-import { AuthProvider, useAuth } from './context/AuthContext.tsx';
-import { ThemeProvider, useTheme, ThemeMode } from './context/ThemeContext.tsx';
+import { AuthProvider } from './context/AuthContext.tsx';
+import { useAuth } from './context/useAuth.ts';
+import { ThemeProvider } from './context/ThemeContext.tsx';
+import { ThemeMode, useTheme } from './context/useTheme.ts';
 import { LanguageProvider } from './context/I18nContext.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { Footer } from './components/Footer.tsx';
 import { CustomScriptExecutor } from './components/CustomScriptExecutor.tsx';
 import { HomeView } from './views/HomeView.tsx';
 import { ProblemsView } from './views/ProblemsView.tsx';
-import { ProblemDetailView } from './views/ProblemDetailView.tsx';
-import { SubmissionsView } from './views/SubmissionsView.tsx';
-import { JudgeStatusView } from './views/JudgeStatusView.tsx';
-import { ContestsView } from './views/ContestsView.tsx';
-import { UsersView } from './views/UsersView.tsx';
-import { ProfileView } from './views/ProfileView.tsx';
-import { SettingsView } from './views/SettingsView.tsx';
-import { OrganizationsView } from './views/OrganizationsView.tsx';
-import { OrganizationDetailView } from './views/OrganizationDetailView.tsx';
-import { BlogView } from './views/BlogView.tsx';
-import { LoginView } from './views/LoginView.tsx';
-import { AboutView } from './views/AboutView.tsx';
-import { AdminView } from './views/AdminView.tsx';
-import { LiveIdeView } from './views/LiveIdeView.tsx';
-import { ProblemDataEditorView } from './views/ProblemDataEditorView.tsx';
 import { ProtectedRoute } from './components/ProtectedRoute.tsx';
+
+const ProblemDetailView = lazy(() =>
+  import('./views/ProblemDetailView.tsx').then((m) => ({ default: m.ProblemDetailView }))
+);
+const SubmissionsView = lazy(() =>
+  import('./views/SubmissionsView.tsx').then((m) => ({ default: m.SubmissionsView }))
+);
+const JudgeStatusView = lazy(() =>
+  import('./views/JudgeStatusView.tsx').then((m) => ({ default: m.JudgeStatusView }))
+);
+const ContestsView = lazy(() =>
+  import('./views/ContestsView.tsx').then((m) => ({ default: m.ContestsView }))
+);
+const UsersView = lazy(() =>
+  import('./views/UsersView.tsx').then((m) => ({ default: m.UsersView }))
+);
+const ProfileView = lazy(() =>
+  import('./views/ProfileView.tsx').then((m) => ({ default: m.ProfileView }))
+);
+const SettingsView = lazy(() =>
+  import('./views/SettingsView.tsx').then((m) => ({ default: m.SettingsView }))
+);
+const OrganizationsView = lazy(() =>
+  import('./views/OrganizationsView.tsx').then((m) => ({ default: m.OrganizationsView }))
+);
+const OrganizationDetailView = lazy(() =>
+  import('./views/OrganizationDetailView.tsx').then((m) => ({ default: m.OrganizationDetailView }))
+);
+const BlogView = lazy(() =>
+  import('./views/BlogView.tsx').then((m) => ({ default: m.BlogView }))
+);
+const LoginView = lazy(() =>
+  import('./views/LoginView.tsx').then((m) => ({ default: m.LoginView }))
+);
+const AboutView = lazy(() =>
+  import('./views/AboutView.tsx').then((m) => ({ default: m.AboutView }))
+);
+const AdminView = lazy(() =>
+  import('./views/AdminView.tsx').then((m) => ({ default: m.AdminView }))
+);
+const LiveIdeView = lazy(() =>
+  import('./views/LiveIdeView.tsx').then((m) => ({ default: m.LiveIdeView }))
+);
+const ProblemDataEditorView = lazy(() =>
+  import('./views/ProblemDataEditorView.tsx').then((m) => ({ default: m.ProblemDataEditorView }))
+);
 
 const UserPreferencesSync: React.FC = () => {
   const { user } = useAuth();
@@ -36,10 +69,14 @@ const UserPreferencesSync: React.FC = () => {
     if (t === 'light' || t === 'dark' || t === 'system') {
       setTheme(t as ThemeMode);
     }
-  }, [user?.site_theme]);
+  }, [user?.site_theme, setTheme]);
 
   return null;
 };
+
+const RouteFallback: React.FC = () => (
+  <div className="py-16 text-center text-sm text-slate-400 dark:text-zinc-500">Loading...</div>
+);
 
 export const App: React.FC = () => {
   return (
@@ -51,53 +88,58 @@ export const App: React.FC = () => {
             <BrowserRouter>
               <CustomScriptExecutor />
               <div className="flex-1 flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
-              <Navbar />
-              <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
-                <Routes>
-                  <Route path="/" element={<HomeView />} />
-                  <Route path="/problems" element={<ProblemsView />} />
-                  <Route path="/problem/:code" element={<ProblemDetailView />} />
-                  <Route path="/submissions" element={<SubmissionsView />} />
-                  <Route path="/submission/:id" element={<SubmissionsView />} />
-                  <Route path="/status" element={<JudgeStatusView />} />
-                  <Route path="/contests" element={<ContestsView />} />
-                  <Route path="/rankings" element={<UsersView />} />
-                  <Route path="/users" element={<UsersView />} />
-                  <Route path="/user/:username" element={<ProfileView />} />
-                  <Route
-                    path="/settings"
-                    element={
-                      <ProtectedRoute>
-                        <SettingsView />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route path="/organizations" element={<OrganizationsView />} />
-                  <Route path="/organization/:slug" element={<OrganizationDetailView />} />
-                  <Route path="/organizations/:slug" element={<OrganizationDetailView />} />
-                  <Route path="/blog" element={<BlogView />} />
-                  <Route path="/login" element={<LoginView />} />
-                  <Route path="/about" element={<AboutView />} />
-                  <Route path="/liveide" element={<LiveIdeView />} />
-                  <Route path="/admin" element={<AdminView />} />
-                  <Route
-                    path="/admin/problems/:code/data"
-                    element={
-                      <ProtectedRoute requiredAnyPerms={['edit_all_problem', 'edit_own_problem']}>
-                        <ProblemDataEditorView />
-                      </ProtectedRoute>
-                    }
-                  />
-                  {/* Catch-all route mapping any other URL to Home */}
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </main>
-              <Footer />
-            </div>
-          </BrowserRouter>
-        </LanguageProvider>
-      </AuthProvider>
-    </ThemeProvider>
+                <Navbar />
+                <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                  <Suspense fallback={<RouteFallback />}>
+                    <Routes>
+                      <Route path="/" element={<HomeView />} />
+                      <Route path="/problems" element={<ProblemsView />} />
+                      <Route path="/problem/:code" element={<ProblemDetailView />} />
+                      <Route path="/submissions" element={<SubmissionsView />} />
+                      <Route path="/submission/:id" element={<SubmissionsView />} />
+                      <Route path="/status" element={<JudgeStatusView />} />
+                      <Route path="/contests" element={<ContestsView />} />
+                      <Route path="/rankings" element={<UsersView />} />
+                      <Route path="/users" element={<UsersView />} />
+                      <Route path="/user/:username" element={<ProfileView />} />
+                      <Route
+                        path="/settings"
+                        element={
+                          <ProtectedRoute>
+                            <SettingsView />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route path="/organizations" element={<OrganizationsView />} />
+                      <Route path="/organization/:slug" element={<OrganizationDetailView />} />
+                      <Route path="/organizations/:slug" element={<OrganizationDetailView />} />
+                      <Route path="/blog" element={<BlogView />} />
+                      <Route path="/login" element={<LoginView />} />
+                      <Route path="/about" element={<AboutView />} />
+                      <Route path="/liveide" element={<LiveIdeView />} />
+                      <Route path="/admin" element={<AdminView key="admin-default" />} />
+                      <Route
+                        path="/admin/media"
+                        element={<AdminView key="admin-media" initialTab="media" />}
+                      />
+                      <Route
+                        path="/admin/problems/:code/data"
+                        element={
+                          <ProtectedRoute requiredAnyPerms={['edit_all_problem', 'edit_own_problem']}>
+                            <ProblemDataEditorView />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </Suspense>
+                </main>
+                <Footer />
+              </div>
+            </BrowserRouter>
+          </LanguageProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 };

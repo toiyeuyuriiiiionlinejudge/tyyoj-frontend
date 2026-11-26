@@ -1,53 +1,12 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-
-export interface UserInfo {
-  id: number;
-  username: string;
-  email: string;
-  is_staff: boolean;
-  is_superuser: boolean;
-  is_active: boolean;
-  is_banned: boolean;
-  is_muted: boolean;
-  site_theme?: string;
-  language?: 'vi' | 'en';
-  ace_theme?: string;
-  math_engine?: 'katex' | 'mathoid';
-  timezone?: string;
-  default_language?: string;
-  about?: string;
-  custom_script?: string;
-  custom_script_enabled?: boolean;
-  current_organization_id?: number | null;
-  permissions: string[];
-}
-
-interface AuthContextType {
-  token: string | null;
-  user: UserInfo | null;
-  isLoading: boolean;
-  login: (token: string, user: UserInfo) => void;
-  logout: () => void;
-  hasPermission: (perm: string) => boolean;
-  refreshUser: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextType>({
-  token: null,
-  user: null,
-  isLoading: true,
-  login: () => {},
-  logout: () => {},
-  hasPermission: () => false,
-  refreshUser: async () => {},
-});
+import React, { useState, useEffect, useCallback } from 'react';
+import { AuthContext, UserInfo } from './useAuth';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('tyyoj_token'));
   const [user, setUser] = useState<UserInfo | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(Boolean(() => localStorage.getItem('tyyoj_token')));
 
-  const fetchCurrentUser = async (authToken: string) => {
+  const fetchCurrentUser = useCallback(async (authToken: string) => {
     try {
       const res = await fetch('/api/v2/auth/me', {
         headers: {
@@ -58,24 +17,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const json = await res.json();
         setUser(json.data);
       } else {
-        // Token invalid or expired
         localStorage.removeItem('tyyoj_token');
         setToken(null);
         setUser(null);
       }
-    } catch (_) {
+    } catch {
       // Offline or network error
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    if (token) {
-      fetchCurrentUser(token);
-    } else {
-      setIsLoading(false);
-    }
+    if (!token) return;
+    let active = true;
+    fetch('/api/v2/auth/me', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const json = await res.json();
+          if (active) setUser(json.data);
+        } else {
+          localStorage.removeItem('tyyoj_token');
+          if (active) {
+            setToken(null);
+            setUser(null);
+          }
+        }
+      })
+      .catch(() => {
+        // Offline or network error
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [token]);
 
   const login = (newToken: string, newUser: UserInfo) => {
@@ -94,11 +76,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!user) return false;
     if (user.is_superuser) return true;
 
-    // Check superseding permissions
-    if (perm === 'see_private_contest' && (user.permissions.includes('edit_all_contest') || user.permissions.includes('edit_own_contest'))) {
+    if (
+      perm === 'see_private_contest' &&
+      (user.permissions.includes('edit_all_contest') || user.permissions.includes('edit_own_contest'))
+    ) {
       return true;
     }
-    if (perm === 'see_private_problem' && (user.permissions.includes('edit_all_problem') || user.permissions.includes('edit_own_problem'))) {
+    if (
+      perm === 'see_private_problem' &&
+      (user.permissions.includes('edit_all_problem') || user.permissions.includes('edit_own_problem'))
+    ) {
       return true;
     }
     if (perm === 'view_judge' && user.permissions.includes('change_judge')) {
@@ -120,5 +107,3 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     </AuthContext.Provider>
   );
 };
-
-export const useAuth = () => useContext(AuthContext);

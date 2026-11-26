@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { Newspaper, Calendar, User, Globe } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
-import { useAuth } from '../context/AuthContext';
-import { useI18n, Language } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 
 interface BlogPost {
   id: number;
@@ -18,26 +18,38 @@ interface BlogPost {
 }
 
 export const BlogView: React.FC = () => {
-  const { token, user, hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { t, lang: globalLang } = useI18n();
   const [blogs, setBlogs] = useState<BlogPost[]>([]);
   const [editingBlogSlug, setEditingBlogSlug] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchBlogs = useCallback((targetLang: 'vi' | 'en') => {
-    setLoading(true);
-    fetch(`/api/v2/blogs?lang=${targetLang}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.data) setBlogs(d.data);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+  const reloadBlogs = useCallback(async (targetLang: 'vi' | 'en') => {
+    try {
+      const r = await fetch(`/api/v2/blogs?lang=${targetLang}`);
+      const d = await r.json();
+      if (d.data) setBlogs(d.data);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    fetchBlogs(globalLang);
-  }, [fetchBlogs, globalLang]);
+    let active = true;
+    fetch(`/api/v2/blogs?lang=${globalLang}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        if (d.data) setBlogs(d.data);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [globalLang]);
 
   return (
     <div className="space-y-6 py-6 max-w-5xl mx-auto">
@@ -97,7 +109,7 @@ export const BlogView: React.FC = () => {
                     <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-zinc-400 mt-1 font-mono">
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5" />
-                        {new Date(b.created_at || Date.now()).toLocaleDateString()}
+                        {b.created_at ? new Date(b.created_at).toLocaleDateString() : '—'}
                       </span>
                       {b.author && (
                         <span className="flex items-center gap-1">
@@ -138,7 +150,7 @@ export const BlogView: React.FC = () => {
           entityType="blog"
           entityId={editingBlogSlug}
           initialLang={globalLang}
-          onSuccess={() => fetchBlogs(globalLang)}
+          onSuccess={() => reloadBlogs(globalLang)}
         />
       )}
     </div>

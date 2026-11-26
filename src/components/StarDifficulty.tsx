@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Star } from 'lucide-react';
-import { useI18n } from '../context/I18nContext';
+import { useI18n } from '../context/useI18n';
 
 interface StarDifficultyProps {
   value: number;

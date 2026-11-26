@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Code2, Trophy, Terminal, ShieldCheck, ArrowRight, BookOpen, CheckCircle, Sparkles, Flame } from 'lucide-react';
+import { Trophy, Terminal, ShieldCheck, ArrowRight, BookOpen, CheckCircle, Sparkles, Flame } from 'lucide-react';
 
 interface ProblemPreview {
   code: string;
@@ -10,7 +10,6 @@ interface ProblemPreview {
 }
 
 export const HomeView: React.FC = () => {
-  const [stats, setStats] = useState({ problems: 2, users: 2, submissions: 0 });
   const [featured, setFeatured] = useState<ProblemPreview[]>([]);
 
   useEffect(() => {
@@ -18,7 +17,6 @@ export const HomeView: React.FC = () => {
       .then((r) => r.json())
       .then((d) => {
         if (d.data) {
-          setStats((s) => ({ ...s, problems: d.data.length }));
           setFeatured(d.data.slice(0, 3));
         }
       })

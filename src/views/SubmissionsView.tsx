@@ -6,9 +6,9 @@ import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useTheme } from '../context/useTheme';
+import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
 
 interface Submission {
@@ -56,18 +56,19 @@ export const SubmissionsView: React.FC = () => {
     'submissions_feed',
     token,
     {
-      submission_update: (raw: any) => {
+      submission_update: (rawPayload: unknown) => {
+        const raw = rawPayload as Record<string, unknown> | null;
         if (!raw || typeof raw.id !== 'number') return;
         const normalized: Submission = {
           id: raw.id,
-          username: raw.username || raw.user || '',
-          problem: raw.problem || raw.problem_code || '',
-          language: raw.language || '',
-          verdict: raw.verdict || 'QU',
+          username: String(raw.username || raw.user || ''),
+          problem: String(raw.problem || raw.problem_code || ''),
+          language: String(raw.language || ''),
+          verdict: String(raw.verdict || 'QU'),
           points: Number(raw.points ?? 0),
           time_taken: Number(raw.time_taken ?? 0),
           memory_taken: Number(raw.memory_taken ?? 0),
-          submitted_at: raw.submitted_at || new Date().toISOString(),
+          submitted_at: String(raw.submitted_at || new Date().toISOString()),
         };
         qc.setQueryData<Submission[]>(['submissions'], (prev = []) => [
           normalized,
@@ -104,8 +105,8 @@ export const SubmissionsView: React.FC = () => {
         code: json.data?.source_code || '',
         language: json.data?.language || 'CPP20',
       });
-    } catch (e: any) {
-      setActiveSourceModal({ id, error: e.message });
+    } catch (e: unknown) {
+      setActiveSourceModal({ id, error: e instanceof Error ? e.message : 'Failed to load source' });
     } finally {
       setLoadingSource(false);
     }
@@ -121,7 +122,9 @@ export const SubmissionsView: React.FC = () => {
       if (res.ok) {
         qc.invalidateQueries({ queryKey: ['submissions'] });
       }
-    } catch (_) {}
+    } catch {
+      // ignore network error
+    }
   };
 
   const handleAbort = async (id: number) => {
@@ -134,7 +137,9 @@ export const SubmissionsView: React.FC = () => {
       if (res.ok) {
         qc.invalidateQueries({ queryKey: ['submissions'] });
       }
-    } catch (_) {}
+    } catch {
+      // ignore network error
+    }
   };
 
   const getVerdictBadge = (v: string) => {

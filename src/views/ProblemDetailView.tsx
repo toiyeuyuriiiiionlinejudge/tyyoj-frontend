@@ -7,9 +7,9 @@ import { python } from '@codemirror/lang-python';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
 import { StarDifficulty } from '../components/StarDifficulty';
-import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
-import { useI18n, Language } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useTheme } from '../context/useTheme';
+import { useI18n, Language } from '../context/useI18n';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 
 interface ProblemDetail {
@@ -42,7 +42,7 @@ interface ProblemDetail {
   can_edit?: boolean;
   lang?: string;
   available_languages?: string[];
-  translations?: Record<string, any>;
+  translations?: Record<string, Record<string, string | undefined>>;
 }
 
 export const ProblemDetailView: React.FC = () => {
@@ -74,7 +74,9 @@ export const ProblemDetailView: React.FC = () => {
   } | null>(null);
   const [ideError, setIdeError] = useState<string | null>(null);
 
-  const fetchProblem = useCallback((targetLang: Language) => {
+  const preferredLang = (user?.default_language || 'CPP14').toUpperCase();
+
+  const fetchProblem = useCallback(async (targetLang: Language) => {
     if (!code) return;
     setIsForbidden(false);
     setErrorMsg(null);
@@ -82,8 +84,42 @@ export const ProblemDetailView: React.FC = () => {
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    fetch(`/api/v2/problem/${code}?lang=${targetLang}`, { headers })
+    try {
+      const res = await fetch(`/api/v2/problem/${code}?lang=${targetLang}`, { headers });
+      if (res.status === 403 || res.status === 401) {
+        setIsForbidden(true);
+        return;
+      }
+      const d = await res.json();
+      if (d && d.data) {
+        setProblem(d.data);
+        if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
+          const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
+          setLanguage((prev) => {
+            const p = (prev || preferredLang).toUpperCase();
+            const isAllowed =
+              allowed.includes(p) ||
+              (p === 'CPP20' && allowed.includes('CPP14')) ||
+              (p === 'C' && allowed.includes('C11'));
+            if (isAllowed) return prev;
+            return allowed.includes(preferredLang) ? preferredLang : allowed[0];
+          });
+        }
+      }
+    } catch {
+      setErrorMsg('Failed to load problem statement');
+    }
+  }, [code, token, preferredLang]);
+
+  useEffect(() => {
+    if (!code) return;
+    let active = true;
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    fetch(`/api/v2/problem/${code}?lang=${globalLang}`, { headers })
       .then(async (res) => {
+        if (!active) return null;
         if (res.status === 403 || res.status === 401) {
           setIsForbidden(true);
           return null;
@@ -91,31 +127,32 @@ export const ProblemDetailView: React.FC = () => {
         return res.json();
       })
       .then((d) => {
-        if (d && d.data) {
-          setProblem(d.data);
-          if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
-            const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
-            const preferred = (user?.default_language || 'CPP14').toUpperCase();
-            setLanguage((prev) => {
-              const p = (prev || preferred).toUpperCase();
-              const isAllowed =
-                allowed.includes(p) ||
-                (p === 'CPP20' && allowed.includes('CPP14')) ||
-                (p === 'C' && allowed.includes('C11'));
-              if (isAllowed) return prev;
-              return allowed.includes(preferred) ? preferred : allowed[0];
-            });
-          }
+        if (!active || !d?.data) return;
+        setIsForbidden(false);
+        setErrorMsg(null);
+        setProblem(d.data);
+        if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
+          const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
+          const preferred = (user?.default_language || 'CPP14').toUpperCase();
+          setLanguage((prev) => {
+            const p = (prev || preferred).toUpperCase();
+            const isAllowed =
+              allowed.includes(p) ||
+              (p === 'CPP20' && allowed.includes('CPP14')) ||
+              (p === 'C' && allowed.includes('C11'));
+            if (isAllowed) return prev;
+            return allowed.includes(preferred) ? preferred : allowed[0];
+          });
         }
       })
       .catch(() => {
-        setErrorMsg('Failed to load problem statement');
+        if (active) setErrorMsg('Failed to load problem statement');
       });
-  }, [code, token, user?.default_language]);
 
-  useEffect(() => {
-    fetchProblem(globalLang);
-  }, [fetchProblem, globalLang]);
+    return () => {
+      active = false;
+    };
+  }, [code, token, user?.default_language, globalLang]);
 
   const canTranslate = Boolean(
     problem?.can_edit ||
@@ -159,7 +196,7 @@ export const ProblemDetailView: React.FC = () => {
       } else {
         setErrorMsg(data.error || 'Invalid request. Please check your input and try again.');
       }
-    } catch (_) {
+    } catch {
       setErrorMsg('An unexpected server error occurred. Please try again later.');
     } finally {
       setSubmitting(false);
@@ -619,8 +656,8 @@ export const ProblemDetailView: React.FC = () => {
                           } else {
                             setIdeResult(data);
                           }
-                        } catch (err: any) {
-                          setIdeError(err.message || 'Execution error');
+                        } catch (err: unknown) {
+                          setIdeError(err instanceof Error ? err.message : 'Execution error');
                         } finally {
                           setIdeRunning(false);
                         }

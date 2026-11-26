@@ -17,9 +17,11 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 import { SearchableFileSelect } from '../components/SearchableFileSelect';
+import { ChunkedUploadProgress } from '../components/ChunkedUploadProgress';
+import { useChunkedUpload } from '../utils/chunkedUpload';
 
 export interface ProblemTestcaseItem {
   id?: number;
@@ -146,30 +148,42 @@ export const ProblemDataEditorView: React.FC = () => {
     );
   }, []);
 
-  const loadData = useCallback(async () => {
+  useEffect(() => {
     if (!code || !token) return;
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/v2/admin/problems/${code}/data`, {
-        headers: { Authorization: `Bearer ${token}` },
+    let active = true;
+    fetch(`/api/v2/admin/problems/${code}/data`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+      .then(({ ok, json }) => {
+        if (!active) return;
+        setErrorMsg(null);
+        if (!ok) {
+          setErrorMsg(json.error || 'Failed to load problem data');
+        } else if (json.data) {
+          applyServerState(json.data);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setErrorMsg(err instanceof Error ? err.message : 'Network error loading problem data');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setErrorMsg(json.error || 'Failed to load problem data');
-      } else if (json.data) {
-        applyServerState(json.data);
-      }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Network error loading problem data');
-    } finally {
-      setLoading(false);
-    }
+    return () => {
+      active = false;
+    };
   }, [code, token, applyServerState]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const {
+    uploads: chunkUploads,
+    startUpload: startChunkUpload,
+    cancelUpload: cancelChunkUpload,
+    retryUpload: retryChunkUpload,
+    dismissUpload: dismissChunkUpload,
+  } = useChunkedUpload();
 
   const handleUploadArchive = async () => {
     if (!code || !token || (!selectedZipFile && !selectedCheckerFile)) return;
@@ -177,33 +191,76 @@ export const ProblemDataEditorView: React.FC = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const fd = new FormData();
-      fd.append('format', archiveFormat);
-      fd.append('auto_populate', autoPopulate ? 'true' : 'false');
       if (selectedZipFile) {
-        fd.append('zip_file', selectedZipFile);
-      }
-      if (selectedCheckerFile) {
+        let latestJson: { data?: ProblemDataPayload } | null = null;
+        let uploadFailedMsg: string | null = null;
+        await startChunkUpload({
+          file: selectedZipFile,
+          purpose: 'problem_data',
+          token,
+          targetCode: code,
+          archiveFormat,
+          autoPopulate,
+          onSuccess: (json) => {
+            latestJson = json as { data?: ProblemDataPayload };
+          },
+          onError: (msg) => {
+            uploadFailedMsg = msg;
+          },
+        });
+
+        if (uploadFailedMsg) {
+          setErrorMsg(uploadFailedMsg);
+          return;
+        }
+
+        if (selectedCheckerFile) {
+          const fd = new FormData();
+          fd.append('format', archiveFormat);
+          fd.append('auto_populate', 'false');
+          fd.append('custom_checker', selectedCheckerFile);
+          const checkerRes = await fetch(`/api/v2/admin/problems/${code}/data/upload`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: fd,
+          });
+          const checkerJson = await checkerRes.json();
+          if (!checkerRes.ok) {
+            setErrorMsg(checkerJson.error || 'Custom checker upload failed');
+            return;
+          }
+          latestJson = checkerJson;
+        }
+
+        if (latestJson?.data) {
+          applyServerState(latestJson.data);
+          setSelectedZipFile(null);
+          setSelectedCheckerFile(null);
+          setSuccessMsg(
+            `Uploaded & detected ${latestJson.data.testcases?.length || 0} testcase entries (${latestJson.data.archive_format}).`
+          );
+        }
+      } else if (selectedCheckerFile) {
+        const fd = new FormData();
+        fd.append('format', archiveFormat);
+        fd.append('auto_populate', autoPopulate ? 'true' : 'false');
         fd.append('custom_checker', selectedCheckerFile);
+        const res = await fetch(`/api/v2/admin/problems/${code}/data/upload`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: fd,
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setErrorMsg(json.error || 'Checker upload failed');
+        } else if (json.data) {
+          applyServerState(json.data);
+          setSelectedCheckerFile(null);
+          setSuccessMsg('Custom checker uploaded successfully.');
+        }
       }
-      const res = await fetch(`/api/v2/admin/problems/${code}/data/upload`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: fd,
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setErrorMsg(json.error || 'Archive upload failed');
-      } else if (json.data) {
-        applyServerState(json.data);
-        setSelectedZipFile(null);
-        setSelectedCheckerFile(null);
-        setSuccessMsg(
-          `Uploaded & detected ${json.data.testcases?.length || 0} testcase entries (${json.data.archive_format}).`
-        );
-      }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Network error during upload');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Network error during upload');
     } finally {
       setUploading(false);
     }
@@ -236,8 +293,8 @@ export const ProblemDataEditorView: React.FC = () => {
           `Packaged ${json.data.zip_filename} & detected ${json.data.testcases?.length || 0} entries.`
         );
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Network error while building ZIP');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Network error while building ZIP');
     } finally {
       setBuildingZip(false);
     }
@@ -300,8 +357,8 @@ export const ProblemDataEditorView: React.FC = () => {
         applyServerState(json.data);
         setSuccessMsg(t('data.saved_success'));
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Network error while saving data');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Network error while saving data');
     } finally {
       setSaving(false);
     }
@@ -367,20 +424,22 @@ export const ProblemDataEditorView: React.FC = () => {
     setRows((prev) => prev.map((r) => ({ ...r, _deleted: checked })));
   };
 
-  // Track batch depth per row so nested cases render clean visual indentation/highlight
+  // Track batch depth per row without reassigning local state inside render
   const rowDepths = useMemo(() => {
-    let inBatch = false;
-    return rows.map((r) => {
+    const out: number[] = [];
+    let activeBatch = false;
+    for (const r of rows) {
       if (r.case_type === 'batch_start') {
-        inBatch = true;
-        return 0;
+        activeBatch = true;
+        out.push(0);
+      } else if (r.case_type === 'batch_end') {
+        activeBatch = false;
+        out.push(0);
+      } else {
+        out.push(activeBatch ? 1 : 0);
       }
-      if (r.case_type === 'batch_end') {
-        inBatch = false;
-        return 0;
-      }
-      return inBatch ? 1 : 0;
-    });
+    }
+    return out;
   }, [rows]);
 
   const handleCopyYaml = async () => {
@@ -588,6 +647,13 @@ export const ProblemDataEditorView: React.FC = () => {
                 {t('data.or_build_zip')}
               </button>
             </div>
+
+            <ChunkedUploadProgress
+              uploads={chunkUploads}
+              onCancel={cancelChunkUpload}
+              onRetry={retryChunkUpload}
+              onDismiss={dismissChunkUpload}
+            />
           </div>
 
           {/* GRADER / IO METHOD / CHECKER / OUTPUT LIMIT Grid */}

@@ -15,8 +15,8 @@ import {
 } from 'lucide-react';
 import { TranslationModal } from '../components/TranslationModal';
 import { MathMarkdown } from '../components/MathMarkdown';
-import { useAuth } from '../context/AuthContext';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 
 interface OrganizationItem {
   id: number;
@@ -49,28 +49,47 @@ export const OrganizationsView: React.FC = () => {
 
   const canTranslate = Boolean(user && (user.is_superuser || user.is_staff));
 
-  const fetchOrgs = useCallback(
-    (targetLang: 'vi' | 'en', query: string) => {
-      setLoading(true);
+  const refreshOrgs = useCallback(
+    async (targetLang: 'vi' | 'en', query: string) => {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const params = new URLSearchParams({ lang: targetLang });
       if (query.trim()) params.set('search', query.trim());
 
-      fetch(`/api/v2/organizations?${params.toString()}`, { headers })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.data) setOrgs(d.data);
-          setLoading(false);
-        })
-        .catch(() => setLoading(false));
+      try {
+        const r = await fetch(`/api/v2/organizations?${params.toString()}`, { headers });
+        const d = await r.json();
+        if (d.data) setOrgs(d.data);
+      } catch {
+        // ignore network error
+      } finally {
+        setLoading(false);
+      }
     },
     [token]
   );
 
   useEffect(() => {
-    fetchOrgs(globalLang, search);
-  }, [fetchOrgs, globalLang, search]);
+    let active = true;
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const params = new URLSearchParams({ lang: globalLang });
+    if (search.trim()) params.set('search', search.trim());
+
+    fetch(`/api/v2/organizations?${params.toString()}`, { headers })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && d.data) setOrgs(d.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, globalLang, search]);
 
   const handleQuickJoin = async (org: OrganizationItem) => {
     if (!token) return;
@@ -88,7 +107,7 @@ export const OrganizationsView: React.FC = () => {
       if (res.ok) {
         setToastMsg(d.message || 'Success');
         setTimeout(() => setToastMsg(null), 3000);
-        fetchOrgs(globalLang, search);
+        await refreshOrgs(globalLang, search);
       } else {
         setToastMsg(d.error || 'Failed to join');
         setTimeout(() => setToastMsg(null), 3500);
@@ -300,7 +319,7 @@ export const OrganizationsView: React.FC = () => {
           entityType="organization"
           entityId={editingOrgSlug}
           initialLang={globalLang}
-          onSuccess={() => fetchOrgs(globalLang, search)}
+          onSuccess={() => refreshOrgs(globalLang, search)}
         />
       )}
     </div>

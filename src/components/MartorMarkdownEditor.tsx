@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Bold,
   Italic,
@@ -17,7 +17,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 interface MartorMarkdownEditorProps {
   value: string;
@@ -26,38 +26,66 @@ interface MartorMarkdownEditorProps {
   rows?: number;
 }
 
+const TOOLBAR_ACTIONS = [
+  { label: 'Bold', icon: Bold, prefix: '**', suffix: '**', fallbackText: 'bold text' },
+  { label: 'Italic', icon: Italic, prefix: '*', suffix: '*', fallbackText: 'italic text' },
+  { label: 'Heading', icon: Heading2, prefix: '\n## ', suffix: '\n', fallbackText: 'Section Heading' },
+  { label: 'Horizontal Rule', icon: Minus, prefix: '\n---\n', suffix: '', fallbackText: '' },
+  { label: 'Code Block', icon: Code, prefix: '\n```cpp\n', suffix: '\n```\n', fallbackText: '// code here' },
+  { label: 'Inline Math ($...$)', icon: Sigma, text: '$x$', prefix: '$', suffix: '$', fallbackText: 'a + b' },
+  { label: 'Display Math ($$...$$)', icon: Sigma, text: '$$', prefix: '\n$$\n', suffix: '\n$$\n', fallbackText: '\\sum_{i=1}^{n} a_i' },
+  { label: 'Blockquote', icon: Quote, prefix: '\n> ', suffix: '\n', fallbackText: 'Note or constraint' },
+  { label: 'Bullet List', icon: List, prefix: '\n- ', suffix: '\n', fallbackText: 'Item 1' },
+  { label: 'Numbered List', icon: ListOrdered, prefix: '\n1. ', suffix: '\n', fallbackText: 'Step 1' },
+  { label: 'Link', icon: LinkIcon, prefix: '[', suffix: '](https://example.com)', fallbackText: 'link text' },
+  { label: 'Image', icon: ImageIcon, prefix: '![', suffix: '](/media/logo.webp)', fallbackText: 'image description' },
+  {
+    label: 'Table',
+    icon: Table,
+    prefix: '\n| Subtask | Points | Constraints |\n|---|---|---|\n| 1 | 30 | ',
+    suffix: ' |\n',
+    fallbackText: '$N \\le 100$',
+  },
+];
+
 export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
   value,
   onChange,
   placeholder = 'Write problem statement using Markdown and LaTeX ($a + b$, $$\\sum_{i=1}^n i$$)...',
   rows = 12,
 }) => {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const canUploadMedia = Boolean(
+    token && user && ((user.admin_tier && user.admin_tier !== 'none') || user.is_staff || user.is_superuser)
+  );
   const [activeMode, setActiveMode] = useState<'editor' | 'preview'>('editor');
   const [uploading, setUploading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const insertSnippet = (prefix: string, suffix: string, fallbackText: string) => {
-    const el = textareaRef.current;
-    if (!el) {
-      onChange((value || '') + `${prefix}${fallbackText}${suffix}`);
-      return;
-    }
+  const insertSnippet = useCallback(
+    (prefix: string, suffix: string, fallbackText: string) => {
+      const el = textareaRef.current;
+      if (!el) {
+        onChange((value || '') + `${prefix}${fallbackText}${suffix}`);
+        return;
+      }
 
-    const start = el.selectionStart ?? value.length;
-    const end = el.selectionEnd ?? value.length;
-    const selected = value.slice(start, end) || fallbackText;
-    const next = value.slice(0, start) + prefix + selected + suffix + value.slice(end);
-    onChange(next);
+      const start = el.selectionStart ?? value.length;
+      const end = el.selectionEnd ?? value.length;
+      const selected = value.slice(start, end) || fallbackText;
+      const next = value.slice(0, start) + prefix + selected + suffix + value.slice(end);
+      onChange(next);
 
-    requestAnimationFrame(() => {
-      el.focus();
-      const cursorStart = start + prefix.length;
-      const cursorEnd = cursorStart + selected.length;
-      el.setSelectionRange(cursorStart, cursorEnd);
-    });
-  };
+      requestAnimationFrame(() => {
+        el.focus();
+        const cursorStart = start + prefix.length;
+        const cursorEnd = cursorStart + selected.length;
+        el.setSelectionRange(cursorStart, cursorEnd);
+      });
+    },
+    [onChange, value]
+  );
 
   const handleImageUpload = async (file: File) => {
     if (!token) return;
@@ -83,31 +111,6 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
       setUploading(false);
     }
   };
-
-  const toolbarActions = [
-    { label: 'Bold', icon: Bold, onClick: () => insertSnippet('**', '**', 'bold text') },
-    { label: 'Italic', icon: Italic, onClick: () => insertSnippet('*', '*', 'italic text') },
-    { label: 'Heading', icon: Heading2, onClick: () => insertSnippet('\n## ', '\n', 'Section Heading') },
-    { label: 'Horizontal Rule', icon: Minus, onClick: () => insertSnippet('\n---\n', '', '') },
-    { label: 'Code Block', icon: Code, onClick: () => insertSnippet('\n```cpp\n', '\n```\n', '// code here') },
-    { label: 'Inline Math ($...$)', icon: Sigma, text: '$x$', onClick: () => insertSnippet('$', '$', 'a + b') },
-    { label: 'Display Math ($$...$$)', icon: Sigma, text: '$$', onClick: () => insertSnippet('\n$$\n', '\n$$\n', '\\sum_{i=1}^{n} a_i') },
-    { label: 'Blockquote', icon: Quote, onClick: () => insertSnippet('\n> ', '\n', 'Note or constraint') },
-    { label: 'Bullet List', icon: List, onClick: () => insertSnippet('\n- ', '\n', 'Item 1') },
-    { label: 'Numbered List', icon: ListOrdered, onClick: () => insertSnippet('\n1. ', '\n', 'Step 1') },
-    { label: 'Link', icon: LinkIcon, onClick: () => insertSnippet('[', '](https://example.com)', 'link text') },
-    { label: 'Image', icon: ImageIcon, onClick: () => insertSnippet('![', '](/media/logo.webp)', 'image description') },
-    {
-      label: 'Table',
-      icon: Table,
-      onClick: () =>
-        insertSnippet(
-          '\n| Subtask | Points | Constraints |\n|---|---|---|\n| 1 | 30 | ',
-          ' |\n',
-          '$N \\le 100$'
-        ),
-    },
-  ];
 
   return (
     <div className="rounded-2xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 overflow-hidden shadow-xs">
@@ -142,13 +145,13 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
 
         {activeMode === 'editor' && (
           <div className="flex flex-wrap items-center gap-1">
-            {toolbarActions.map((act) => {
+            {TOOLBAR_ACTIONS.map((act) => {
               const Icon = act.icon;
               return (
                 <button
                   key={act.label}
                   type="button"
-                  onClick={act.onClick}
+                  onClick={() => insertSnippet(act.prefix, act.suffix, act.fallbackText)}
                   title={act.label}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-200/80 dark:hover:bg-zinc-800 transition cursor-pointer"
                 >
@@ -161,7 +164,7 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
               );
             })}
 
-            {token && (
+            {canUploadMedia && (
               <>
                 <input
                   ref={fileInputRef}

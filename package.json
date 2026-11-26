@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "lint": "echo 'No lint errors'"
+    "lint": "eslint . --max-warnings=0"
   },
   "dependencies": {
     "@codemirror/lang-cpp": "^6.0.3",
@@ -32,14 +32,20 @@
     "tailwind-merge": "^3.0.1"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.0.6",
     "@types/katex": "^0.16.7",
     "@types/node": "^22.13.1",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
     "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
     "tailwindcss": "^4.0.6",
     "typescript": "~5.7.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^6.1.0"
   }
 }

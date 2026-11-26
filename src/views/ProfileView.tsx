@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { User, Award, Calendar, Check, AlertCircle, Edit3, CheckCircle2, Clock, Code2, Settings } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useI18n } from '../context/I18nContext';
+import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 import { MathMarkdown } from '../components/MathMarkdown';
 
 interface RecentSubmission {
@@ -52,8 +52,7 @@ export const ProfileView: React.FC = () => {
 
   useEffect(() => {
     if (!username) return;
-    setLoading(true);
-    setError(null);
+    let active = true;
 
     const headers: Record<string, string> = {};
     if (token) {
@@ -68,17 +67,25 @@ export const ProfileView: React.FC = () => {
         return res.json();
       })
       .then((data) => {
+        if (!active) return;
+        setError(null);
         if (data && data.data) {
           setProfile(data.data);
           setAboutInput(data.data.about || '');
         }
       })
-      .catch((err) => {
-        setError(err.message || 'Failed to load user profile');
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Failed to load user profile');
+        }
       })
       .finally(() => {
-        setLoading(false);
+        if (active) setLoading(false);
       });
+
+    return () => {
+      active = false;
+    };
   }, [username, token, t]);
 
   const handleSaveAbout = async (e: React.FormEvent) => {
@@ -106,7 +113,8 @@ export const ProfileView: React.FC = () => {
         await refreshUser();
         setTimeout(() => setSaveSuccess(false), 3000);
       }
-    } catch (_) {
+    } catch {
+      // ignore save error
     } finally {
       setSaving(false);
     }
