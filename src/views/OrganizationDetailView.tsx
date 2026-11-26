@@ -556,7 +556,7 @@ export const OrganizationDetailView: React.FC = () => {
 
         {/* Sub-Navigation Tabs: visible strictly to approved members, org admins, and site staff */}
         {canViewOrgResources && (
-          <div className="flex items-center gap-1.5 border-t border-slate-200 dark:border-zinc-800 pt-4 overflow-x-auto">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 dark:border-zinc-800 pt-4">
             {[
               { key: 'home' as OrgTab, label: t('orgs.tab_home'), icon: Home },
               { key: 'users' as OrgTab, label: t('orgs.tab_users'), icon: Users },
@@ -572,7 +572,7 @@ export const OrganizationDetailView: React.FC = () => {
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
                       : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
@@ -591,7 +591,7 @@ export const OrganizationDetailView: React.FC = () => {
       {activeTab === 'home' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* Main Column */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 min-w-0 space-y-6">
             {org.notice && (
               <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 space-y-2 shadow-xs">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
@@ -1125,7 +1125,7 @@ export const OrganizationDetailView: React.FC = () => {
       {/* MODAL: ORGANIZATION COST & QUOTA GRANTS */}
       {isCostModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl w-full p-6 space-y-5 shadow-2xl">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="font-bold text-base flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-indigo-500" />
@@ -1135,7 +1135,7 @@ export const OrganizationDetailView: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
                 <div className="text-[11px] text-slate-500">{t('orgs.paid_credit')}</div>
                 <div className="text-lg font-mono font-bold text-slate-900 dark:text-zinc-100">
@@ -1162,26 +1162,28 @@ export const OrganizationDetailView: React.FC = () => {
               {(org.quota_grants ?? []).length === 0 ? (
                 <div className="text-xs text-slate-400 italic">No quota grants recorded.</div>
               ) : (
-                <table className="w-full text-left text-xs border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden">
-                  <thead className="bg-slate-50 dark:bg-zinc-950 font-semibold">
-                    <tr>
-                      <th className="p-2.5">{t('orgs.start_date')}</th>
-                      <th className="p-2.5">{t('orgs.end_date')}</th>
-                      <th className="p-2.5">{t('orgs.add_problems')}</th>
-                      <th className="p-2.5">{t('orgs.add_storage')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 font-mono">
-                    {(org.quota_grants ?? []).map((g) => (
-                      <tr key={g.id}>
-                        <td className="p-2.5">{g.start_date}</td>
-                        <td className="p-2.5">{g.end_date}</td>
-                        <td className="p-2.5">+{g.additional_problems}</td>
-                        <td className="p-2.5">+{g.additional_storage_gb} GB</td>
+                <div className="w-full overflow-x-auto rounded-xl border border-slate-200 dark:border-zinc-800">
+                  <table className="w-full text-left text-xs overflow-hidden">
+                    <thead className="bg-slate-50 dark:bg-zinc-950 font-semibold">
+                      <tr>
+                        <th className="p-2.5 whitespace-nowrap">{t('orgs.start_date')}</th>
+                        <th className="p-2.5 whitespace-nowrap">{t('orgs.end_date')}</th>
+                        <th className="p-2.5 whitespace-nowrap">{t('orgs.add_problems')}</th>
+                        <th className="p-2.5 whitespace-nowrap">{t('orgs.add_storage')}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 font-mono">
+                      {(org.quota_grants ?? []).map((g) => (
+                        <tr key={g.id}>
+                          <td className="p-2.5 whitespace-nowrap">{g.start_date}</td>
+                          <td className="p-2.5 whitespace-nowrap">{g.end_date}</td>
+                          <td className="p-2.5 whitespace-nowrap">+{g.additional_problems}</td>
+                          <td className="p-2.5 whitespace-nowrap">+{g.additional_storage_gb} GB</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </div>
@@ -1191,7 +1193,7 @@ export const OrganizationDetailView: React.FC = () => {
       {/* MODAL: VIEW JOIN REQUESTS */}
       {isRequestsModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="font-bold text-base flex items-center gap-2">
                 <UserCheck className="w-5 h-5 text-amber-500" />
@@ -1299,7 +1301,7 @@ export const OrganizationDetailView: React.FC = () => {
                 notify(d.error || 'Failed to update settings', true);
               }
             }}
-            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
+            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-3xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="font-bold text-base">{t('orgs.edit_org')}</h3>
@@ -1437,7 +1439,7 @@ export const OrganizationDetailView: React.FC = () => {
                 notify(d.error || 'Failed to publish post', true);
               }
             }}
-            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl"
+            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="font-bold text-base">{t('orgs.create_blog')}</h3>
@@ -1515,7 +1517,7 @@ export const OrganizationDetailView: React.FC = () => {
                 notify(d.error || 'Failed to create problem', true);
               }
             }}
-            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
+            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="font-bold text-base">
@@ -1525,7 +1527,7 @@ export const OrganizationDetailView: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="text"
                 required
@@ -1595,7 +1597,7 @@ export const OrganizationDetailView: React.FC = () => {
                 notify(d.error || 'Failed to create contest', true);
               }
             }}
-            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl"
+            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
               <h3 className="font-bold text-base">
@@ -1605,7 +1607,7 @@ export const OrganizationDetailView: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="text"
                 required

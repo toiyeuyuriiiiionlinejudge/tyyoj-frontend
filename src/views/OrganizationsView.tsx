@@ -174,11 +174,11 @@ export const OrganizationsView: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {loading ? (
-          <div className="col-span-2 py-12 text-center text-slate-400 dark:text-zinc-500 text-sm">
+          <div className="md:col-span-2 py-12 text-center text-slate-400 dark:text-zinc-500 text-sm">
             Loading organizations...
           </div>
         ) : orgs.length === 0 ? (
-          <div className="col-span-2 py-12 text-center text-slate-400 dark:text-zinc-500 text-sm">
+          <div className="md:col-span-2 py-12 text-center text-slate-400 dark:text-zinc-500 text-sm">
             No organizations registered yet.
           </div>
         ) : (
@@ -187,7 +187,7 @@ export const OrganizationsView: React.FC = () => {
             return (
               <div
                 key={org.slug}
-                className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 flex flex-col justify-between gap-4 shadow-sm hover:border-rose-500/40 transition"
+                className="min-w-0 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 flex flex-col justify-between gap-4 shadow-sm hover:border-rose-500/40 transition"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">

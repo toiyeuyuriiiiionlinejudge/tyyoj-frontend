@@ -298,7 +298,7 @@ export const ContestsView: React.FC = () => {
       {/* Scoreboard Modal */}
       {selectedContest && scoreboardData && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-4xl max-w-[calc(100vw-2rem)] max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
               <div>
                 <h3 className="font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
@@ -341,53 +341,55 @@ export const ContestsView: React.FC = () => {
               ))}
             </div>
 
-            <div className="p-6 max-h-[60vh] overflow-y-auto">
+            <div className="p-6 flex-1 min-h-0 overflow-y-auto">
               {scoreboardData.standings.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 dark:text-zinc-500">No submissions recorded for this contest.</div>
               ) : (
-                <table className="w-full text-left text-xs font-mono">
-                  <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 dark:text-zinc-400 uppercase border-b border-slate-200 dark:border-zinc-800">
-                    <tr>
-                      <th className="px-4 py-2.5">Participant</th>
-                      <th className="px-4 py-2.5">Problem</th>
-                      <th className="px-4 py-2.5 text-center">Verdict</th>
-                      <th className="px-4 py-2.5 text-right">Points</th>
-                      <th className="px-4 py-2.5 text-right">Time</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60 text-slate-700 dark:text-zinc-300">
-                    {scoreboardData.standings.map((s, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-zinc-800/20">
-                        <td className="px-4 py-3 font-sans font-medium text-slate-900 dark:text-zinc-100">
-                          <Link to={`/user/${s.user}`} className="hover:underline hover:text-rose-600 dark:hover:text-rose-400 font-semibold">
-                            {s.user}
-                          </Link>
-                          {s.org_short_name && (
-                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-mono text-[10px] font-bold">
-                              [{s.org_short_name}]
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-rose-600 dark:text-rose-400 font-bold">{s.problem}</td>
-                        <td className="px-4 py-3 text-center">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                              s.verdict === 'AC'
-                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                : s.verdict === '?'
-                                ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
-                                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                            }`}
-                          >
-                            {s.verdict}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right font-bold text-slate-900 dark:text-zinc-100">{s.points}</td>
-                        <td className="px-4 py-3 text-right text-slate-400 dark:text-zinc-500">{new Date(s.submitted_at).toLocaleTimeString()}</td>
+                <div className="w-full overflow-x-auto">
+                  <table className="w-full text-left text-xs font-mono">
+                    <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 dark:text-zinc-400 uppercase border-b border-slate-200 dark:border-zinc-800">
+                      <tr>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Participant</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Problem</th>
+                        <th className="px-4 py-2.5 text-center whitespace-nowrap">Verdict</th>
+                        <th className="px-4 py-2.5 text-right whitespace-nowrap">Points</th>
+                        <th className="px-4 py-2.5 text-right whitespace-nowrap">Time</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60 text-slate-700 dark:text-zinc-300">
+                      {scoreboardData.standings.map((s, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-zinc-800/20">
+                          <td className="px-4 py-3 font-sans font-medium text-slate-900 dark:text-zinc-100 whitespace-nowrap">
+                            <Link to={`/user/${s.user}`} className="hover:underline hover:text-rose-600 dark:hover:text-rose-400 font-semibold">
+                              {s.user}
+                            </Link>
+                            {s.org_short_name && (
+                              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-mono text-[10px] font-bold">
+                                [{s.org_short_name}]
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-rose-600 dark:text-rose-400 font-bold whitespace-nowrap">{s.problem}</td>
+                          <td className="px-4 py-3 text-center whitespace-nowrap">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                s.verdict === 'AC'
+                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                                  : s.verdict === '?'
+                                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                              }`}
+                            >
+                              {s.verdict}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">{s.points}</td>
+                          <td className="px-4 py-3 text-right text-slate-400 dark:text-zinc-500 whitespace-nowrap">{new Date(s.submitted_at).toLocaleTimeString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </div>
@@ -397,7 +399,7 @@ export const ContestsView: React.FC = () => {
       {/* Registration Modal */}
       {registeringKey && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-md max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
               <h3 className="font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                 <Users className="w-5 h-5 text-rose-500" />

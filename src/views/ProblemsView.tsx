@@ -263,7 +263,7 @@ export const ProblemsView: React.FC = () => {
                   <td className="px-6 py-4 text-center font-mono font-bold text-amber-500 dark:text-amber-400">
                     {prob.points}
                   </td>
-                  <td className="px-6 py-4 text-right text-xs font-mono text-slate-500 dark:text-zinc-400">
+                  <td className="px-6 py-4 text-right text-xs font-mono text-slate-500 dark:text-zinc-400 whitespace-nowrap">
                     {prob.time_limit}s / {Math.round(prob.memory_limit / 1024)}MB
                   </td>
                 </tr>
@@ -276,7 +276,7 @@ export const ProblemsView: React.FC = () => {
       {/* Quick Create Problem Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
               <h3 className="font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                 <Plus className="w-5 h-5 text-rose-500" />
@@ -303,7 +303,7 @@ export const ProblemsView: React.FC = () => {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">{t('wpadmin.code')}</label>
                   <input

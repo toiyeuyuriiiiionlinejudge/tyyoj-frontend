@@ -174,86 +174,88 @@ export const SubmissionsView: React.FC = () => {
       </div>
 
       <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 shadow-sm overflow-hidden">
-        <table className="w-full text-left text-sm font-mono">
-          <thead className="bg-slate-50/75 dark:bg-zinc-900/75 border-b border-slate-200 dark:border-zinc-800 text-xs text-slate-500 dark:text-zinc-400">
-            <tr>
-              <th className="px-6 py-3.5 font-bold uppercase tracking-wider">{t('submissions.id')}</th>
-              <th className="px-6 py-3.5 font-bold uppercase tracking-wider">{t('submissions.user')}</th>
-              <th className="px-6 py-3.5 font-bold uppercase tracking-wider">{t('submissions.problem')}</th>
-              <th className="px-6 py-3.5 font-bold uppercase tracking-wider">{t('submissions.language')}</th>
-              <th className="px-6 py-3.5 font-bold uppercase tracking-wider">{t('submissions.verdict')}</th>
-              <th className="px-6 py-3.5 font-bold uppercase tracking-wider text-center">{t('submissions.score')}</th>
-              <th className="px-6 py-3.5 font-bold uppercase tracking-wider text-right">{t('submissions.time')}</th>
-              <th className="px-6 py-3.5 font-bold uppercase tracking-wider text-right">{t('submissions.memory')}</th>
-              <th className="px-6 py-3.5 font-bold uppercase tracking-wider text-right">{t('submissions.actions')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60">
-            {submissions.length === 0 ? (
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-sm font-mono">
+            <thead className="bg-slate-50/75 dark:bg-zinc-900/75 border-b border-slate-200 dark:border-zinc-800 text-xs text-slate-500 dark:text-zinc-400">
               <tr>
-                <td colSpan={9} className="px-6 py-12 text-center text-slate-400 dark:text-zinc-500">
-                  {t('submissions.empty')}
-                </td>
+                <th className="px-6 py-3.5 font-bold uppercase tracking-wider whitespace-nowrap">{t('submissions.id')}</th>
+                <th className="px-6 py-3.5 font-bold uppercase tracking-wider whitespace-nowrap">{t('submissions.user')}</th>
+                <th className="px-6 py-3.5 font-bold uppercase tracking-wider whitespace-nowrap">{t('submissions.problem')}</th>
+                <th className="px-6 py-3.5 font-bold uppercase tracking-wider whitespace-nowrap">{t('submissions.language')}</th>
+                <th className="px-6 py-3.5 font-bold uppercase tracking-wider whitespace-nowrap">{t('submissions.verdict')}</th>
+                <th className="px-6 py-3.5 font-bold uppercase tracking-wider text-center whitespace-nowrap">{t('submissions.score')}</th>
+                <th className="px-6 py-3.5 font-bold uppercase tracking-wider text-right whitespace-nowrap">{t('submissions.time')}</th>
+                <th className="px-6 py-3.5 font-bold uppercase tracking-wider text-right whitespace-nowrap">{t('submissions.memory')}</th>
+                <th className="px-6 py-3.5 font-bold uppercase tracking-wider text-right whitespace-nowrap">{t('submissions.actions')}</th>
               </tr>
-            ) : (
-              submissions.map((sub) => (
-                <tr key={sub.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/30 transition">
-                  <td className="px-6 py-4 text-slate-500 dark:text-zinc-400">#{sub.id}</td>
-                  <td className="px-6 py-4 font-bold text-slate-900 dark:text-zinc-100">
-                    <Link to={`/user/${sub.username}`} className="hover:underline hover:text-rose-600 dark:hover:text-rose-400 transition">
-                      {sub.username}
-                    </Link>
-                  </td>
-                  <td className="px-6 py-4 text-rose-600 dark:text-rose-400 font-bold">
-                    <Link to={`/problem/${sub.problem}`} className="hover:underline">
-                      {sub.problem}
-                    </Link>
-                  </td>
-                  <td className="px-6 py-4 text-slate-600 dark:text-zinc-400">{sub.language}</td>
-                  <td className="px-6 py-4">{getVerdictBadge(sub.verdict)}</td>
-                  <td className="px-6 py-4 text-center font-bold text-slate-900 dark:text-zinc-100">{sub.points}</td>
-                  <td className="px-6 py-4 text-right text-slate-600 dark:text-zinc-400">{sub.time_taken.toFixed(2)}s</td>
-                  <td className="px-6 py-4 text-right text-slate-600 dark:text-zinc-400 font-mono">
-                    {sub.memory_taken > 0 ? (sub.memory_taken >= 1024 ? `${(sub.memory_taken / 1024).toFixed(1)} MB` : `${sub.memory_taken} KB`) : '-'}
-                  </td>
-                  <td className="px-6 py-4 text-right space-x-2 font-sans">
-                    <button
-                      onClick={() => handleViewSource(sub.id)}
-                      className="inline-flex items-center gap-1 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 transition cursor-pointer"
-                      title={t('submissions.view_source')}
-                    >
-                      <Code2 className="w-4 h-4" />
-                    </button>
-                    {canRejudge && (
-                      <button
-                        onClick={() => handleRejudge(sub.id)}
-                        className="inline-flex items-center text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 transition cursor-pointer"
-                        title={t('submissions.rejudge')}
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    {canAbort && sub.verdict === 'QU' && (
-                      <button
-                        onClick={() => handleAbort(sub.id)}
-                        className="inline-flex items-center text-rose-500 dark:text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer"
-                        title="Abort Submission"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60">
+              {submissions.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-6 py-12 text-center text-slate-400 dark:text-zinc-500">
+                    {t('submissions.empty')}
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                submissions.map((sub) => (
+                  <tr key={sub.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/30 transition">
+                    <td className="px-6 py-4 text-slate-500 dark:text-zinc-400 whitespace-nowrap">#{sub.id}</td>
+                    <td className="px-6 py-4 font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">
+                      <Link to={`/user/${sub.username}`} className="hover:underline hover:text-rose-600 dark:hover:text-rose-400 transition">
+                        {sub.username}
+                      </Link>
+                    </td>
+                    <td className="px-6 py-4 text-rose-600 dark:text-rose-400 font-bold whitespace-nowrap">
+                      <Link to={`/problem/${sub.problem}`} className="hover:underline">
+                        {sub.problem}
+                      </Link>
+                    </td>
+                    <td className="px-6 py-4 text-slate-600 dark:text-zinc-400 whitespace-nowrap">{sub.language}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">{getVerdictBadge(sub.verdict)}</td>
+                    <td className="px-6 py-4 text-center font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">{sub.points}</td>
+                    <td className="px-6 py-4 text-right text-slate-600 dark:text-zinc-400 whitespace-nowrap">{sub.time_taken.toFixed(2)}s</td>
+                    <td className="px-6 py-4 text-right text-slate-600 dark:text-zinc-400 font-mono whitespace-nowrap">
+                      {sub.memory_taken > 0 ? (sub.memory_taken >= 1024 ? `${(sub.memory_taken / 1024).toFixed(1)} MB` : `${sub.memory_taken} KB`) : '-'}
+                    </td>
+                    <td className="px-6 py-4 text-right space-x-2 font-sans whitespace-nowrap">
+                      <button
+                        onClick={() => handleViewSource(sub.id)}
+                        className="inline-flex items-center gap-1 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                        title={t('submissions.view_source')}
+                      >
+                        <Code2 className="w-4 h-4" />
+                      </button>
+                      {canRejudge && (
+                        <button
+                          onClick={() => handleRejudge(sub.id)}
+                          className="inline-flex items-center text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 transition cursor-pointer"
+                          title={t('submissions.rejudge')}
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {canAbort && sub.verdict === 'QU' && (
+                        <button
+                          onClick={() => handleAbort(sub.id)}
+                          className="inline-flex items-center text-rose-500 dark:text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer"
+                          title="Abort Submission"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Source Code Modal */}
       {activeSourceModal && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
               <h3 className="font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                 <Code2 className="w-5 h-5 text-rose-500" />

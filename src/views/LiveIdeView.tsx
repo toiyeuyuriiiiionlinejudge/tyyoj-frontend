@@ -283,7 +283,7 @@ export const LiveIdeView: React.FC = () => {
       {/* Main Grid: Code Editor on Left, Stdin/Stdout on Right */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Editor Area (8 cols) */}
-        <div className="lg:col-span-7 flex flex-col space-y-4">
+        <div className="lg:col-span-7 min-w-0 flex flex-col space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
               {language} Source Code
@@ -342,7 +342,7 @@ export const LiveIdeView: React.FC = () => {
         </div>
 
         {/* Stdin & Stdout Panels (5 cols) */}
-        <div className="lg:col-span-5 flex flex-col space-y-4">
+        <div className="lg:col-span-5 min-w-0 flex flex-col space-y-4">
           {/* Stdin */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
@@ -358,7 +358,7 @@ export const LiveIdeView: React.FC = () => {
           </div>
 
           {/* Execution Result & Stdout */}
-          <div className="flex-1 flex flex-col space-y-2">
+          <div className="flex-1 min-w-0 flex flex-col space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                 {t('ide.stdout')}

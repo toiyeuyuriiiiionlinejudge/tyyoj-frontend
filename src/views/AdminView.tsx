@@ -657,48 +657,49 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* Toast */}
         {toastMsg && (
           <div
-            className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold transition-all ${
+            className={`fixed bottom-6 right-4 left-4 sm:left-auto sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold transition-all ${
               toastMsg.isError
                 ? 'bg-rose-600 text-white border-rose-500'
                 : 'bg-emerald-600 text-white border-emerald-500'
             }`}
           >
-            {toastMsg.isError ? <AlertTriangle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
+            {toastMsg.isError ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <CheckCircle className="w-4 h-4 shrink-0" />}
             <span>{toastMsg.text}</span>
           </div>
         )}
 
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-zinc-800 pb-5">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 shrink-0">
               <Shield className="w-6 h-6" />
             </div>
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-zinc-100">{t('admin.title')}</h1>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-100">{t('admin.title')}</h1>
               <p className="text-sm text-slate-500 dark:text-zinc-400">
-                Full-spectrum moderation, content orchestration & telemetry suite
+                {t('admin.subtitle')}
               </p>
             </div>
           </div>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none border-b border-slate-200 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-slate-200 dark:border-zinc-800">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.key;
             return (
               <button
                 key={tab.key}
+                type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
                   active
                     ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 shadow-sm'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/60'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4 shrink-0" />
                 <span>{tab.label}</span>
               </button>
             );
@@ -745,19 +746,19 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.activity_14d')}</h3>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400">Daily submissions over the last 2 weeks</p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">{t('admin.activity_desc')}</p>
                 </div>
               </div>
 
               {stats.activity && stats.activity.length > 0 && (
-                <div className="pt-2">
-                  <div className="h-44 flex items-end gap-2 sm:gap-3 px-2 border-b border-slate-200 dark:border-zinc-800">
+                <div className="pt-2 overflow-x-auto">
+                  <div className="h-44 min-w-[420px] flex items-end gap-2 sm:gap-3 px-2 border-b border-slate-200 dark:border-zinc-800">
                     {(() => {
                       const maxVal = Math.max(...stats.activity.map((a) => a.count), 5);
                       return stats.activity.map((item, i) => {
                         const heightPct = Math.max((item.count / maxVal) * 100, 4);
                         return (
-                          <div key={i} className="flex-1 flex flex-col items-center gap-1 group relative">
+                          <div key={i} className="flex-1 min-w-0 flex flex-col items-center gap-1 group relative">
                             {/* Tooltip */}
                             <div className="absolute -top-7 opacity-0 group-hover:opacity-100 transition px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-mono pointer-events-none whitespace-nowrap z-10">
                               {item.date}: {item.count}
@@ -784,7 +785,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.verdict_distribution')}</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   {Object.entries(stats.verdicts).map(([verdict, count]) => (
-                    <div key={verdict} className="p-3 rounded-xl border border-slate-100 dark:border-zinc-800/80 bg-slate-50 dark:bg-zinc-950">
+                    <div key={verdict} className="min-w-0 p-3 rounded-xl border border-slate-100 dark:border-zinc-800/80 bg-slate-50 dark:bg-zinc-950">
                       <div className="flex items-center justify-between text-xs mb-1">
                         <span className="font-bold text-slate-700 dark:text-zinc-300">{verdict}</span>
                         <span className="font-mono text-slate-500">{count}</span>
@@ -804,17 +805,17 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             {/* Quick Impersonation Form */}
             <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.impersonate')}</h3>
-              <form onSubmit={handleImpersonate} className="flex items-center gap-3 max-w-md">
+              <form onSubmit={handleImpersonate} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-md">
                 <input
                   type="text"
                   value={targetUser}
                   onChange={(e) => setTargetUser(e.target.value)}
-                  placeholder="Target username..."
-                  className="flex-1 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                  placeholder={t('admin.target_username_placeholder')}
+                  className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs whitespace-nowrap transition cursor-pointer"
                 >
                   {t('admin.impersonate')}
                 </button>
@@ -852,39 +853,40 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
-                      <tr>
-                        <th className="py-3 px-4">Code</th>
-                        <th className="py-3 px-4">Name</th>
-                        <th className="py-3 px-4">{t('problems.difficulty')}</th>
-                        <th className="py-3 px-4">Limits</th>
-                        <th className="py-3 px-4">Points</th>
-                        <th className="py-3 px-4">Public</th>
-                        <th className="py-3 px-4 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                      {problems.map((p) => (
-                        <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                          <td className="py-3 px-4 font-mono font-bold text-rose-600 dark:text-rose-400">{p.code}</td>
-                          <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">
-                            <div>{p.name}</div>
-                            {p.problem_group && (
-                              <span className="text-[10px] font-mono text-slate-400">{p.problem_group}</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4">
-                            <StarDifficulty value={p.difficulty ?? 1} showLabel={false} />
-                          </td>
-                          <td className="py-3 px-4 font-mono text-slate-500">{p.time_limit ?? 0}s / {Math.ceil((p.memory_limit ?? 0) / 1024)}MB</td>
-                          <td className="py-3 px-4 font-mono">{p.points}</td>
-                          <td className="py-3 px-4">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.is_public ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}`}>
-                              {p.is_public ? 'Public' : 'Private'}
-                            </span>
-                          </td>
+                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                  <div className="w-full overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+                        <tr>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_code')}</th>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('problems.difficulty')}</th>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_limits')}</th>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_points')}</th>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_visibility')}</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                        {problems.map((p) => (
+                          <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                            <td className="py-3 px-4 font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">{p.code}</td>
+                            <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">
+                              <div>{p.name}</div>
+                              {p.problem_group && (
+                                <span className="text-[10px] font-mono text-slate-400">{p.problem_group}</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <StarDifficulty value={p.difficulty ?? 1} showLabel={false} />
+                            </td>
+                            <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{p.time_limit ?? 0}s / {Math.ceil((p.memory_limit ?? 0) / 1024)}MB</td>
+                            <td className="py-3 px-4 font-mono whitespace-nowrap">{p.points}</td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.is_public ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}`}>
+                                {p.is_public ? t('admin.status_public') : t('admin.status_private')}
+                              </span>
+                            </td>
                           <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                             <Link
                               to={`/admin/problems/${p.code}/data`}
@@ -930,6 +932,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </>
             )}
@@ -963,30 +966,31 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               </button>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
+            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+              <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
                   <tr>
-                    <th className="py-3 px-4">Key</th>
-                    <th className="py-3 px-4">Name</th>
-                    <th className="py-3 px-4">Window</th>
-                    <th className="py-3 px-4">Format</th>
-                    <th className="py-3 px-4">Flags</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_key')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_window')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_format')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_flags')}</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                   {contests.map((c) => (
                     <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-mono font-bold text-amber-600 dark:text-amber-400">{c.key}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">{c.key}</td>
                       <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">{c.name}</td>
-                      <td className="py-3 px-4 font-mono text-slate-500">{(c.start_time || '').slice(0, 10)} → {(c.end_time || '').slice(0, 10)}</td>
-                      <td className="py-3 px-4 font-mono uppercase">{c.format}</td>
-                      <td className="py-3 px-4 space-x-1">
-                        {c.is_rated && <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-600 font-semibold">Rated</span>}
-                        {c.is_private && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-semibold">Private</span>}
+                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{(c.start_time || '').slice(0, 10)} → {(c.end_time || '').slice(0, 10)}</td>
+                      <td className="py-3 px-4 font-mono uppercase whitespace-nowrap">{c.format}</td>
+                      <td className="py-3 px-4 space-x-1 whitespace-nowrap">
+                        {c.is_rated && <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-600 font-semibold">{t('admin.flag_rated')}</span>}
+                        {c.is_private && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-semibold">{t('admin.status_private')}</span>}
                       </td>
-                      <td className="py-3 px-4 text-right space-x-1">
+                      <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                         <button
                           onClick={() => setTranslationEntity({ type: 'contest', id: c.key })}
                           className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 cursor-pointer"
@@ -1015,6 +1019,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -1061,21 +1066,22 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
+                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                  <div className="w-full overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
                       <tr>
-                        <th className="py-3 px-4">Slug</th>
-                        <th className="py-3 px-4">Name</th>
-                        <th className="py-3 px-4">Members</th>
-                        <th className="py-3 px-4">Credit / Flags</th>
-                        <th className="py-3 px-4 text-right">Actions</th>
+                        <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_slug')}</th>
+                        <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
+                        <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_members')}</th>
+                        <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_credits')}</th>
+                        <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                       {organizations.map((o) => (
                         <tr key={o.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                          <td className="py-3 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                          <td className="py-3 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
                             <Link to={`/organization/${o.slug}`} className="hover:underline">
                               {o.slug}
                             </Link>
@@ -1086,18 +1092,18 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                             )}
                           </td>
                           <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">{o.name}</td>
-                          <td className="py-3 px-4 font-mono">
+                          <td className="py-3 px-4 font-mono whitespace-nowrap">
                             {o.member_count}
                             {o.max_size ? ` / ${o.max_size}` : ''}
                           </td>
-                          <td className="py-3 px-4 font-mono text-slate-500 space-x-1.5">
+                          <td className="py-3 px-4 font-mono text-slate-500 space-x-1.5 whitespace-nowrap">
                             <span>{Number(o.paid_credit ?? 0) - Number(o.current_consumed_credit ?? 0)} cr</span>
                             <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${o.is_open ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}`}>
-                              {o.is_open ? 'OPEN' : 'APPROVAL'}
+                              {o.is_open ? t('orgs.open_badge') : t('orgs.approval_badge')}
                             </span>
                             {o.is_unlisted && (
                               <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 text-[10px] font-bold">
-                                UNLISTED
+                                {t('orgs.unlisted_badge')}
                               </span>
                             )}
                           </td>
@@ -1137,6 +1143,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </>
             )}
@@ -1160,29 +1167,30 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               </button>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
+            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+              <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
                   <tr>
-                    <th className="py-3 px-4">ID</th>
-                    <th className="py-3 px-4">Title</th>
-                    <th className="py-3 px-4">Author</th>
-                    <th className="py-3 px-4">Pinned</th>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_id')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_title')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_author')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_pinned')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_date')}</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                   {blogs.map((b) => (
                     <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-500">#{b.id}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-slate-500 whitespace-nowrap">#{b.id}</td>
                       <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">{b.title}</td>
-                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-zinc-400">{b.author}</td>
-                      <td className="py-3 px-4">
-                        {b.is_pinned && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-semibold">Pinned</span>}
+                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-zinc-400 whitespace-nowrap">{b.author}</td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {b.is_pinned && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-semibold">{t('admin.flag_pinned')}</span>}
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-500">{(b.created_at || '').slice(0, 10)}</td>
-                      <td className="py-3 px-4 text-right space-x-1">
+                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{(b.created_at || '').slice(0, 10)}</td>
+                      <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                         <button
                           onClick={() => setTranslationEntity({ type: 'blog', id: b.slug || b.id.toString() })}
                           className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 cursor-pointer"
@@ -1211,6 +1219,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -1219,35 +1228,36 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {activeTab === 'submissions' && (
           <div className="space-y-4">
             <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.submissions')}</h2>
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
+            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+              <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
                   <tr>
-                    <th className="py-3 px-4">ID</th>
-                    <th className="py-3 px-4">User</th>
-                    <th className="py-3 px-4">Problem</th>
-                    <th className="py-3 px-4">Lang</th>
-                    <th className="py-3 px-4">Verdict</th>
-                    <th className="py-3 px-4">Score</th>
-                    <th className="py-3 px-4">Runtime</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_id')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_user')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_problem')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_lang')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_verdict')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_score')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_runtime')}</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                   {submissions.map((s) => (
                     <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-500">#{s.id}</td>
-                      <td className="py-3 px-4 font-semibold text-slate-800 dark:text-zinc-200">{s.username}</td>
-                      <td className="py-3 px-4 font-mono text-rose-600 dark:text-rose-400">{s.problem_code}</td>
-                      <td className="py-3 px-4 font-mono">{s.language}</td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4 font-mono font-bold text-slate-500 whitespace-nowrap">#{s.id}</td>
+                      <td className="py-3 px-4 font-semibold text-slate-800 dark:text-zinc-200 whitespace-nowrap">{s.username}</td>
+                      <td className="py-3 px-4 font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">{s.problem_code}</td>
+                      <td className="py-3 px-4 font-mono whitespace-nowrap">{s.language}</td>
+                      <td className="py-3 px-4 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.verdict === 'AC' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}>
                           {s.verdict}
                         </span>
                       </td>
-                      <td className="py-3 px-4 font-mono">{s.points}</td>
-                      <td className="py-3 px-4 font-mono text-slate-500">{(s.time_taken ?? 0).toFixed(2)}s | {s.memory_taken ?? 0}KB</td>
-                      <td className="py-3 px-4 text-right space-x-1">
+                      <td className="py-3 px-4 font-mono whitespace-nowrap">{s.points}</td>
+                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{(s.time_taken ?? 0).toFixed(2)}s | {s.memory_taken ?? 0}KB</td>
+                      <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                         <button
                           onClick={() => handleRejudge(s.id)}
                           className="px-2 py-1 rounded bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-[11px] font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
@@ -1265,6 +1275,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -1273,17 +1284,18 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {activeTab === 'users' && (
           <div className="space-y-4">
             <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.users_roles')}</h2>
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
+            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+              <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
                   <tr>
-                    <th className="py-3 px-4">User</th>
-                    <th className="py-3 px-4">Email</th>
-                    <th className="py-3 px-4">Role & Tier</th>
-                    <th className="py-3 px-4">Media Quota</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Permissions</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_user')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_email')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_role_tier')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_media_quota')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_status')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_permissions')}</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
@@ -1293,22 +1305,22 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     const canModifyTarget = isOwner || !targetIsOwner;
                     return (
                       <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-zinc-100">{u.username}</td>
-                        <td className="py-3 px-4 text-slate-500 font-mono">{u.email}</td>
+                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">{u.username}</td>
+                        <td className="py-3 px-4 text-slate-500 font-mono whitespace-nowrap">{u.email}</td>
                         <td className="py-3 px-4 space-x-1 whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${getTierBadgeClass(targetTier)}`}>
                             {targetTier}
                           </span>
                           {u.is_superuser ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600">Superuser</span>
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600">{t('admin.superuser')}</span>
                           ) : u.is_staff ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-600">Staff</span>
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-600">{t('admin.staff')}</span>
                           ) : null}
                         </td>
                         <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-zinc-400 whitespace-nowrap">
                           {targetIsOwner ? (
                             <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                              {formatBytes(u.media_used_bytes || 0)} / Unlimited
+                              {formatBytes(u.media_used_bytes || 0)} / {t('media.unlimited')}
                             </span>
                           ) : (
                             <span>
@@ -1316,10 +1328,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                             </span>
                           )}
                         </td>
-                        <td className="py-3 px-4 space-x-1">
-                          {u.is_banned && <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/10 text-rose-600 font-bold">Banned</span>}
-                          {u.is_muted && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-bold">Muted</span>}
-                          {!u.is_banned && !u.is_muted && <span className="text-emerald-500 font-semibold">Active</span>}
+                        <td className="py-3 px-4 space-x-1 whitespace-nowrap">
+                          {u.is_banned && <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/10 text-rose-600 font-bold">{t('admin.status_banned')}</span>}
+                          {u.is_muted && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-bold">{t('admin.status_muted')}</span>}
+                          {!u.is_banned && !u.is_muted && <span className="text-emerald-500 font-semibold">{t('admin.status_active')}</span>}
                         </td>
                         <td className="py-3 px-4">
                           <span className="text-[11px] font-mono text-slate-500">
@@ -1385,6 +1397,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -1401,31 +1414,32 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.judges')}</h2>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
+            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+              <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
                   <tr>
-                    <th className="py-3 px-4">Name</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Load</th>
-                    <th className="py-3 px-4">Ping</th>
-                    <th className="py-3 px-4">Slots</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_status')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_load')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_ping')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_slots')}</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                   {judges.map((j) => (
                     <tr key={j.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-zinc-100">{j.name}</td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">{j.name}</td>
+                      <td className="py-3 px-4 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${j.online ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-slate-500'}`}>
                           {j.online ? 'Online' : 'Offline'}
                         </span>
                       </td>
-                      <td className="py-3 px-4 font-mono">{j.load}</td>
-                      <td className="py-3 px-4 font-mono">{j.ping_ms}ms</td>
-                      <td className="py-3 px-4 font-mono">{j.grading_slots}</td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 font-mono whitespace-nowrap">{j.load}</td>
+                      <td className="py-3 px-4 font-mono whitespace-nowrap">{j.ping_ms}ms</td>
+                      <td className="py-3 px-4 font-mono whitespace-nowrap">{j.grading_slots}</td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
                         <button
                           onClick={() => handleToggleBlockJudge(j.name)}
                           className={`px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer ${
@@ -1439,34 +1453,37 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
 
             {/* Languages Table */}
             <div className="pt-4 space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">Configured Runtimes & Compilers</h3>
-              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.runtimes_title')}</h3>
+              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                <div className="w-full overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
                     <tr>
-                      <th className="py-3 px-4">Key</th>
-                      <th className="py-3 px-4">Name</th>
-                      <th className="py-3 px-4">Short</th>
-                      <th className="py-3 px-4">Common</th>
-                      <th className="py-3 px-4">Ace Mode</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_key')}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_short')}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_common')}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_ace_mode')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                     {languages.map((l) => (
                       <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                        <td className="py-2.5 px-4 font-mono font-bold text-rose-600 dark:text-rose-400">{l.key}</td>
-                        <td className="py-2.5 px-4 font-medium text-slate-800 dark:text-zinc-200">{l.name}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-500">{l.short_name}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-500">{l.common_name}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-400">{l.ace_mode}</td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">{l.key}</td>
+                        <td className="py-2.5 px-4 font-medium text-slate-800 dark:text-zinc-200 whitespace-nowrap">{l.name}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-500 whitespace-nowrap">{l.short_name}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-500 whitespace-nowrap">{l.common_name}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-400 whitespace-nowrap">{l.ace_mode}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
           </div>
@@ -1477,32 +1494,33 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
           <div className="space-y-6">
             {/* Tickets */}
             <div className="space-y-4">
-              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">Support Tickets</h2>
-              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
+              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.support_tickets')}</h2>
+              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                <div className="w-full overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
                     <tr>
-                      <th className="py-3 px-4">ID</th>
-                      <th className="py-3 px-4">User</th>
-                      <th className="py-3 px-4">Title</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4">Replies</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_id')}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_user')}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_title')}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_status')}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_replies')}</th>
+                      <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                     {tickets.map((tItem) => (
                       <tr key={tItem.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                        <td className="py-3 px-4 font-mono font-bold text-slate-500">#{tItem.id}</td>
-                        <td className="py-3 px-4 font-semibold text-slate-800 dark:text-zinc-200">{tItem.username}</td>
+                        <td className="py-3 px-4 font-mono font-bold text-slate-500 whitespace-nowrap">#{tItem.id}</td>
+                        <td className="py-3 px-4 font-semibold text-slate-800 dark:text-zinc-200 whitespace-nowrap">{tItem.username}</td>
                         <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">{tItem.title}</td>
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-4 whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${tItem.status === 'open' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-slate-500'}`}>
                             {tItem.status}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono">{tItem.message_count}</td>
-                        <td className="py-3 px-4 text-right space-x-1">
+                        <td className="py-3 px-4 font-mono whitespace-nowrap">{tItem.message_count}</td>
+                        <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                           <button
                             onClick={() => {
                               setSelectedTicketId(tItem.id);
@@ -1526,6 +1544,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
 
@@ -1534,7 +1553,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.site_config')}</h3>
               <form onSubmit={handleSaveConfig} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">Site Title</label>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">{t('admin.site_title_label')}</label>
                   <input
                     type="text"
                     value={siteConfig.site_name}
@@ -1543,7 +1562,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">Site Short Code</label>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">{t('admin.site_code_label')}</label>
                   <input
                     type="text"
                     value={siteConfig.site_code}
@@ -1552,7 +1571,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">Default Time Limit (s)</label>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">{t('admin.default_tl_label')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -1562,7 +1581,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">Default Memory Limit (MB)</label>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">{t('admin.default_ml_label')}</label>
                   <input
                     type="number"
                     value={siteConfig.default_memory_limit}
@@ -1571,7 +1590,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   />
                 </div>
 
-                <div className="flex items-center gap-6 md:col-span-2 pt-2">
+                <div className="flex flex-wrap items-center gap-6 md:col-span-2 pt-2">
                   <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1579,7 +1598,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       onChange={(e) => setSiteConfig({ ...siteConfig, registration_open: e.target.checked })}
                       className="rounded accent-rose-600"
                     />
-                    <span>Allow Public Registrations</span>
+                    <span>{t('admin.allow_registration')}</span>
                   </label>
                   <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
                     <input
@@ -1588,7 +1607,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       onChange={(e) => setSiteConfig({ ...siteConfig, submissions_open: e.target.checked })}
                       className="rounded accent-rose-600"
                     />
-                    <span>Accept Submissions & IDE Runs</span>
+                    <span>{t('admin.allow_submissions')}</span>
                   </label>
                 </div>
 
@@ -1610,7 +1629,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* MODAL: ADD CONTEST */}
         {isContestModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
+            <div className="w-full max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.add_contest')}</h3>
                 <button onClick={() => setIsContestModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -1641,7 +1660,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 className="space-y-3"
               >
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Contest Key</label>
+                  <label className="block text-xs font-semibold mb-1">{t('admin.contest_key')}</label>
                   <input
                     type="text"
                     required
@@ -1651,7 +1670,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Contest Name</label>
+                  <label className="block text-xs font-semibold mb-1">{t('admin.contest_name')}</label>
                   <input
                     type="text"
                     required
@@ -1660,9 +1679,9 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 text-xs"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Start Time</label>
+                    <label className="block text-xs font-semibold mb-1">{t('admin.start_time')}</label>
                     <input
                       type="datetime-local"
                       value={contestForm.start_time}
@@ -1671,7 +1690,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">End Time</label>
+                    <label className="block text-xs font-semibold mb-1">{t('admin.end_time')}</label>
                     <input
                       type="datetime-local"
                       value={contestForm.end_time}
@@ -1684,15 +1703,15 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   <button
                     type="button"
                     onClick={() => setIsContestModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
                   >
-                    Cancel
+                    {t('admin.cancel')}
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                   >
-                    Create Contest
+                    {t('admin.add_contest')}
                   </button>
                 </div>
               </form>
@@ -1701,11 +1720,9 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         )}
 
         {/* MODAL: ADD BLOG */}
-
-        {/* MODAL: ADD BLOG */}
         {isBlogModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
+            <div className="w-full max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.add_blog')}</h3>
                 <button onClick={() => setIsBlogModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -1732,7 +1749,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 className="space-y-3"
               >
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Title</label>
+                  <label className="block text-xs font-semibold mb-1">{t('admin.blog_title')}</label>
                   <input
                     type="text"
                     required
@@ -1742,7 +1759,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Content</label>
+                  <label className="block text-xs font-semibold mb-1">{t('admin.blog_content')}</label>
                   <textarea
                     rows={4}
                     required
@@ -1755,15 +1772,15 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   <button
                     type="button"
                     onClick={() => setIsBlogModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
                   >
-                    Cancel
+                    {t('admin.cancel')}
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                   >
-                    Create Post
+                    {t('admin.add_blog')}
                   </button>
                 </div>
               </form>
@@ -1774,9 +1791,9 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* MODAL: REPLY TICKET */}
         {isTicketReplyOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
+            <div className="w-full max-w-md max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">Reply to Ticket #{selectedTicketId}</h3>
+                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.reply_modal_title')} #{selectedTicketId}</h3>
                 <button onClick={() => setIsTicketReplyOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
                   <X className="w-4 h-4" />
                 </button>
@@ -1787,22 +1804,22 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   required
                   value={replyMessage}
                   onChange={(e) => setReplyMessage(e.target.value)}
-                  placeholder="Staff reply message..."
+                  placeholder={t('admin.reply_placeholder')}
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-xs"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setIsTicketReplyOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
                   >
-                    Cancel
+                    {t('admin.cancel')}
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
                   >
-                    Send Reply
+                    {t('admin.send_reply')}
                   </button>
                 </div>
               </form>
@@ -1813,10 +1830,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* MODAL: PERMISSIONS EDITOR */}
         {isPermModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl max-h-[85vh] overflow-y-auto">
+            <div className="w-full max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
-                  Permissions: <span className="text-rose-600">{selectedUsername}</span>
+                  {t('admin.permissions')}: <span className="text-rose-600">{selectedUsername}</span>
                 </h3>
                 <button onClick={() => setIsPermModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
                   <X className="w-4 h-4" />
@@ -1861,15 +1878,15 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-zinc-800">
                 <button
                   onClick={() => setIsPermModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {t('admin.cancel')}
                 </button>
                 <button
                   onClick={handleSavePermissions}
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold cursor-pointer"
                 >
-                  Save Permissions
+                  {t('admin.save_permissions')}
                 </button>
               </div>
             </div>
@@ -1879,7 +1896,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* MODAL: ADMIN TIER & MEDIA QUOTA */}
         {isTierModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
+            <div className="w-full max-w-md max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
                   {t('admin.tier_modal_title')}: <span className="text-rose-600">{tierForm.username}</span>
@@ -1935,7 +1952,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                         onChange={(e) => setTierForm({ ...tierForm, use_default_quota: e.target.checked })}
                         className="rounded accent-rose-600"
                       />
-                      <span>Use tier default quota</span>
+                      <span>{t('admin.use_default_quota')}</span>
                     </label>
                     {!tierForm.use_default_quota && (
                       <div>
@@ -1961,7 +1978,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     onClick={() => setIsTierModalOpen(false)}
                     className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
                   >
-                    Cancel
+                    {t('admin.cancel')}
                   </button>
                   <button
                     type="submit"

@@ -55,39 +55,43 @@ export const UsersView: React.FC = () => {
       </div>
 
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-sm overflow-hidden">
-        <table className="w-full text-left text-sm text-slate-700 dark:text-slate-300">
-          <thead className="bg-slate-50 dark:bg-slate-900/80 text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-            <tr>
-              <th className="px-6 py-3.5 w-16 text-center">#</th>
-              <th className="px-6 py-3.5">User</th>
-              <th className="px-6 py-3.5">Rank Class</th>
-              <th className="px-6 py-3.5 text-center">Rating</th>
-              <th className="px-6 py-3.5 text-right">Points</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60 font-medium">
-            {users.map((u, idx) => (
-              <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                <td className="px-6 py-4 text-center font-mono text-slate-400 dark:text-slate-500">{idx + 1}</td>
-                <td className="px-6 py-4 font-semibold">
-                  <Link to={`/user/${u.username}`} className="text-slate-900 dark:text-white hover:text-rose-600 dark:hover:text-rose-400 transition">
-                    {u.username}
-                  </Link>
-                </td>
-                <td className="px-6 py-4">
-                  <span className="capitalize text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                    {u.display_rank}
-                  </span>
-                </td>
-                <td className="px-6 py-4 text-center font-mono font-bold text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1">
-                  <Award className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-                  {u.rating}
-                </td>
-                <td className="px-6 py-4 text-right font-mono text-slate-500 dark:text-slate-400">{u.points}</td>
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-sm text-slate-700 dark:text-slate-300">
+            <thead className="bg-slate-50 dark:bg-slate-900/80 text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className="px-6 py-3.5 w-16 text-center whitespace-nowrap">#</th>
+                <th className="px-6 py-3.5 whitespace-nowrap">User</th>
+                <th className="px-6 py-3.5 whitespace-nowrap">Rank Class</th>
+                <th className="px-6 py-3.5 text-center whitespace-nowrap">Rating</th>
+                <th className="px-6 py-3.5 text-right whitespace-nowrap">Points</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60 font-medium">
+              {users.map((u, idx) => (
+                <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                  <td className="px-6 py-4 text-center font-mono text-slate-400 dark:text-slate-500 whitespace-nowrap">{idx + 1}</td>
+                  <td className="px-6 py-4 font-semibold whitespace-nowrap">
+                    <Link to={`/user/${u.username}`} className="text-slate-900 dark:text-white hover:text-rose-600 dark:hover:text-rose-400 transition">
+                      {u.username}
+                    </Link>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className="capitalize text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                      {u.display_rank}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-center font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                    <span className="inline-flex items-center justify-center gap-1">
+                      <Award className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+                      {u.rating}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{u.points}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

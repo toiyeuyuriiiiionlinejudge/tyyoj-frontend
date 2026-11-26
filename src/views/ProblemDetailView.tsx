@@ -305,7 +305,7 @@ export const ProblemDetailView: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left: Statement with Embedded PDF (if set) + Offline MathMarkdown */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 min-w-0 space-y-6">
           <div className="border-b border-slate-200 dark:border-zinc-800 pb-4 space-y-3">
             <h1 className="text-3xl font-extrabold text-slate-900 dark:text-zinc-100 tracking-tight">{problem.name}</h1>
             <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-500 dark:text-zinc-400">
@@ -520,7 +520,7 @@ export const ProblemDetailView: React.FC = () => {
         </div>
 
         {/* Right: Code Editor & Submission Box */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-6 space-y-4 shadow-sm">
             <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
               <Send className="w-4 h-4 text-rose-500" />
