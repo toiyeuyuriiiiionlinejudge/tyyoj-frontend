@@ -1,10 +1,12 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trophy, Calendar, Lock, Users, BarChart3, AlertCircle, X, CheckCircle, Globe } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
 import { useAuth } from '../context/AuthContext';
-import { useI18n, Language } from '../context/I18nContext';
+import { useI18n } from '../context/I18nContext';
+import { useSocketRoom } from '../utils/realtime';
 
 interface Contest {
   key: string;
@@ -30,14 +32,9 @@ interface Standing {
 export const ContestsView: React.FC = () => {
   const { token, user, hasPermission } = useAuth();
   const { t, lang: globalLang } = useI18n();
-  const [contests, setContests] = useState<Contest[]>([]);
+  const qc = useQueryClient();
   const [editingContestKey, setEditingContestKey] = useState<string | null>(null);
   const [selectedContest, setSelectedContest] = useState<string | null>(null);
-  const [scoreboardData, setScoreboardData] = useState<{
-    format: string;
-    is_currently_frozen: boolean;
-    standings: Standing[];
-  } | null>(null);
   const [activeEngine, setActiveEngine] = useState<string>('TYYOJ');
   const [registeringKey, setRegisteringKey] = useState<string | null>(null);
   const [accessCode, setAccessCode] = useState('');
@@ -47,28 +44,80 @@ export const ContestsView: React.FC = () => {
   const canRate = hasPermission('rate_contest') || (user && user.is_superuser);
   const canTranslate = user && (user.is_superuser || user.is_staff || hasPermission('edit_all_contest') || hasPermission('edit_own_contest'));
 
-  const fetchContests = useCallback((targetLang: Language) => {
-    fetch(`/api/v2/contests?lang=${targetLang}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.data) setContests(d.data);
-      })
-      .catch(() => {});
-  }, []);
+  const { data: contests = [] } = useQuery<Contest[]>({
+    queryKey: ['contests', globalLang],
+    queryFn: async () => {
+      const r = await fetch(`/api/v2/contests?lang=${globalLang}`);
+      const d = await r.json();
+      return d.data || [];
+    },
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchIntervalInBackground: false,
+  });
 
-  useEffect(() => {
-    fetchContests(globalLang);
-  }, [fetchContests, globalLang]);
-
-  const handleOpenScoreboard = async (key: string) => {
-    setSelectedContest(key);
-    try {
-      const res = await fetch(`/api/v2/contest/${key}/scoreboard`);
+  const { data: scoreboardData = null } = useQuery<{
+    format: string;
+    is_currently_frozen: boolean;
+    standings: Standing[];
+  } | null>({
+    queryKey: ['contest-scoreboard', selectedContest],
+    enabled: Boolean(selectedContest),
+    queryFn: async () => {
+      if (!selectedContest) return null;
+      const res = await fetch(`/api/v2/contest/${selectedContest}/scoreboard`);
       const data = await res.json();
-      if (data.data) {
-        setScoreboardData(data.data);
-      }
-    } catch (_) {}
+      return data.data || null;
+    },
+    refetchInterval: selectedContest ? 15_000 : false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchIntervalInBackground: false,
+  });
+
+  useSocketRoom(
+    'contests_feed',
+    token,
+    {
+      contest_update: () => {
+        qc.invalidateQueries({ queryKey: ['contests'] });
+      },
+      scoreboard_update: (payload: any) => {
+        if (payload?.contest_key && payload.contest_key === selectedContest) {
+          qc.invalidateQueries({ queryKey: ['contest-scoreboard', selectedContest] });
+        }
+      },
+    },
+    [['contests']]
+  );
+
+  useSocketRoom(
+    selectedContest ? `contest:${selectedContest}` : null,
+    token,
+    {
+      scoreboard_update: () => {
+        if (selectedContest) {
+          qc.invalidateQueries({ queryKey: ['contest-scoreboard', selectedContest] });
+        }
+      },
+      submission_update: () => {
+        if (selectedContest) {
+          qc.invalidateQueries({ queryKey: ['contest-scoreboard', selectedContest] });
+        }
+      },
+      contest_update: () => {
+        qc.invalidateQueries({ queryKey: ['contests'] });
+        if (selectedContest) {
+          qc.invalidateQueries({ queryKey: ['contest-scoreboard', selectedContest] });
+        }
+      },
+    },
+    selectedContest ? [['contest-scoreboard', selectedContest]] : undefined
+  );
+
+  const handleOpenScoreboard = (key: string) => {
+    setSelectedContest(key);
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -414,7 +463,7 @@ export const ContestsView: React.FC = () => {
           entityType="contest"
           entityId={editingContestKey}
           initialLang={globalLang}
-          onSuccess={() => fetchContests(globalLang)}
+          onSuccess={() => qc.invalidateQueries({ queryKey: ['contests'] })}
         />
       )}
     </div>

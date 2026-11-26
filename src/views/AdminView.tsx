@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useSocketRoom } from '../utils/realtime';
 import {
   Shield,
   BarChart3,
@@ -16,7 +18,6 @@ import {
   Plus,
   Trash2,
   Edit,
-  RotateCcw,
   Ban,
   VolumeX,
   Volume2,
@@ -158,9 +159,9 @@ export const AdminView: React.FC = () => {
     return headers;
   };
 
-  const loadDataForTab = (tab: TabKey) => {
+  const loadDataForTab = (tab: TabKey, silent = false) => {
     if (!token) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
 
     if (tab === 'overview') {
       fetch('/api/v2/admin/stats', { headers: getHeaders() })
@@ -244,12 +245,52 @@ export const AdminView: React.FC = () => {
         .catch(() => {});
     }
 
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
     loadDataForTab(activeTab);
   }, [activeTab, token]);
+
+  useQuery({
+    queryKey: ['admin-tab-sync', activeTab, Boolean(token)],
+    enabled: Boolean(token),
+    queryFn: async () => {
+      loadDataForTab(activeTab, true);
+      return Date.now();
+    },
+    refetchInterval: activeTab === 'overview' || activeTab === 'submissions' || activeTab === 'judges' ? 15_000 : 30_000,
+    refetchOnMount: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchIntervalInBackground: false,
+  });
+
+  useSocketRoom(
+    token && (activeTab === 'judges' || activeTab === 'overview') ? 'judge_status_admin' : null,
+    token,
+    {
+      judge_status_update: (payload: any) => {
+        if (Array.isArray(payload?.judges)) {
+          setJudges(payload.judges);
+        } else {
+          loadDataForTab(activeTab, true);
+        }
+      },
+    },
+    [['admin-tab-sync', activeTab, Boolean(token)]]
+  );
+
+  useSocketRoom(
+    token && (activeTab === 'submissions' || activeTab === 'overview') ? 'submissions_feed' : null,
+    token,
+    {
+      submission_update: () => {
+        loadDataForTab(activeTab, true);
+      },
+    },
+    [['admin-tab-sync', activeTab, Boolean(token)]]
+  );
 
   // Actions
   const handleRejudge = async (id: number) => {
@@ -458,16 +499,6 @@ export const AdminView: React.FC = () => {
                 Full-spectrum moderation, content orchestration & telemetry suite
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => loadDataForTab(activeTab)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Refresh</span>
-            </button>
           </div>
         </div>
 

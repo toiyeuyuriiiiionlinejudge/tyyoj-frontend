@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Server, Activity, ShieldAlert, Cpu, HardDrive, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
+import React from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Server, Activity, ShieldAlert, Cpu, HardDrive, CheckCircle2, XCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
+import { useSocketRoom } from '../utils/realtime';
 
 interface JudgeInfo {
   name: string;
@@ -18,16 +20,22 @@ interface JudgeInfo {
 }
 
 export const JudgeStatusView: React.FC = () => {
-  const { token, user } = useAuth();
+  const { token, user, hasPermission } = useAuth();
   const { t } = useI18n();
+  const qc = useQueryClient();
 
-  const [judges, setJudges] = useState<JudgeInfo[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const isAdmin = Boolean(
+    user && (user.is_staff || user.is_superuser || hasPermission('view_judge') || hasPermission('manage_judges'))
+  );
+  const queryKey = ['judge-status', isAdmin, token || 'guest'] as const;
 
-  const fetchJudges = async () => {
-    try {
+  const {
+    data: judges = [],
+    isLoading: loading,
+    error: queryError,
+  } = useQuery<JudgeInfo[]>({
+    queryKey,
+    queryFn: async () => {
       const headers: Record<string, string> = {};
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
@@ -35,29 +43,30 @@ export const JudgeStatusView: React.FC = () => {
       const res = await fetch('/api/v2/status', { headers });
       if (!res.ok) throw new Error('Failed to load judge status');
       const json = await res.json();
-      if (json && json.data) {
-        setJudges(json.data);
-      }
-    } catch (err: any) {
-      setError(err.message || 'Error fetching status');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+      return (json && json.data) || [];
+    },
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchIntervalInBackground: false,
+  });
 
-  useEffect(() => {
-    fetchJudges();
-    const interval = setInterval(fetchJudges, 15000);
-    return () => clearInterval(interval);
-  }, [token]);
+  const error = queryError instanceof Error ? queryError.message : null;
 
-  const handleManualRefresh = () => {
-    setRefreshing(true);
-    fetchJudges();
-  };
-
-  const isAdmin = user && (user.is_staff || user.is_superuser);
+  useSocketRoom(
+    isAdmin ? 'judge_status_admin' : 'judge_status_public',
+    token,
+    {
+      judge_status_update: (payload: any) => {
+        if (Array.isArray(payload?.judges)) {
+          qc.setQueryData<JudgeInfo[]>(queryKey, payload.judges);
+        } else {
+          qc.invalidateQueries({ queryKey: ['judge-status'] });
+        }
+      },
+    },
+    [['judge-status']]
+  );
 
   return (
     <div className="space-y-6 py-6 max-w-6xl mx-auto">
@@ -72,14 +81,6 @@ export const JudgeStatusView: React.FC = () => {
             {t('status.subtitle')}
           </p>
         </div>
-        <button
-          onClick={handleManualRefresh}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-50 dark:hover:bg-zinc-800/80 transition cursor-pointer shadow-sm self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-rose-500' : ''}`} />
-          <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
-        </button>
       </div>
 
       {/* Role-based Telemetry Notice (Staff / Admin Only) */}

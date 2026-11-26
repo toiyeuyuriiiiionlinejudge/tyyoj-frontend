@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { io } from 'socket.io-client';
-import { Clock, Code2, RefreshCw, XCircle, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Clock, Code2, RotateCcw, XCircle, X } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
@@ -9,6 +9,7 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useI18n } from '../context/I18nContext';
+import { useSocketRoom } from '../utils/realtime';
 
 interface Submission {
   id: number;
@@ -26,43 +27,56 @@ export const SubmissionsView: React.FC = () => {
   const { token, hasPermission, user } = useAuth();
   const { resolvedTheme } = useTheme();
   const { t } = useI18n();
+  const qc = useQueryClient();
 
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [activeSourceModal, setActiveSourceModal] = useState<{ id: number; code?: string; language?: string; error?: string } | null>(null);
   const [loadingSource, setLoadingSource] = useState(false);
 
   const canRejudge = hasPermission('rejudge_submission') || (user && user.is_superuser);
   const canAbort = hasPermission('abort_submission') || (user && user.is_superuser);
 
-  const fetchSubmissions = () => {
-    fetch('/api/v2/submissions')
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.data) setSubmissions(d.data);
-      })
-      .catch(() => {});
-  };
+  const { data: submissions = [] } = useQuery<Submission[]>({
+    queryKey: ['submissions'],
+    queryFn: async () => {
+      const r = await fetch('/api/v2/submissions');
+      const d = await r.json();
+      return d.data || [];
+    },
+    refetchInterval: (query) => {
+      const rows = query.state.data || [];
+      const hasPending = rows.some((s) => s.verdict === 'QU' || s.verdict === 'P' || s.verdict === 'G');
+      return hasPending ? 5_000 : false;
+    },
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchIntervalInBackground: false,
+  });
 
-  useEffect(() => {
-    fetchSubmissions();
-
-    const socket = io({
-      path: '/socket.io/',
-      transports: ['websocket', 'polling'],
-    });
-
-    socket.on('connect', () => {
-      socket.emit('join_room', 'submissions_feed');
-    });
-
-    socket.on('submission_update', (sub: Submission) => {
-      setSubmissions((prev) => [sub, ...prev.filter((s) => s.id !== sub.id)]);
-    });
-
-    return () => {
-      socket.disconnect();
-    };
-  }, []);
+  useSocketRoom(
+    'submissions_feed',
+    token,
+    {
+      submission_update: (raw: any) => {
+        if (!raw || typeof raw.id !== 'number') return;
+        const normalized: Submission = {
+          id: raw.id,
+          username: raw.username || raw.user || '',
+          problem: raw.problem || raw.problem_code || '',
+          language: raw.language || '',
+          verdict: raw.verdict || 'QU',
+          points: Number(raw.points ?? 0),
+          time_taken: Number(raw.time_taken ?? 0),
+          memory_taken: Number(raw.memory_taken ?? 0),
+          submitted_at: raw.submitted_at || new Date().toISOString(),
+        };
+        qc.setQueryData<Submission[]>(['submissions'], (prev = []) => [
+          normalized,
+          ...prev.filter((s) => s.id !== normalized.id),
+        ]);
+      },
+    },
+    [['submissions']]
+  );
 
   const handleViewSource = async (id: number) => {
     setLoadingSource(true);
@@ -105,7 +119,7 @@ export const SubmissionsView: React.FC = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        fetchSubmissions();
+        qc.invalidateQueries({ queryKey: ['submissions'] });
       }
     } catch (_) {}
   };
@@ -118,7 +132,7 @@ export const SubmissionsView: React.FC = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
-        fetchSubmissions();
+        qc.invalidateQueries({ queryKey: ['submissions'] });
       }
     } catch (_) {}
   };
@@ -151,15 +165,6 @@ export const SubmissionsView: React.FC = () => {
           <p className="text-sm text-slate-500 dark:text-zinc-400">
             {t('submissions.subtitle')}
           </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={fetchSubmissions}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Refresh
-          </button>
         </div>
       </div>
 
@@ -220,7 +225,7 @@ export const SubmissionsView: React.FC = () => {
                         className="inline-flex items-center text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 transition cursor-pointer"
                         title={t('submissions.rejudge')}
                       >
-                        <RefreshCw className="w-3.5 h-3.5" />
+                        <RotateCcw className="w-3.5 h-3.5" />
                       </button>
                     )}
                     {canAbort && sub.verdict === 'QU' && (
