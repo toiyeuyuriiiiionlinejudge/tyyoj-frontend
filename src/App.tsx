@@ -26,6 +26,12 @@ const JudgeStatusView = lazy(() =>
 const ContestsView = lazy(() =>
   import('./views/ContestsView.tsx').then((m) => ({ default: m.ContestsView }))
 );
+const ContestDetailView = lazy(() =>
+  import('./views/ContestDetailView.tsx').then((m) => ({ default: m.ContestDetailView }))
+);
+const CreateContestView = lazy(() =>
+  import('./views/CreateContestView.tsx').then((m) => ({ default: m.CreateContestView }))
+);
 const UsersView = lazy(() =>
   import('./views/UsersView.tsx').then((m) => ({ default: m.UsersView }))
 );
@@ -99,6 +105,8 @@ export const App: React.FC = () => {
                       <Route path="/submission/:id" element={<SubmissionsView />} />
                       <Route path="/status" element={<JudgeStatusView />} />
                       <Route path="/contests" element={<ContestsView />} />
+                      <Route path="/contests/create" element={<CreateContestView />} />
+                      <Route path="/contest/:key" element={<ContestDetailView />} />
                       <Route path="/rankings" element={<UsersView />} />
                       <Route path="/users" element={<UsersView />} />
                       <Route path="/user/:username" element={<ProfileView />} />

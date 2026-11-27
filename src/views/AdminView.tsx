@@ -25,12 +25,17 @@ import {
   Globe,
   X,
   Image as ImageIcon,
+  Award,
+  Copy,
+  RotateCcw,
+  ExternalLink,
   type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { TranslationModal } from '../components/TranslationModal';
 import { StarDifficulty } from '../components/StarDifficulty';
 import { WpAdminProblemEditor } from '../components/WpAdminProblemEditor';
+import { WpAdminContestEditor } from '../components/WpAdminContestEditor';
 import { WpAdminOrganizationEditor } from '../components/WpAdminOrganizationEditor';
 import { AdminMediaPanel } from '../components/AdminMediaPanel';
 import { formatBytes, getTierBadgeClass } from '../utils/mediaHelpers';
@@ -71,10 +76,17 @@ interface AdminContestItem {
   key: string;
   name: string;
   format?: string;
+  format_name?: string;
   start_time?: string;
   end_time?: string;
   is_rated?: boolean;
+  is_public?: boolean;
   is_private?: boolean;
+  is_frozen?: boolean;
+  pinned?: boolean;
+  deleted_at?: string | null;
+  participant_count?: number;
+  problem_count?: number;
 }
 
 interface AdminOrganizationItem {
@@ -162,18 +174,6 @@ interface SiteConfigState {
   max_submission_size_kb: number;
 }
 
-interface ContestFormState {
-  key: string;
-  name: string;
-  description: string;
-  start_time: string;
-  end_time: string;
-  format: string;
-  is_frozen: boolean;
-  is_rated: boolean;
-  is_private: boolean;
-}
-
 interface BlogFormState {
   title: string;
   content: string;
@@ -241,21 +241,14 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     editCode: null,
   });
 
-  const [isContestModalOpen, setIsContestModalOpen] = useState(false);
-  const [contestForm, setContestForm] = useState<ContestFormState>(() => {
-    const now = Date.now();
-    return {
-      key: '',
-      name: '',
-      description: '',
-      start_time: new Date(now).toISOString().slice(0, 16),
-      end_time: new Date(now + 7200000).toISOString().slice(0, 16),
-      format: 'tyyoj',
-      is_frozen: false,
-      is_rated: true,
-      is_private: false,
-    };
+  const [contestEditorState, setContestEditorState] = useState<{ open: boolean; editKey: string | null }>(() => {
+    const editContest = searchParams.get('edit_contest');
+    return editContest ? { open: true, editKey: editContest } : { open: false, editKey: null };
   });
+  const [contestSearch, setContestSearch] = useState('');
+  const [contestMonth, setContestMonth] = useState('');
+  const [contestYear, setContestYear] = useState('');
+  const [showDeletedContests, setShowDeletedContests] = useState(false);
 
   const [orgEditorState, setOrgEditorState] = useState<{ open: boolean; editSlug: string | null }>(() => {
     const editOrg = searchParams.get('edit_org');
@@ -332,7 +325,13 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
           })
           .catch(() => {});
       } else if (tab === 'contests') {
-        fetch('/api/v2/admin/contests', { headers })
+        const qs = new URLSearchParams();
+        if (showDeletedContests) qs.set('include_deleted', '1');
+        if (contestSearch.trim()) qs.set('search', contestSearch.trim());
+        if (contestMonth) qs.set('month', contestMonth);
+        if (contestYear) qs.set('year', contestYear);
+        const q = qs.toString() ? `?${qs.toString()}` : '';
+        fetch(`/api/v2/admin/contests${q}`, { headers })
           .then((r) => r.json())
           .then((d) => {
             if (d.data) setContests(d.data);
@@ -394,7 +393,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
           .catch(() => {});
       }
     },
-    [token, getHeaders]
+    [token, getHeaders, showDeletedContests, contestSearch, contestMonth, contestYear]
   );
 
   useEffect(() => {
@@ -942,85 +941,292 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* TAB 3: CONTESTS CRUD */}
         {activeTab === 'contests' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.contests')}</h2>
-              <button
-                onClick={() => {
-                  setContestForm({
-                    key: '',
-                    name: '',
-                    description: '',
-                    start_time: new Date().toISOString().slice(0, 16),
-                    end_time: new Date(Date.now() + 7200000).toISOString().slice(0, 16),
-                    format: 'tyyoj',
-                    is_frozen: false,
-                    is_rated: true,
-                    is_private: false,
-                  });
-                  setIsContestModalOpen(true);
+            {contestEditorState.open && token ? (
+              <WpAdminContestEditor
+                key={contestEditorState.editKey || 'new'}
+                editKey={contestEditorState.editKey}
+                token={token}
+                currentUsername={user?.username}
+                onCancel={() => setContestEditorState({ open: false, editKey: null })}
+                onSaved={(msg, mode, savedKey) => {
+                  showToast(msg);
+                  loadDataForTab('contests');
+                  if (mode === 'close') {
+                    setContestEditorState({ open: false, editKey: null });
+                  } else if (mode === 'continue' && savedKey) {
+                    setContestEditorState({ open: true, editKey: savedKey });
+                  } else if (mode === 'add_another') {
+                    setContestEditorState({ open: true, editKey: null });
+                  }
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t('admin.add_contest')}</span>
-              </button>
-            </div>
+                onDeleted={(deletedKey) => {
+                  showToast(`Contest ${deletedKey} moved to deleted`);
+                  setContestEditorState({ open: false, editKey: null });
+                  loadDataForTab('contests');
+                }}
+                onManageTranslations={(ck) => setTranslationEntity({ type: 'contest', id: ck })}
+              />
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.contests')}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={async () => {
+                        const res = await fetch('/api/v2/admin/contests/recover', {
+                          method: 'POST',
+                          headers: getHeaders(),
+                          body: JSON.stringify({}),
+                        });
+                        const d = await res.json();
+                        if (res.ok) {
+                          showToast(`Recovered ${d.recovered_count ?? 0} deleted contest(s)`);
+                          loadDataForTab('contests');
+                        } else {
+                          showToast(d.error || 'Failed to recover deleted contests', true);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>{t('admin.recover_contests')}</span>
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const res = await fetch('/api/v2/admin/contests/rate-all', {
+                          method: 'POST',
+                          headers: getHeaders(),
+                        });
+                        const d = await res.json();
+                        if (res.ok) {
+                          showToast(d.message || 'Recalculated ratings for all ratable contests');
+                        } else {
+                          showToast(d.error || 'Failed to rate contests', true);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      <Award className="w-3.5 h-3.5" />
+                      <span>{t('admin.rate_all_contests')}</span>
+                    </button>
+                    <button
+                      onClick={() => setContestEditorState({ open: true, editKey: null })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{t('admin.add_contest')}</span>
+                    </button>
+                  </div>
+                </div>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-              <div className="w-full overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_key')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_window')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_format')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_flags')}</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                  {contests.map((c) => (
-                    <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">{c.key}</td>
-                      <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">{c.name}</td>
-                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{(c.start_time || '').slice(0, 10)} → {(c.end_time || '').slice(0, 10)}</td>
-                      <td className="py-3 px-4 font-mono uppercase whitespace-nowrap">{c.format}</td>
-                      <td className="py-3 px-4 space-x-1 whitespace-nowrap">
-                        {c.is_rated && <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-600 font-semibold">{t('admin.flag_rated')}</span>}
-                        {c.is_private && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-semibold">{t('admin.status_private')}</span>}
-                      </td>
-                      <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                        <button
-                          onClick={() => setTranslationEntity({ type: 'contest', id: c.key })}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 cursor-pointer"
-                          title="Manage Translations"
-                        >
-                          <Globe className="w-3.5 h-3.5 text-blue-500" />
-                        </button>
-                        <button
-                          onClick={async () => {
-                            if (!confirm(`Delete contest ${c.key}?`)) return;
-                            const res = await fetch(`/api/v2/admin/contest/${c.key}`, {
-                              method: 'DELETE',
-                              headers: getHeaders(),
-                            });
-                            if (res.ok) {
-                              showToast(`Contest ${c.key} deleted`);
-                              loadDataForTab('contests');
-                            }
-                          }}
-                          className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            </div>
+                {/* Filters Bar */}
+                <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                  <input
+                    type="text"
+                    value={contestSearch}
+                    onChange={(e) => setContestSearch(e.target.value)}
+                    placeholder="Filter by key or title..."
+                    className="flex-1 min-w-[180px] rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                  />
+                  <select
+                    value={contestMonth}
+                    onChange={(e) => setContestMonth(e.target.value)}
+                    className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="">All months</option>
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                      <option key={m} value={String(m)}>
+                        Month {m}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={contestYear}
+                    onChange={(e) => setContestYear(e.target.value)}
+                    className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="">All years</option>
+                    {['2024', '2025', '2026', '2027'].map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold px-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showDeletedContests}
+                      onChange={(e) => setShowDeletedContests(e.target.checked)}
+                    />
+                    <span>{t('admin.show_deleted')}</span>
+                  </label>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                  <div className="w-full overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+                        <tr>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_key')}</th>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_window')}</th>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_format')}</th>
+                          <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_flags')}</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                        {contests.map((c) => (
+                          <tr
+                            key={c.id}
+                            className={`hover:bg-slate-50 dark:hover:bg-zinc-800/40 ${c.deleted_at ? 'opacity-60' : ''}`}
+                          >
+                            <td className="py-3 px-4 font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                              <Link to={`/contest/${c.key}`} className="hover:underline inline-flex items-center gap-1">
+                                {c.key}
+                                <ExternalLink className="w-3 h-3 opacity-60" />
+                              </Link>
+                            </td>
+                            <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">
+                              {c.name}
+                              <div className="text-[10px] font-mono text-slate-400">
+                                {c.problem_count ?? 0} probs • {c.participant_count ?? 0} users
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
+                              {(c.start_time || '').slice(0, 10)} → {(c.end_time || '').slice(0, 10)}
+                            </td>
+                            <td className="py-3 px-4 font-mono uppercase whitespace-nowrap">
+                              {c.format_name || c.format}
+                            </td>
+                            <td className="py-3 px-4 space-x-1 whitespace-nowrap">
+                              {c.is_public ? (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-600 font-semibold">
+                                  Public
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-200 dark:bg-zinc-800 text-slate-500 font-semibold">
+                                  Hidden
+                                </span>
+                              )}
+                              {c.is_rated && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-600 font-semibold">
+                                  {t('admin.flag_rated')}
+                                </span>
+                              )}
+                              {c.is_frozen && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/10 text-indigo-600 font-semibold">
+                                  Frozen
+                                </span>
+                              )}
+                              {c.deleted_at && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/10 text-rose-600 font-semibold">
+                                  {t('admin.deleted_badge')}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                              {!c.deleted_at ? (
+                                <>
+                                  <button
+                                    onClick={() => setContestEditorState({ open: true, editKey: c.key })}
+                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
+                                    title="Edit Contest"
+                                  >
+                                    <Edit className="w-3.5 h-3.5 text-amber-500" />
+                                  </button>
+                                  <button
+                                    onClick={async () => {
+                                      const res = await fetch(`/api/v2/admin/contests/${c.key}/clone`, {
+                                        method: 'POST',
+                                        headers: getHeaders(),
+                                        body: JSON.stringify({}),
+                                      });
+                                      const d = await res.json();
+                                      if (res.ok) {
+                                        showToast(d.message || `Cloned ${c.key}`);
+                                        loadDataForTab('contests');
+                                      } else {
+                                        showToast(d.error || 'Clone failed', true);
+                                      }
+                                    }}
+                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
+                                    title="Clone Contest"
+                                  >
+                                    <Copy className="w-3.5 h-3.5" />
+                                  </button>
+                                  {c.is_rated && (
+                                    <button
+                                      onClick={async () => {
+                                        const res = await fetch(`/api/v2/admin/contests/${c.key}/rate`, {
+                                          method: 'POST',
+                                          headers: getHeaders(),
+                                        });
+                                        const d = await res.json();
+                                        if (res.ok) {
+                                          showToast(d.message || `Rated ${c.key}`);
+                                        } else {
+                                          showToast(d.error || 'Rating failed', true);
+                                        }
+                                      }}
+                                      className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-blue-500 cursor-pointer"
+                                      title="Recalculate Rating"
+                                    >
+                                      <Award className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => setTranslationEntity({ type: 'contest', id: c.key })}
+                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 cursor-pointer"
+                                    title="Manage Translations"
+                                  >
+                                    <Globe className="w-3.5 h-3.5 text-blue-500" />
+                                  </button>
+                                  <button
+                                    onClick={async () => {
+                                      if (!confirm(`Delete contest ${c.key}?`)) return;
+                                      const res = await fetch(`/api/v2/admin/contests/${c.key}`, {
+                                        method: 'DELETE',
+                                        headers: getHeaders(),
+                                      });
+                                      if (res.ok) {
+                                        showToast(`Contest ${c.key} deleted`);
+                                        loadDataForTab('contests');
+                                      }
+                                    }}
+                                    className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 cursor-pointer"
+                                    title="Delete Contest"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  onClick={async () => {
+                                    const res = await fetch('/api/v2/admin/contests/recover', {
+                                      method: 'POST',
+                                      headers: getHeaders(),
+                                      body: JSON.stringify({ ids: [c.id] }),
+                                    });
+                                    if (res.ok) {
+                                      showToast(`Recovered ${c.key}`);
+                                      loadDataForTab('contests');
+                                    }
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
+                                >
+                                  Recover
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -1625,99 +1831,6 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         )}
 
         {/* TAB 9 COMPLETE */}
-
-        {/* MODAL: ADD CONTEST */}
-        {isContestModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.add_contest')}</h3>
-                <button onClick={() => setIsContestModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const res = await fetch('/api/v2/admin/contests', {
-                    method: 'POST',
-                    headers: getHeaders(),
-                    body: JSON.stringify({
-                      ...contestForm,
-                      start_time: new Date(contestForm.start_time).toISOString(),
-                      end_time: new Date(contestForm.end_time).toISOString(),
-                    }),
-                  });
-                  const d = await res.json();
-                  if (res.ok) {
-                    showToast('Contest created');
-                    setIsContestModalOpen(false);
-                    loadDataForTab('contests');
-                  } else {
-                    showToast(d.error || 'Failed to create contest', true);
-                  }
-                }}
-                className="space-y-3"
-              >
-                <div>
-                  <label className="block text-xs font-semibold mb-1">{t('admin.contest_key')}</label>
-                  <input
-                    type="text"
-                    required
-                    value={contestForm.key}
-                    onChange={(e) => setContestForm({ ...contestForm, key: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">{t('admin.contest_name')}</label>
-                  <input
-                    type="text"
-                    required
-                    value={contestForm.name}
-                    onChange={(e) => setContestForm({ ...contestForm, name: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 text-xs"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">{t('admin.start_time')}</label>
-                    <input
-                      type="datetime-local"
-                      value={contestForm.start_time}
-                      onChange={(e) => setContestForm({ ...contestForm, start_time: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">{t('admin.end_time')}</label>
-                    <input
-                      type="datetime-local"
-                      value={contestForm.end_time}
-                      onChange={(e) => setContestForm({ ...contestForm, end_time: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 text-xs"
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsContestModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
-                  >
-                    {t('admin.cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    {t('admin.add_contest')}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
 
         {/* MODAL: ADD BLOG */}
         {isBlogModalOpen && (

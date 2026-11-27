@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { Send, ArrowLeft, Clock, HardDrive, Award, Copy, Check, ShieldAlert, Globe, BookOpen, FileText, Play, Terminal, Lock, ChevronDown, ChevronUp, ExternalLink, Download, Tag, Users } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
@@ -47,6 +47,8 @@ interface ProblemDetail {
 
 export const ProblemDetailView: React.FC = () => {
   const { code } = useParams<{ code: string }>();
+  const [searchParams] = useSearchParams();
+  const contestKey = searchParams.get('contest')?.trim() || '';
   const { token, user, hasPermission } = useAuth();
   const { resolvedTheme } = useTheme();
   const { t, lang: globalLang } = useI18n();
@@ -85,7 +87,8 @@ export const ProblemDetailView: React.FC = () => {
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     try {
-      const res = await fetch(`/api/v2/problem/${code}?lang=${targetLang}`, { headers });
+      const contestQs = contestKey ? `&contest=${encodeURIComponent(contestKey)}` : '';
+      const res = await fetch(`/api/v2/problem/${code}?lang=${targetLang}${contestQs}`, { headers });
       if (res.status === 403 || res.status === 401) {
         setIsForbidden(true);
         return;
@@ -109,7 +112,7 @@ export const ProblemDetailView: React.FC = () => {
     } catch {
       setErrorMsg('Failed to load problem statement');
     }
-  }, [code, token, preferredLang]);
+  }, [code, token, preferredLang, contestKey]);
 
   useEffect(() => {
     if (!code) return;
@@ -117,7 +120,8 @@ export const ProblemDetailView: React.FC = () => {
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    fetch(`/api/v2/problem/${code}?lang=${globalLang}`, { headers })
+    const contestQs = contestKey ? `&contest=${encodeURIComponent(contestKey)}` : '';
+    fetch(`/api/v2/problem/${code}?lang=${globalLang}${contestQs}`, { headers })
       .then(async (res) => {
         if (!active) return null;
         if (res.status === 403 || res.status === 401) {
@@ -152,7 +156,7 @@ export const ProblemDetailView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [code, token, user?.default_language, globalLang]);
+  }, [code, token, user?.default_language, globalLang, contestKey]);
 
   const canTranslate = Boolean(
     problem?.can_edit ||
@@ -187,6 +191,7 @@ export const ProblemDetailView: React.FC = () => {
           problem_code: code,
           language,
           source_code: sourceCode,
+          ...(contestKey ? { contest_key: contestKey } : {}),
         }),
       });
 
@@ -283,11 +288,21 @@ export const ProblemDetailView: React.FC = () => {
 
   return (
     <div className="space-y-6 py-6">
-      <div className="flex items-center justify-between">
-        <Link to="/problems" className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition">
-          <ArrowLeft className="w-4 h-4" />
-          {t('problems.title')}
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link to="/problems" className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition">
+            <ArrowLeft className="w-4 h-4" />
+            {t('problems.title')}
+          </Link>
+          {contestKey && (
+            <Link
+              to={`/contest/${contestKey}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold hover:bg-amber-500/20 transition"
+            >
+              Contest Mode: <span className="font-mono">{contestKey}</span>
+            </Link>
+          )}
+        </div>
 
         {/* Translation Edit Button */}
         <div className="flex items-center gap-2">
