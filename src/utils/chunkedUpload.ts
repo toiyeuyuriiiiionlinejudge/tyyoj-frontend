@@ -1,4 +1,10 @@
+/**
+ * @file Chunked resumable upload React hook (`useChunkedUpload`) supporting
+ * multi-megabyte media and problem test-data archives with SHA-256 verification.
+ */
+
 import { useCallback, useRef, useState } from 'react';
+import { computeSha256Hex, formatBytes, formatDurationSeconds } from './format';
 
 export const DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB
 const MAX_CHUNK_RETRIES = 3;
@@ -46,14 +52,7 @@ export interface StartChunkUploadOptions {
   onError?: (message: string, file: File) => void;
 }
 
-async function sha256Hex(buffer: ArrayBuffer): Promise<string | undefined> {
-  if (typeof window === 'undefined' || !window.crypto?.subtle) {
-    return undefined;
-  }
-  const hashBuffer = await window.crypto.subtle.digest('SHA-256', buffer);
-  const bytes = new Uint8Array(hashBuffer);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
+const sha256Hex = computeSha256Hex;
 
 function sendChunkXhr(params: {
   url: string;
@@ -116,30 +115,11 @@ function sendChunkXhr(params: {
   });
 }
 
-export function formatTransferBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let idx = 0;
-  let val = bytes;
-  while (val >= 1024 && idx < units.length - 1) {
-    val /= 1024;
-    idx += 1;
-  }
-  return `${val >= 10 || idx === 0 ? val.toFixed(val >= 100 || idx === 0 ? 0 : 1) : val.toFixed(2)} ${units[idx]}`;
-}
+/** Formats byte counts via {@link formatBytes}. */
+export const formatTransferBytes = formatBytes;
 
-export function formatTransferEta(seconds: number | null): string {
-  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return '—';
-  if (seconds < 1) return '< 1s';
-  const rounded = Math.ceil(seconds);
-  if (rounded < 60) return `${rounded}s`;
-  const mins = Math.floor(rounded / 60);
-  const secs = rounded % 60;
-  if (mins < 60) return `${mins}m ${secs}s`;
-  const hrs = Math.floor(mins / 60);
-  const remMins = mins % 60;
-  return `${hrs}h ${remMins}m`;
-}
+/** Formats transfer ETA intervals via {@link formatDurationSeconds}. */
+export const formatTransferEta = formatDurationSeconds;
 
 export function useChunkedUpload() {
   const [uploads, setUploads] = useState<ChunkUploadItem[]>([]);

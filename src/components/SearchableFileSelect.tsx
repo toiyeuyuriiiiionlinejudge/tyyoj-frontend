@@ -1,3 +1,7 @@
+/**
+ * @file Filterable dropdown selector for problem archive input/output/checker files.
+ */
+
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
 

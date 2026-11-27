@@ -1,3 +1,7 @@
+/**
+ * @file Bilingual content translation modal for problems, contests, organizations, and blogs.
+ */
+
 import React, { useState } from 'react';
 import { X, Globe, Save, Trash2, Eye, Edit3, CheckCircle, AlertCircle, Columns } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';

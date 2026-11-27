@@ -1,3 +1,7 @@
+/**
+ * @file Theme context contract and {@link useTheme} preference hook.
+ */
+
 import { createContext, useContext } from 'react';
 
 export type ThemeMode = 'light' | 'dark' | 'system';

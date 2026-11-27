@@ -1,11 +1,18 @@
+/**
+ * @file Standalone sandboxed Live IDE view with custom stdin, compiler picker,
+ * configurable limits, and real-time output metrics.
+ */
+
 import React, { useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { Play, RotateCcw, Copy, Check, Clock, Cpu, Terminal, AlertCircle } from 'lucide-react';
+import { VerdictBadge } from '../components/VerdictBadge';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n } from '../context/useI18n';
+import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 
 const DEFAULT_CODE_TEMPLATES: Record<string, string> = {
@@ -112,7 +119,8 @@ export const LiveIdeView: React.FC = () => {
     applied_memory_limit: number;
   } | null>(null);
 
-  const [copied, setCopied] = useState<boolean>(false);
+  const { isCopied, copy } = useCopyToClipboard(2000);
+  const copied = isCopied('stdout');
 
   const handleLanguageChange = (newLang: string) => {
     setSelectedLang(newLang);
@@ -171,57 +179,7 @@ export const LiveIdeView: React.FC = () => {
 
   const handleCopyOutput = () => {
     if (!result?.stdout) return;
-    navigator.clipboard.writeText(result.stdout);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const getVerdictBadge = (verdict: string) => {
-    switch (verdict) {
-      case 'OK':
-      case 'AC':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            OK (Accepted)
-          </span>
-        );
-      case 'CE':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-            CE (Compile Error)
-          </span>
-        );
-      case 'TLE':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
-            TLE (Time Limit Exceeded)
-          </span>
-        );
-      case 'MLE':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-            MLE (Memory Limit Exceeded)
-          </span>
-        );
-      case 'RTE':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-            RTE (Runtime Error)
-          </span>
-        );
-      case 'OLE':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-            OLE (Output Limit Exceeded)
-          </span>
-        );
-      default:
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
-            {verdict}
-          </span>
-        );
-    }
+    void copy(result.stdout, 'stdout');
   };
 
   return (
@@ -380,7 +338,7 @@ export const LiveIdeView: React.FC = () => {
                 <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">{t('ide.verdict')}:</span>
-                    {getVerdictBadge(result.status)}
+                    <VerdictBadge verdict={result.status} variant="pill" />
                   </div>
                   <div className="flex items-center gap-4 text-xs font-mono text-slate-600 dark:text-zinc-300">
                     <span className="flex items-center gap-1" title={t('ide.runtime')}>

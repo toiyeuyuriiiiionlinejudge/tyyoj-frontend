@@ -1,3 +1,8 @@
+/**
+ * @file Admin Media Library manager supporting chunked uploads of arbitrary file
+ * types, quota progress bars, owner-editable Base URLs, and 64-char asset links.
+ */
+
 import React, { useState, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -16,6 +21,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useI18n } from '../context/useI18n';
+import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { useChunkedUpload } from '../utils/chunkedUpload';
 import { ChunkedUploadProgress } from './ChunkedUploadProgress';
 import { formatBytes, getTierBadgeClass } from '../utils/mediaHelpers';
@@ -64,7 +70,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
   const [baseUrlDraft, setBaseUrlDraft] = useState<string | null>(null);
   const [savingBaseUrl, setSavingBaseUrl] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const { copiedKey, copy } = useCopyToClipboard(1800);
   const {
     uploads,
     hasActiveUploads,
@@ -166,9 +172,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
   };
 
   const handleCopy = (key: string, value: string) => {
-    navigator.clipboard?.writeText(value);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+    void copy(value, key);
   };
 
   const renderPreview = (f: MediaFileItem) => {

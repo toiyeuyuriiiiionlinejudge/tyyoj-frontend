@@ -1,3 +1,8 @@
+/**
+ * @file Problem statement reader, PDF viewer, sample I/O copy controls, integrated
+ * custom test runner, and source submission panel.
+ */
+
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { Send, ArrowLeft, Clock, HardDrive, Award, Copy, Check, ShieldAlert, Globe, BookOpen, FileText, Play, Terminal, Lock, ChevronDown, ChevronUp, ExternalLink, Download, Tag, Users } from 'lucide-react';
@@ -10,6 +15,7 @@ import { StarDifficulty } from '../components/StarDifficulty';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n, Language } from '../context/useI18n';
+import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 
 interface ProblemDetail {
@@ -61,7 +67,7 @@ export const ProblemDetailView: React.FC = () => {
   const [submittedId, setSubmittedId] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
-  const [copiedSample, setCopiedSample] = useState<string | null>(null);
+  const { copiedKey: copiedSample, copy: copySample } = useCopyToClipboard(2000);
   const [customInput, setCustomInput] = useState<string>('10 20');
   const [isCustomTestOpen, setIsCustomTestOpen] = useState<boolean>(true);
   const [ideRunning, setIdeRunning] = useState<boolean>(false);
@@ -209,9 +215,7 @@ export const ProblemDetailView: React.FC = () => {
   };
 
   const handleCopySample = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedSample(id);
-    setTimeout(() => setCopiedSample(null), 2000);
+    void copySample(text, id);
   };
 
   if (isForbidden) {

@@ -1,3 +1,7 @@
+/**
+ * @file Organization workspace (/organization/:slug) with members, blogs, problems, and requests.
+ */
+
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -28,6 +32,7 @@ import {
 import { MathMarkdown } from '../components/MathMarkdown';
 import { MartorMarkdownEditor } from '../components/MartorMarkdownEditor';
 import { StarDifficulty } from '../components/StarDifficulty';
+import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 
@@ -37,6 +42,7 @@ interface OrgMemberRow {
   id: number;
   rank: number;
   username: string;
+  avatar_url?: string;
   rating: number;
   points: number;
   joined_at: string;
@@ -100,7 +106,7 @@ interface OrgDetailData {
   max_size: number | null;
   member_count: number;
   creation_date: string;
-  administrators: Array<{ id: number; username: string; display_rank: string }>;
+  administrators: Array<{ id: number; username: string; display_rank: string; avatar_url?: string }>;
   recent_problems: Array<{
     code: string;
     name: string;
@@ -786,9 +792,10 @@ export const OrganizationDetailView: React.FC = () => {
                     <Link
                       key={a.id}
                       to={`/user/${a.username}`}
-                      className="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold hover:bg-rose-500/20 transition"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold hover:bg-rose-500/20 transition"
                     >
-                      @{a.username}
+                      <UserAvatar username={a.username} avatarUrl={a.avatar_url} size="xs" />
+                      <span>@{a.username}</span>
                     </Link>
                   ))}
                 </div>
@@ -851,9 +858,10 @@ export const OrganizationDetailView: React.FC = () => {
                   <td className="py-3 px-4">
                     <Link
                       to={`/user/${m.username}`}
-                      className="font-bold text-rose-600 dark:text-rose-400 hover:underline"
+                      className="inline-flex items-center gap-2 font-bold text-rose-600 dark:text-rose-400 hover:underline"
                     >
-                      {m.username}
+                      <UserAvatar username={m.username} avatarUrl={m.avatar_url} size="sm" />
+                      <span>{m.username}</span>
                     </Link>
                     {m.is_admin && (
                       <span className="ml-2 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold">

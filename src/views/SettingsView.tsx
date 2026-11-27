@@ -1,9 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+/**
+ * @file Comprehensive user settings dashboard (/settings): appearance preferences,
+ * editor/math themes, profile bio, isolated custom JS, 2FA TOTP/WebAuthn, and API tokens.
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import {
   AlertTriangle,
   Building2,
+  Camera,
   Check,
   Code2,
   Copy,
@@ -28,9 +34,12 @@ import {
 } from 'lucide-react';
 import { MartorMarkdownEditor } from '../components/MartorMarkdownEditor';
 import { MathMarkdown } from '../components/MathMarkdown';
+import { AvatarCropModal } from '../components/AvatarCropModal';
+import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
 import { useI18n, Language } from '../context/useI18n';
 import { useTheme, ThemeMode } from '../context/useTheme';
+import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { EDITOR_THEMES, getCodeMirrorTheme } from '../utils/editorThemes';
 
 type SettingsTab = 'appearance' | 'profile' | 'script' | 'security';
@@ -109,6 +118,10 @@ export const SettingsView: React.FC = () => {
   const [aceTheme, setAceTheme] = useState<string>('github-light');
   const [mathEngine, setMathEngine] = useState<'katex' | 'mathoid'>('katex');
   const [about, setAbout] = useState<string>('');
+  const [avatarUrl, setAvatarUrl] = useState<string>('');
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [defaultLanguage, setDefaultLanguage] = useState<string>('CPP14');
   const [timezone, setTimezone] = useState<string>('Asia/Ho_Chi_Minh');
   const [currentOrgId, setCurrentOrgId] = useState<number | null>(null);
@@ -138,7 +151,8 @@ export const SettingsView: React.FC = () => {
   const [keyLabel, setKeyLabel] = useState('');
   const [tokenLabel, setTokenLabel] = useState('');
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
-  const [copiedToken, setCopiedToken] = useState(false);
+  const { isCopied, copy, reset: resetCopiedToken } = useCopyToClipboard(2000);
+  const copiedToken = isCopied('api-token');
 
   const notify = (msg: string, err = false) => {
     setBanner({ msg, err });
@@ -161,6 +175,7 @@ export const SettingsView: React.FC = () => {
     ace_theme?: string;
     math_engine?: string;
     about?: string;
+    avatar_url?: string;
     default_language?: string;
     timezone?: string;
     current_organization_id?: number | null;
@@ -176,6 +191,7 @@ export const SettingsView: React.FC = () => {
     setAceTheme(d.ace_theme || 'github-light');
     setMathEngine(d.math_engine === 'mathoid' ? 'mathoid' : 'katex');
     setAbout(d.about || '');
+    setAvatarUrl(d.avatar_url || '');
     setDefaultLanguage(d.default_language || 'CPP14');
     setTimezone(d.timezone || 'Asia/Ho_Chi_Minh');
     setCurrentOrgId(d.current_organization_id ?? null);
@@ -236,6 +252,45 @@ export const SettingsView: React.FC = () => {
       active = false;
     };
   }, [token, applyResponseData]);
+
+  const handleAvatarFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    if (picked.size > 8 * 1024 * 1024) {
+      notify(t('settings.avatar_size_limit'), true);
+      return;
+    }
+    const allowedMime = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+    if (!allowedMime.has(picked.type.toLowerCase())) {
+      notify(t('settings.avatar_invalid_image'), true);
+      return;
+    }
+    setCropFile(picked);
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!token || removingAvatar) return;
+    setRemovingAvatar(true);
+    try {
+      const res = await fetch('/api/v2/user/settings/avatar', {
+        method: 'DELETE',
+        headers: authHeaders(false),
+      });
+      if (res.ok) {
+        setAvatarUrl('');
+        await refreshUser();
+        notify(t('settings.avatar_removed'));
+      } else {
+        const json = await res.json();
+        notify(json.error || t('settings.avatar_upload_failed'), true);
+      }
+    } catch {
+      notify(t('settings.avatar_upload_failed'), true);
+    } finally {
+      setRemovingAvatar(false);
+    }
+  };
 
   const handleSaveSettings = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -472,7 +527,7 @@ export const SettingsView: React.FC = () => {
     if (res.ok && json.data) {
       setTokenLabel('');
       setRevealedToken(json.data.token);
-      setCopiedToken(false);
+      resetCopiedToken();
       notify('API token generated. Copy it now.');
       loadSettings();
     } else {
@@ -693,6 +748,55 @@ export const SettingsView: React.FC = () => {
       {/* TAB 2: PROFILE & CODING PREFERENCES */}
       {activeTab === 'profile' && (
         <form onSubmit={handleSaveSettings} className="space-y-6">
+          {/* User Avatar Upload / Crop / Remove Card */}
+          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <UserAvatar
+                username={user?.username || 'U'}
+                avatarUrl={avatarUrl || user?.avatar_url}
+                size="xl"
+                rounded="xl"
+              />
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                  {t('settings.avatar_title')}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md">
+                  {t('settings.avatar_desc')}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleAvatarFileSelected}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-zinc-700 transition cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5 text-rose-500" />
+                <span>{t('settings.avatar_upload_btn')}</span>
+              </button>
+              {(avatarUrl || user?.avatar_url) && (
+                <button
+                  type="button"
+                  disabled={removingAvatar}
+                  onClick={handleRemoveAvatar}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-50 text-xs font-semibold text-rose-600 dark:text-rose-400 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{t('settings.avatar_remove_btn')}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
               {t('settings.about_label')}
@@ -1072,8 +1176,7 @@ export const SettingsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard?.writeText(revealedToken);
-                      setCopiedToken(true);
+                      void copy(revealedToken, 'api-token');
                     }}
                     className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
                   >
@@ -1112,6 +1215,20 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {token && (
+        <AvatarCropModal
+          isOpen={Boolean(cropFile)}
+          file={cropFile}
+          token={token}
+          onClose={() => setCropFile(null)}
+          onUploaded={(newUrl) => {
+            setAvatarUrl(newUrl);
+            notify(t('settings.avatar_updated'));
+            void refreshUser();
+          }}
+        />
       )}
     </div>
   );

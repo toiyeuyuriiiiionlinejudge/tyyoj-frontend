@@ -1,5 +1,10 @@
+/**
+ * @file Searchable chip-based multi-user autocomplete selector for admin forms.
+ */
+
 import React, { useState } from 'react';
 import { Search, X, Plus } from 'lucide-react';
+import { useDebounce } from '../hooks/useDebounce';
 
 export interface LookupUser {
   id: number;
@@ -32,13 +37,15 @@ export const SearchableUserMultiSelect: React.FC<SearchableUserMultiSelectProps>
   chipTone = 'blue',
 }) => {
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 120);
   const [isOpen, setIsOpen] = useState(false);
 
+  const normalizedQuery = debouncedQuery.toLowerCase();
   const filtered = availableUsers.filter(
     (u) =>
       !selected.includes(u.username) &&
-      (u.username.toLowerCase().includes(query.toLowerCase()) ||
-        (u.email || '').toLowerCase().includes(query.toLowerCase()))
+      (u.username.toLowerCase().includes(normalizedQuery) ||
+        (u.email || '').toLowerCase().includes(normalizedQuery))
   );
 
   const addUser = (username: string) => {

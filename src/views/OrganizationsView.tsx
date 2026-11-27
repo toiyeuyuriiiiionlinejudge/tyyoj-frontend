@@ -1,3 +1,7 @@
+/**
+ * @file Organization directory (/organizations) supporting search, open join, and private codes.
+ */
+
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {

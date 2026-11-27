@@ -1,15 +1,15 @@
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let idx = 0;
-  let val = bytes;
-  while (val >= 1024 && idx < units.length - 1) {
-    val /= 1024;
-    idx += 1;
-  }
-  return `${val >= 10 || idx === 0 ? val.toFixed(0) : val.toFixed(2)} ${units[idx]}`;
-}
+/**
+ * @file Media library formatting and admin-tier styling helpers.
+ */
 
+export { formatBytes } from './format';
+
+/**
+ * Resolves Tailwind badge utility classes matching an admin hierarchy tier key.
+ *
+ * @param tier - Admin tier (`owner`, `super_admin`, `content_admin`, `curator`, or `none`).
+ * @returns Space-separated Tailwind CSS class list.
+ */
 export function getTierBadgeClass(tier: string): string {
   switch (tier) {
     case 'owner':

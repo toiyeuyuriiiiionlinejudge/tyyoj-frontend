@@ -1,3 +1,7 @@
+/**
+ * @file Sign-in, registration, and interactive password-policy checklist view (/login).
+ */
+
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogIn, UserPlus, CheckCircle, AlertCircle, Check, X, ShieldCheck } from 'lucide-react';

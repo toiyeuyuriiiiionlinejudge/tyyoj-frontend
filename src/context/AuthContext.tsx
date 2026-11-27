@@ -1,3 +1,7 @@
+/**
+ * @file Authentication state provider syncing bearer session tokens with `/api/v2/auth/me`.
+ */
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { AuthContext, UserInfo } from './useAuth';
 

@@ -1,3 +1,7 @@
+/**
+ * @file Split/preview Markdown + LaTeX editor component with formatting toolbar.
+ */
+
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Bold,

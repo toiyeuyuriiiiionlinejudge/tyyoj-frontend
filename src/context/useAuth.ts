@@ -1,3 +1,7 @@
+/**
+ * @file Auth context contract and typed {@link useAuth} consumer hook.
+ */
+
 import { createContext, useContext } from 'react';
 
 export interface UserInfo {
@@ -19,6 +23,7 @@ export interface UserInfo {
   timezone?: string;
   default_language?: string;
   about?: string;
+  avatar_url?: string;
   custom_script?: string;
   custom_script_enabled?: boolean;
   current_organization_id?: number | null;

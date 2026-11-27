@@ -1,3 +1,7 @@
+/**
+ * @file Platform overview, verdict legend, compiler matrix, and open-source attribution page.
+ */
+
 import React from 'react';
 import { Info, GitFork, Trophy, CheckCircle, HelpCircle, AlertTriangle } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';

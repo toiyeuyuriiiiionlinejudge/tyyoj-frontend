@@ -1,3 +1,7 @@
+/**
+ * @file Authorized contest creation route (/contests/create) wrapping the contest editor.
+ */
+
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trophy } from 'lucide-react';

@@ -1,3 +1,7 @@
+/**
+ * @file Full admin/curator contest editor supporting scoring rules, access gating, and problems.
+ */
+
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {

@@ -1,3 +1,8 @@
+/**
+ * @file Multi-tab Admin Control Panel covering platform overview, problem/contest/
+ * organization editors, user tier/quota administration, judge supervision, and Media Library.
+ */
+
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -27,12 +32,15 @@ import {
   Image as ImageIcon,
   Award,
   Copy,
+  Check,
+  KeyRound,
   RotateCcw,
   ExternalLink,
   type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { TranslationModal } from '../components/TranslationModal';
+import { VerdictBadge } from '../components/VerdictBadge';
 import { StarDifficulty } from '../components/StarDifficulty';
 import { WpAdminProblemEditor } from '../components/WpAdminProblemEditor';
 import { WpAdminContestEditor } from '../components/WpAdminContestEditor';
@@ -144,6 +152,29 @@ interface AdminJudgeItem {
   load?: number;
   ping_ms?: number | null;
   grading_slots?: number;
+  description?: string;
+  languages?: string[];
+  key_prefix?: string;
+}
+
+const JUDGE_LANGUAGE_OPTIONS = ['CPP14', 'C11', 'PAS', 'PP', 'PY3', 'JAVA'] as const;
+
+function normalizeUiJudgeLangs(langs?: string[]): string[] {
+  if (!Array.isArray(langs) || langs.length === 0) return [...JUDGE_LANGUAGE_OPTIONS];
+  const aliasMap: Record<string, string> = {
+    C: 'C11',
+    CPP: 'CPP14',
+    PYTHON3: 'PY3',
+    PASCAL: 'PAS',
+  };
+  const valid = new Set<string>(JUDGE_LANGUAGE_OPTIONS);
+  const mapped = langs
+    .map((l) => {
+      const up = String(l).trim().toUpperCase();
+      return aliasMap[up] || up;
+    })
+    .filter((l) => valid.has(l));
+  return mapped.length > 0 ? Array.from(new Set(mapped)) : [...JUDGE_LANGUAGE_OPTIONS];
 }
 
 interface AdminLanguageItem {
@@ -266,6 +297,26 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
   const [isTicketReplyOpen, setIsTicketReplyOpen] = useState(false);
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [replyMessage, setReplyMessage] = useState('');
+
+  // Judge Creation, Edit & Credentials Modal states
+  const [isJudgeModalOpen, setIsJudgeModalOpen] = useState(false);
+  const [editingJudge, setEditingJudge] = useState<AdminJudgeItem | null>(null);
+  const [judgeForm, setJudgeForm] = useState({
+    name: '',
+    description: '',
+    grading_slots: 2,
+    start_enabled: true,
+    supported_languages: [...JUDGE_LANGUAGE_OPTIONS] as string[],
+  });
+  const [judgeSubmitting, setJudgeSubmitting] = useState(false);
+  const [judgeCredsModal, setJudgeCredsModal] = useState<{
+    name: string;
+    auth_key: string;
+    judge_yml: string;
+    podman_command: string;
+    isRotation: boolean;
+  } | null>(null);
+  const [copiedJudgeField, setCopiedJudgeField] = useState<'key' | 'yml' | 'podman' | null>(null);
 
   const [isPermModalOpen, setIsPermModalOpen] = useState(false);
   const [selectedUsername, setSelectedUsername] = useState<string>('');
@@ -586,6 +637,142 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       loadDataForTab('judges');
     } else {
       showToast(d.error || 'Failed to toggle judge', true);
+    }
+  };
+
+  const openCreateJudgeModal = () => {
+    setEditingJudge(null);
+    setJudgeForm({
+      name: '',
+      description: 'Linux Sandbox Judge (ptrace/seccomp)',
+      grading_slots: 2,
+      start_enabled: true,
+      supported_languages: [...JUDGE_LANGUAGE_OPTIONS],
+    });
+    setIsJudgeModalOpen(true);
+  };
+
+  const openEditJudgeModal = (j: AdminJudgeItem) => {
+    setEditingJudge(j);
+    setJudgeForm({
+      name: j.name,
+      description: j.description || '',
+      grading_slots: j.grading_slots ?? 2,
+      start_enabled: !j.is_blocked,
+      supported_languages: normalizeUiJudgeLangs(j.languages),
+    });
+    setIsJudgeModalOpen(true);
+  };
+
+  const toggleJudgeLang = (langKey: string) => {
+    setJudgeForm((prev) => {
+      const exists = prev.supported_languages.includes(langKey);
+      const next = exists
+        ? prev.supported_languages.filter((k) => k !== langKey)
+        : [...prev.supported_languages, langKey];
+      return { ...prev, supported_languages: next };
+    });
+  };
+
+  const handleSaveJudge = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (judgeForm.supported_languages.length === 0) {
+      showToast('Select at least one supported language', true);
+      return;
+    }
+    setJudgeSubmitting(true);
+    try {
+      const isEdit = Boolean(editingJudge?.id);
+      const url = isEdit ? `/api/v2/admin/judges/${editingJudge?.id}` : '/api/v2/admin/judges';
+      const payload = isEdit
+        ? {
+            description: judgeForm.description,
+            is_blocked: !judgeForm.start_enabled,
+            supported_languages: judgeForm.supported_languages,
+            grading_slots: judgeForm.grading_slots,
+          }
+        : {
+            name: judgeForm.name.trim(),
+            description: judgeForm.description,
+            is_blocked: !judgeForm.start_enabled,
+            supported_languages: judgeForm.supported_languages,
+            grading_slots: judgeForm.grading_slots,
+          };
+      const res = await fetch(url, {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        showToast(d.error || 'Failed to save judge server', true);
+        return;
+      }
+      setIsJudgeModalOpen(false);
+      showToast(d.message || 'Judge saved');
+      if (!isEdit && d.auth_key) {
+        setCopiedJudgeField(null);
+        setJudgeCredsModal({
+          name: d.judge?.name || judgeForm.name.trim(),
+          auth_key: d.auth_key,
+          judge_yml: d.judge_yml || '',
+          podman_command: d.podman_command || '',
+          isRotation: false,
+        });
+      }
+      loadDataForTab('judges');
+    } catch {
+      showToast('Network error saving judge', true);
+    } finally {
+      setJudgeSubmitting(false);
+    }
+  };
+
+  const handleRegenerateJudgeKey = async (j: AdminJudgeItem) => {
+    if (!j.id || !confirm(t('admin.judge_confirm_regen'))) return;
+    const res = await fetch(`/api/v2/admin/judges/${j.id}/regenerate-key`, {
+      method: 'POST',
+      headers: getHeaders(),
+    });
+    const d = await res.json();
+    if (res.ok && d.auth_key) {
+      setCopiedJudgeField(null);
+      setJudgeCredsModal({
+        name: d.name || j.name,
+        auth_key: d.auth_key,
+        judge_yml: d.judge_yml || '',
+        podman_command: d.podman_command || '',
+        isRotation: true,
+      });
+      showToast(d.message || 'Judge key rotated');
+      loadDataForTab('judges');
+    } else {
+      showToast(d.error || 'Failed to rotate judge key', true);
+    }
+  };
+
+  const handleDeleteJudge = async (j: AdminJudgeItem) => {
+    if (!j.id || !confirm(t('admin.judge_confirm_delete'))) return;
+    const res = await fetch(`/api/v2/admin/judges/${j.id}`, {
+      method: 'DELETE',
+      headers: getHeaders(),
+    });
+    const d = await res.json();
+    if (res.ok) {
+      showToast(d.message || 'Judge deleted');
+      loadDataForTab('judges');
+    } else {
+      showToast(d.error || 'Failed to delete judge', true);
+    }
+  };
+
+  const copyJudgeSnippet = async (field: 'key' | 'yml' | 'podman', value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedJudgeField(field);
+      setTimeout(() => setCopiedJudgeField(null), 2000);
+    } catch {
+      showToast('Clipboard copy failed', true);
     }
   };
 
@@ -1457,9 +1644,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       <td className="py-3 px-4 font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">{s.problem_code}</td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{s.language}</td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.verdict === 'AC' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}>
-                          {s.verdict}
-                        </span>
+                        <VerdictBadge verdict={s.verdict} variant="rounded" />
                       </td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{s.points}</td>
                       <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{(s.time_taken ?? 0).toFixed(2)}s | {s.memory_taken ?? 0}KB</td>
@@ -1616,8 +1801,16 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* TAB 8: JUDGES & LANGUAGES */}
         {activeTab === 'judges' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.judges')}</h2>
+              <button
+                type="button"
+                onClick={openCreateJudgeModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-xs transition whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('admin.create_judge_btn')}</span>
+              </button>
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
@@ -1627,6 +1820,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   <tr>
                     <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
                     <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_status')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_langs')}</th>
                     <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_load')}</th>
                     <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_ping')}</th>
                     <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_slots')}</th>
@@ -1635,25 +1829,85 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                   {judges.map((j) => (
-                    <tr key={j.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">{j.name}</td>
+                    <tr key={j.id || j.name} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${j.online ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-slate-500'}`}>
-                          {j.online ? 'Online' : 'Offline'}
-                        </span>
+                        <div className="font-mono font-bold text-slate-900 dark:text-zinc-100">{j.name}</div>
+                        {j.description && (
+                          <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[220px]">
+                            {j.description}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${j.online ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-slate-500'}`}>
+                            {j.online ? 'Online' : 'Offline'}
+                          </span>
+                          {j.is_blocked && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600">
+                              {t('admin.blocked_badge')}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-wrap gap-1 max-w-[220px]">
+                          {(j.languages || []).map((lang) => (
+                            <span
+                              key={lang}
+                              className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 font-mono text-[10px] font-semibold"
+                            >
+                              {lang}
+                            </span>
+                          ))}
+                        </div>
                       </td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{j.load}</td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{j.ping_ms}ms</td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{j.grading_slots}</td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <button
-                          onClick={() => handleToggleBlockJudge(j.name)}
-                          className={`px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer ${
-                            j.is_blocked ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'
-                          }`}
-                        >
-                          {j.is_blocked ? t('admin.unblock_judge') : t('admin.block_judge')}
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {j.id && (
+                            <button
+                              type="button"
+                              onClick={() => openEditJudgeModal(j)}
+                              title={t('admin.judge_edit_btn')}
+                              className="p-1.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBlockJudge(j.name)}
+                            className={`px-2 py-1 rounded text-[11px] font-semibold transition cursor-pointer ${
+                              j.is_blocked ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'
+                            }`}
+                          >
+                            {j.is_blocked ? t('admin.unblock_judge') : t('admin.block_judge')}
+                          </button>
+                          {j.id && (
+                            <button
+                              type="button"
+                              onClick={() => handleRegenerateJudgeKey(j)}
+                              title={t('admin.judge_regen_key')}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition cursor-pointer"
+                            >
+                              <KeyRound className="w-3 h-3" />
+                              <span className="hidden xl:inline">{t('admin.judge_regen_key')}</span>
+                            </button>
+                          )}
+                          {j.id && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteJudge(j)}
+                              title={t('admin.judge_delete')}
+                              className="p-1.5 rounded bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -2101,6 +2355,243 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Judge Create / Edit Modal */}
+        {isJudgeModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+            <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-xl space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                  <Server className="w-4 h-4 text-rose-500" />
+                  <span>{editingJudge ? t('admin.edit_judge_title') : t('admin.create_judge_btn')}</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsJudgeModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveJudge} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                    {t('admin.judge_name_label')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    disabled={Boolean(editingJudge)}
+                    pattern="[A-Za-z0-9_-]{3,64}"
+                    value={judgeForm.name}
+                    onChange={(e) => setJudgeForm({ ...judgeForm, name: e.target.value })}
+                    placeholder="tyyoj-judge-2"
+                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100 disabled:opacity-60"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                    {t('admin.judge_desc_label')}
+                  </label>
+                  <input
+                    type="text"
+                    value={judgeForm.description}
+                    onChange={(e) => setJudgeForm({ ...judgeForm, description: e.target.value })}
+                    placeholder="Worker node description..."
+                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                      {t('admin.judge_slots_label')}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={64}
+                      value={judgeForm.grading_slots}
+                      onChange={(e) => setJudgeForm({ ...judgeForm, grading_slots: Number(e.target.value) || 2 })}
+                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div className="flex items-end pb-1.5">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={judgeForm.start_enabled}
+                        onChange={(e) => setJudgeForm({ ...judgeForm, start_enabled: e.target.checked })}
+                        className="rounded accent-rose-600"
+                      />
+                      <span>{t('admin.judge_start_enabled')}</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                      {t('admin.judge_langs_label')}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setJudgeForm({ ...judgeForm, supported_languages: [...JUDGE_LANGUAGE_OPTIONS] })
+                      }
+                      className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                    >
+                      {t('admin.judge_select_all')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {JUDGE_LANGUAGE_OPTIONS.map((lk) => {
+                      const checked = judgeForm.supported_languages.includes(lk);
+                      return (
+                        <label
+                          key={lk}
+                          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-mono cursor-pointer transition ${
+                            checked
+                              ? 'border-rose-500/50 bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold'
+                              : 'border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleJudgeLang(lk)}
+                            className="rounded accent-rose-600"
+                          />
+                          <span>{lk}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-zinc-800">
+                  <button
+                    type="button"
+                    disabled={judgeSubmitting}
+                    onClick={() => setIsJudgeModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+                  >
+                    {t('admin.cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={judgeSubmitting}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {t('admin.judge_save_btn')}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* One-Time Judge Auth Key & Provisioning Snippets Modal */}
+        {judgeCredsModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+            <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-xl space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-emerald-500" />
+                  <span>
+                    {judgeCredsModal.isRotation
+                      ? t('admin.judge_rotated_title')
+                      : t('admin.judge_creds_title')}
+                    {' — '}
+                    <span className="font-mono text-rose-600 dark:text-rose-400">
+                      {judgeCredsModal.name}
+                    </span>
+                  </span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setJudgeCredsModal(null)}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-200 font-medium">
+                {t('admin.judge_creds_warning')}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">
+                    {t('admin.judge_auth_key_label')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyJudgeSnippet('key', judgeCredsModal.auth_key)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    {copiedJudgeField === 'key' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedJudgeField === 'key' ? t('admin.judge_copied') : t('admin.judge_copy')}</span>
+                  </button>
+                </div>
+                <pre className="p-3 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono text-emerald-700 dark:text-emerald-300 break-all whitespace-pre-wrap">
+                  {judgeCredsModal.auth_key}
+                </pre>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">
+                    {t('admin.judge_yml_label')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyJudgeSnippet('yml', judgeCredsModal.judge_yml)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 text-[11px] font-semibold cursor-pointer"
+                  >
+                    {copiedJudgeField === 'yml' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedJudgeField === 'yml' ? t('admin.judge_copied') : t('admin.judge_copy')}</span>
+                  </button>
+                </div>
+                <pre className="p-3 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-[11px] font-mono text-slate-800 dark:text-zinc-200 overflow-x-auto">
+                  {judgeCredsModal.judge_yml}
+                </pre>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">
+                    {t('admin.judge_podman_label')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyJudgeSnippet('podman', judgeCredsModal.podman_command)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 text-[11px] font-semibold cursor-pointer"
+                  >
+                    {copiedJudgeField === 'podman' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedJudgeField === 'podman' ? t('admin.judge_copied') : t('admin.judge_copy')}</span>
+                  </button>
+                </div>
+                <pre className="p-3 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-[11px] font-mono text-slate-800 dark:text-zinc-200 overflow-x-auto">
+                  {judgeCredsModal.podman_command}
+                </pre>
+              </div>
+
+              <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setJudgeCredsModal(null)}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                >
+                  {t('admin.judge_close')}
+                </button>
+              </div>
             </div>
           </div>
         )}

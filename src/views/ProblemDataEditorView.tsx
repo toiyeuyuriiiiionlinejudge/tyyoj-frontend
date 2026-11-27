@@ -1,3 +1,7 @@
+/**
+ * @file Problem test-data manager supporting chunked ZIP uploads, inline editor, and downloads.
+ */
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {

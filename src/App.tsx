@@ -1,3 +1,7 @@
+/**
+ * @file Top-level React Router and provider hierarchy with route-based code splitting.
+ */
+
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';

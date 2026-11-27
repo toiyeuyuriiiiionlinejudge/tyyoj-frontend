@@ -1,4 +1,9 @@
-import React, { useEffect } from 'react';
+/**
+ * @file Isolated executor running user-configured custom JavaScript inside an
+ * opaque-origin sandboxed `<iframe sandbox="allow-scripts">` outside sensitive routes.
+ */
+
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 
@@ -11,26 +16,49 @@ function isSensitiveRoute(pathname: string): boolean {
 }
 
 /**
- * Safely runs the authenticated user's own custom script strictly on non-sensitive routes.
+ * Mounts an opaque-origin `<iframe sandbox="allow-scripts">` outside sensitive
+ * routes and dispatches the user's enabled script via `postMessage`.
  */
 export const CustomScriptExecutor: React.FC = () => {
   const { token, user } = useAuth();
   const { pathname } = useLocation();
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const loadedRef = useRef(false);
 
   const scriptEnabled = Boolean(user?.custom_script_enabled);
   const scriptCode = user?.custom_script || '';
+  const shouldRun = Boolean(token && scriptEnabled && scriptCode.trim() && !isSensitiveRoute(pathname));
+
+  const dispatchScript = useCallback(() => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win || !loadedRef.current || !shouldRun) return;
+    win.postMessage({ type: 'TYYOJ_EXEC_CUSTOM_SCRIPT', code: scriptCode }, '*');
+  }, [scriptCode, shouldRun]);
 
   useEffect(() => {
-    if (!token || !scriptEnabled || !scriptCode.trim()) return;
-    if (isSensitiveRoute(pathname)) return;
-
-    try {
-      const runner = new Function(scriptCode);
-      runner();
-    } catch (err) {
-      console.error('[TYYOJ Custom Script Error]', err);
+    if (shouldRun) {
+      dispatchScript();
+    } else {
+      loadedRef.current = false;
     }
-  }, [token, scriptEnabled, scriptCode, pathname]);
+  }, [shouldRun, dispatchScript, pathname]);
 
-  return null;
+  if (!shouldRun) {
+    return null;
+  }
+
+  return (
+    <iframe
+      ref={iframeRef}
+      title="TYYOJ Custom Script Sandbox"
+      src="/custom-script-sandbox.html"
+      sandbox="allow-scripts"
+      aria-hidden="true"
+      className="hidden"
+      onLoad={() => {
+        loadedRef.current = true;
+        dispatchScript();
+      }}
+    />
+  );
 };

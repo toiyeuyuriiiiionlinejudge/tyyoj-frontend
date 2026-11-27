@@ -1,3 +1,8 @@
+/**
+ * @file Interactive contest workspace (/contest/:key) with registration, live
+ * countdown, problem list, standings/scoreboard, clarifications, statistics, and admin bar.
+ */
+
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -25,6 +30,8 @@ import {
 } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
+import { UserAvatar } from '../components/UserAvatar';
+import { VerdictBadge } from '../components/VerdictBadge';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
@@ -117,6 +124,7 @@ interface ContestDetailData {
 interface ScoreboardRow {
   rank: number;
   username: string;
+  avatar_url?: string;
   org_short_name?: string | null;
   total_points: number;
   solved_count: number;
@@ -1184,8 +1192,9 @@ export const ContestDetailView: React.FC = () => {
                       <tr key={row.username} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
                         <td className="py-3 px-3 font-bold text-slate-500 whitespace-nowrap">{row.rank}</td>
                         <td className="py-3 px-4 font-sans whitespace-nowrap">
-                          <Link to={`/user/${row.username}`} className="font-semibold hover:text-rose-500">
-                            {row.username}
+                          <Link to={`/user/${row.username}`} className="inline-flex items-center gap-2 font-semibold hover:text-rose-500">
+                            <UserAvatar username={row.username} avatarUrl={row.avatar_url} size="xs" />
+                            <span>{row.username}</span>
                           </Link>
                           {row.org_short_name && (
                             <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-mono font-bold">
@@ -1351,17 +1360,7 @@ export const ContestDetailView: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">{s.language}</td>
                     <td className="py-3 px-4 text-center whitespace-nowrap">
-                      <span
-                        className={`px-2 py-0.5 rounded font-bold ${
-                          s.verdict === 'AC'
-                            ? 'bg-emerald-500/10 text-emerald-600'
-                            : s.verdict === '?'
-                              ? 'bg-blue-500/10 text-blue-600'
-                              : 'bg-rose-500/10 text-rose-600'
-                        }`}
-                      >
-                        {s.verdict}
-                      </span>
+                      <VerdictBadge verdict={s.verdict} variant="table" />
                     </td>
                     <td className="py-3 px-4 text-right font-bold whitespace-nowrap">{s.points}</td>
                     <td className="py-3 px-4 text-right text-slate-400 whitespace-nowrap">

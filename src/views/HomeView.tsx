@@ -1,3 +1,7 @@
+/**
+ * @file Public landing view presenting platform highlights, featured contests, and announcements.
+ */
+
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, Terminal, ShieldCheck, ArrowRight, BookOpen, CheckCircle, Sparkles, Flame } from 'lucide-react';

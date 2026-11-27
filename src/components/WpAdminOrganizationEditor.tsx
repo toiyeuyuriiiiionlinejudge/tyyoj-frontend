@@ -1,3 +1,7 @@
+/**
+ * @file Full admin organization editor for metadata, quotas, tags, and member/admin roles.
+ */
+
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,

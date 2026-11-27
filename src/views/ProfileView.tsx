@@ -1,9 +1,15 @@
+/**
+ * @file Public user profile page displaying ratings, solved problems, bio, and recent submissions.
+ */
+
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { User, Award, Calendar, Check, AlertCircle, Edit3, CheckCircle2, Clock, Code2, Settings } from 'lucide-react';
+import { Award, Calendar, Check, AlertCircle, Edit3, CheckCircle2, Clock, Code2, Settings } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { MathMarkdown } from '../components/MathMarkdown';
+import { UserAvatar } from '../components/UserAvatar';
+import { VerdictBadge } from '../components/VerdictBadge';
 
 interface RecentSubmission {
   id: number;
@@ -26,6 +32,7 @@ interface UserProfileData {
   rating: number;
   problem_count: number;
   about: string;
+  avatar_url?: string;
   site_theme?: string;
   language?: string;
   date_joined: string;
@@ -154,9 +161,12 @@ export const ProfileView: React.FC = () => {
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-6 md:p-8 shadow-sm">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500">
-              <User className="w-8 h-8" />
-            </div>
+            <UserAvatar
+              username={profile.username}
+              avatarUrl={profile.avatar_url}
+              size="xl"
+              rounded="xl"
+            />
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -346,13 +356,7 @@ export const ProfileView: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{sub.language}</td>
                     <td className="py-2.5 px-3">
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                        sub.verdict === 'AC'
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                          : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                      }`}>
-                        {sub.verdict}
-                      </span>
+                      <VerdictBadge verdict={sub.verdict} variant="compact" />
                     </td>
                     <td className="py-2.5 px-3 text-right font-bold text-slate-800 dark:text-slate-200">{sub.score}</td>
                     <td className="py-2.5 px-3 text-right text-slate-500 dark:text-slate-400">{sub.time_ms.toFixed(2)}s</td>

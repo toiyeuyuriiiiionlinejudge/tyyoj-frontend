@@ -1,11 +1,18 @@
+/**
+ * @file Global real-time submissions feed with live verdict updates and source modal.
+ */
+
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock, Code2, RotateCcw, XCircle, X } from 'lucide-react';
+import { Clock, Code2, RotateCcw, XCircle } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
+import { ModalShell } from '../components/ModalShell';
+import { UserAvatar } from '../components/UserAvatar';
+import { VerdictBadge } from '../components/VerdictBadge';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n } from '../context/useI18n';
@@ -14,6 +21,7 @@ import { useSocketRoom } from '../utils/realtime';
 interface Submission {
   id: number;
   username: string;
+  avatar_url?: string;
   problem: string;
   language: string;
   verdict: string;
@@ -62,6 +70,7 @@ export const SubmissionsView: React.FC = () => {
         const normalized: Submission = {
           id: raw.id,
           username: String(raw.username || raw.user || ''),
+          avatar_url: typeof raw.avatar_url === 'string' ? raw.avatar_url : undefined,
           problem: String(raw.problem || raw.problem_code || ''),
           language: String(raw.language || ''),
           verdict: String(raw.verdict || 'QU'),
@@ -142,23 +151,6 @@ export const SubmissionsView: React.FC = () => {
     }
   };
 
-  const getVerdictBadge = (v: string) => {
-    switch (v) {
-      case 'AC':
-        return <span className="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono">AC</span>;
-      case 'WA':
-        return <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-mono">WA</span>;
-      case 'TLE':
-        return <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-mono">TLE</span>;
-      case 'QU':
-        return <span className="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-mono animate-pulse">QU</span>;
-      case 'AB':
-        return <span className="px-2 py-0.5 rounded text-xs font-bold bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20 font-mono">AB</span>;
-      default:
-        return <span className="px-2 py-0.5 rounded text-xs font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 font-mono">{v}</span>;
-    }
-  };
-
   return (
     <div className="space-y-6 py-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -201,8 +193,12 @@ export const SubmissionsView: React.FC = () => {
                   <tr key={sub.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/30 transition">
                     <td className="px-6 py-4 text-slate-500 dark:text-zinc-400 whitespace-nowrap">#{sub.id}</td>
                     <td className="px-6 py-4 font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">
-                      <Link to={`/user/${sub.username}`} className="hover:underline hover:text-rose-600 dark:hover:text-rose-400 transition">
-                        {sub.username}
+                      <Link
+                        to={`/user/${sub.username}`}
+                        className="inline-flex items-center gap-2 hover:underline hover:text-rose-600 dark:hover:text-rose-400 transition"
+                      >
+                        <UserAvatar username={sub.username} avatarUrl={sub.avatar_url} size="xs" />
+                        <span>{sub.username}</span>
                       </Link>
                     </td>
                     <td className="px-6 py-4 text-rose-600 dark:text-rose-400 font-bold whitespace-nowrap">
@@ -211,7 +207,9 @@ export const SubmissionsView: React.FC = () => {
                       </Link>
                     </td>
                     <td className="px-6 py-4 text-slate-600 dark:text-zinc-400 whitespace-nowrap">{sub.language}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">{getVerdictBadge(sub.verdict)}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <VerdictBadge verdict={sub.verdict} variant="table" />
+                    </td>
                     <td className="px-6 py-4 text-center font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">{sub.points}</td>
                     <td className="px-6 py-4 text-right text-slate-600 dark:text-zinc-400 whitespace-nowrap">{sub.time_taken.toFixed(2)}s</td>
                     <td className="px-6 py-4 text-right text-slate-600 dark:text-zinc-400 font-mono whitespace-nowrap">
@@ -253,44 +251,34 @@ export const SubmissionsView: React.FC = () => {
       </div>
 
       {/* Source Code Modal */}
-      {activeSourceModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
-              <h3 className="font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                <Code2 className="w-5 h-5 text-rose-500" />
-                Submission #{activeSourceModal.id} Source
-              </h3>
-              <button
-                onClick={() => setActiveSourceModal(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-zinc-100 transition cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6">
-              {loadingSource ? (
-                <div className="py-12 text-center text-slate-400 dark:text-zinc-400">Loading source code...</div>
-              ) : activeSourceModal.error ? (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 text-sm text-rose-600 dark:text-rose-300 leading-relaxed">
-                  {activeSourceModal.error}
-                </div>
-              ) : (
-                <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800 text-sm">
-                  <CodeMirror
-                    value={activeSourceModal.code || ''}
-                    height="350px"
-                    theme={resolvedTheme === 'dark' ? oneDark : 'light'}
-                    extensions={activeSourceModal.language?.startsWith('PY') ? [python()] : [cpp()]}
-                    editable={false}
-                  />
-                </div>
-              )}
-            </div>
+      <ModalShell
+        isOpen={Boolean(activeSourceModal)}
+        onClose={() => setActiveSourceModal(null)}
+        icon={<Code2 className="w-5 h-5 text-rose-500" />}
+        title={activeSourceModal ? `Submission #${activeSourceModal.id} Source` : ''}
+      >
+        {activeSourceModal && (
+          <div className="p-6 max-h-[80vh] overflow-y-auto">
+            {loadingSource ? (
+              <div className="py-12 text-center text-slate-400 dark:text-zinc-400">Loading source code...</div>
+            ) : activeSourceModal.error ? (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 text-sm text-rose-600 dark:text-rose-300 leading-relaxed">
+                {activeSourceModal.error}
+              </div>
+            ) : (
+              <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800 text-sm">
+                <CodeMirror
+                  value={activeSourceModal.code || ''}
+                  height="350px"
+                  theme={resolvedTheme === 'dark' ? oneDark : 'light'}
+                  extensions={activeSourceModal.language?.startsWith('PY') ? [python()] : [cpp()]}
+                  editable={false}
+                />
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
     </div>
   );
 };

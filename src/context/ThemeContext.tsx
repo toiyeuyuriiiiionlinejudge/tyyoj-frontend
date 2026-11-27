@@ -1,3 +1,7 @@
+/**
+ * @file UI color theme provider supporting explicit `light`, `dark`, and OS `system` modes.
+ */
+
 import React, { useCallback, useEffect, useState } from 'react';
 import { ResolvedTheme, ThemeContext, ThemeMode } from './useTheme';
 

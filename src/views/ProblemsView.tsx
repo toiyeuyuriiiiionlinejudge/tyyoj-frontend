@@ -1,3 +1,7 @@
+/**
+ * @file Searchable problem archive (/problems) with difficulty filters and creation modal.
+ */
+
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Code2, Search, Plus, Lock, X, Filter } from 'lucide-react';

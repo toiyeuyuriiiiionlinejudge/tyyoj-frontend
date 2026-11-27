@@ -1,10 +1,16 @@
+/**
+ * @file Global contestant rankings leaderboard (/rankings).
+ */
+
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Users, Award } from 'lucide-react';
+import { UserAvatar } from '../components/UserAvatar';
 
 interface UserItem {
   id: number;
   username: string;
+  avatar_url?: string;
   display_rank: string;
   points: number;
   rating: number;
@@ -71,8 +77,12 @@ export const UsersView: React.FC = () => {
                 <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                   <td className="px-6 py-4 text-center font-mono text-slate-400 dark:text-slate-500 whitespace-nowrap">{idx + 1}</td>
                   <td className="px-6 py-4 font-semibold whitespace-nowrap">
-                    <Link to={`/user/${u.username}`} className="text-slate-900 dark:text-white hover:text-rose-600 dark:hover:text-rose-400 transition">
-                      {u.username}
+                    <Link
+                      to={`/user/${u.username}`}
+                      className="inline-flex items-center gap-2.5 text-slate-900 dark:text-white hover:text-rose-600 dark:hover:text-rose-400 transition"
+                    >
+                      <UserAvatar username={u.username} avatarUrl={u.avatar_url} size="sm" />
+                      <span>{u.username}</span>
                     </Link>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">

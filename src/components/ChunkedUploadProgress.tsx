@@ -1,3 +1,7 @@
+/**
+ * @file Visual upload queue monitor displaying real-time chunk progress, speed, and ETA.
+ */
+
 import React from 'react';
 import {
   CheckCircle2,

@@ -1,3 +1,7 @@
+/**
+ * @file Interactive and read-only 5-star problem difficulty badge component.
+ */
+
 import React, { useState } from 'react';
 import { Star } from 'lucide-react';
 import { useI18n } from '../context/useI18n';

@@ -1,3 +1,8 @@
+/**
+ * @file Shared React Query client, authenticated Socket.IO singleton, and
+ * {@link useSocketRoom} live event subscription hook.
+ */
+
 import { useEffect, useRef } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';

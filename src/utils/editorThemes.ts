@@ -1,3 +1,7 @@
+/**
+ * @file CodeMirror 6 theme definitions mapped to user-selectable editor themes.
+ */
+
 import { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';

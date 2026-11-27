@@ -1,3 +1,7 @@
+/**
+ * @file Localization context contract and {@link useI18n} translator hook.
+ */
+
 import { createContext, useContext } from 'react';
 
 export type Language = 'vi' | 'en';

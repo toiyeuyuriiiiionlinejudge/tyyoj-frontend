@@ -1,3 +1,7 @@
+/**
+ * @file Responsive top navigation bar with single-line desktop layout and mobile drawer.
+ */
+
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -9,7 +13,6 @@ import {
   LogIn,
   LogOut,
   Info,
-  User,
   Building2,
   Newspaper,
   Server,
@@ -21,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { UserAvatar } from './UserAvatar';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
@@ -209,7 +213,7 @@ export const Navbar: React.FC = () => {
                 onClick={() => setMobileOpen(false)}
                 className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-zinc-800/60 whitespace-nowrap shrink-0 transition"
               >
-                <User className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                <UserAvatar username={user.username} avatarUrl={user.avatar_url} size="xs" />
                 <span className="max-w-[84px] sm:max-w-[120px] truncate">{user.username}</span>
                 {user.is_superuser ? (
                   <span className="hidden min-[1360px]:inline-block px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-400 text-[10px] whitespace-nowrap shrink-0">

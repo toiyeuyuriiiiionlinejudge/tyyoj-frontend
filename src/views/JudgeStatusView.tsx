@@ -1,3 +1,7 @@
+/**
+ * @file Live judge cluster status monitor (/status) with Socket.IO push telemetry.
+ */
+
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Server, Activity, ShieldAlert, Cpu, HardDrive, CheckCircle2, XCircle } from 'lucide-react';

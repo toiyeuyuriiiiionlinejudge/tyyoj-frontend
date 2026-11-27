@@ -1,8 +1,13 @@
+/**
+ * @file Platform news and bilingual blog archive view with pin ordering.
+ */
+
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Newspaper, Calendar, User, Globe } from 'lucide-react';
+import { Newspaper, Calendar, Globe } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
+import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 
@@ -12,6 +17,7 @@ interface BlogPost {
   slug?: string;
   content: string;
   author?: string;
+  author_avatar_url?: string;
   author_id?: number;
   published_at?: string;
   created_at?: string;
@@ -112,8 +118,8 @@ export const BlogView: React.FC = () => {
                         {b.created_at ? new Date(b.created_at).toLocaleDateString() : '—'}
                       </span>
                       {b.author && (
-                        <span className="flex items-center gap-1">
-                          <User className="w-3.5 h-3.5 text-rose-500" />
+                        <span className="flex items-center gap-1.5">
+                          <UserAvatar username={b.author} avatarUrl={b.author_avatar_url} size="xs" />
                           <span>{t('blog.by')}</span>
                           <Link to={`/user/${b.author}`} className="hover:underline font-semibold text-rose-600 dark:text-rose-400">
                             @{b.author}

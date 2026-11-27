@@ -1,3 +1,7 @@
+/**
+ * @file Client bootstrap mounting `<App />` and self-hosted Inter/JetBrains Mono fonts + KaTeX styles.
+ */
+
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource/inter/400.css';
