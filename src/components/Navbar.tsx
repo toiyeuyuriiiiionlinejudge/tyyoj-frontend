@@ -20,11 +20,13 @@ import {
   Settings,
   ChevronDown,
   Menu,
+  Search,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { UserAvatar } from './UserAvatar';
+import { OPEN_COMMAND_PALETTE_EVENT } from './CommandPalette';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
@@ -186,6 +188,16 @@ export const Navbar: React.FC = () => {
 
         {/* Right User Controls & Mobile Drawer Toggle */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT))}
+            title={t('palette.shortcut')}
+            aria-label={t('palette.shortcut')}
+            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs text-slate-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-zinc-800/60 border border-slate-200 dark:border-zinc-800 whitespace-nowrap shrink-0 transition cursor-pointer active:scale-[0.97]"
+          >
+            <Search className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden min-[1440px]:inline text-[11px] font-mono">⌘K</span>
+          </button>
           {token && user ? (
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {isStaffUser && (

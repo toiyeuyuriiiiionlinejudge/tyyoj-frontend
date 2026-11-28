@@ -299,7 +299,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
                 type="text"
                 value={baseUrlInput}
                 onChange={(e) => setBaseUrlDraft(e.target.value)}
-                placeholder="https://cdn.example.com or http://localhost"
+                placeholder="https://cdn.example.com or http://localhost:7729"
                 className="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
               />
               <button
@@ -312,7 +312,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
             </form>
           ) : (
             <div className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-xs font-mono text-slate-700 dark:text-zinc-300">
-              {data?.effective_base_url || 'http://localhost'}
+              {data?.effective_base_url || 'http://localhost:7729'}
             </div>
           )}
           <p className="text-[11px] text-slate-500 dark:text-zinc-400">

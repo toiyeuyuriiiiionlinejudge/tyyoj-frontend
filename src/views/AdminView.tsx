@@ -36,6 +36,7 @@ import {
   KeyRound,
   RotateCcw,
   ExternalLink,
+  Cloud,
   type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
@@ -46,6 +47,7 @@ import { WpAdminProblemEditor } from '../components/WpAdminProblemEditor';
 import { WpAdminContestEditor } from '../components/WpAdminContestEditor';
 import { WpAdminOrganizationEditor } from '../components/WpAdminOrganizationEditor';
 import { AdminMediaPanel } from '../components/AdminMediaPanel';
+import { AdminCloudflaredPanel } from '../components/AdminCloudflaredPanel';
 import { formatBytes, getTierBadgeClass } from '../utils/mediaHelpers';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
@@ -222,7 +224,8 @@ type TabKey =
   | 'users'
   | 'judges'
   | 'media'
-  | 'tickets';
+  | 'tickets'
+  | 'cloudflared';
 
 export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => {
   const { token, user } = useAuth();
@@ -234,7 +237,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     const tabParam = searchParams.get('tab') as TabKey | null;
     if (
       tabParam &&
-      ['overview', 'problems', 'contests', 'organizations', 'blogs', 'submissions', 'users', 'judges', 'media', 'tickets'].includes(tabParam)
+      ['overview', 'problems', 'contests', 'organizations', 'blogs', 'submissions', 'users', 'judges', 'media', 'tickets', 'cloudflared'].includes(tabParam)
     ) {
       return tabParam;
     }
@@ -835,6 +838,9 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     { key: 'judges', label: t('admin.judges_langs'), icon: Server },
     { key: 'media', label: t('admin.media'), icon: ImageIcon },
     { key: 'tickets', label: t('admin.tickets_config'), icon: Settings },
+    ...(user?.admin_tier === 'owner'
+      ? [{ key: 'cloudflared' as TabKey, label: 'Cloudflared', icon: Cloud }]
+      : []),
   ];
 
   return (
@@ -2085,6 +2091,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         )}
 
         {/* TAB 9 COMPLETE */}
+
+        {/* TAB 10: CLOUDFLARED TUNNEL (OWNER-ONLY) */}
+        {activeTab === 'cloudflared' && user?.admin_tier === 'owner' && (
+          <AdminCloudflaredPanel token={token || ''} onToast={showToast} />
+        )}
 
         {/* MODAL: ADD BLOG */}
         {isBlogModalOpen && (

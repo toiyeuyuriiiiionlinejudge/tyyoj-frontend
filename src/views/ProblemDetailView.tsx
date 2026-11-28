@@ -49,6 +49,7 @@ interface ProblemDetail {
   lang?: string;
   available_languages?: string[];
   translations?: Record<string, Record<string, string | undefined>>;
+  samples?: { input: string; output: string }[];
 }
 
 export const ProblemDetailView: React.FC = () => {
@@ -68,7 +69,7 @@ export const ProblemDetailView: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const { copiedKey: copiedSample, copy: copySample } = useCopyToClipboard(2000);
-  const [customInput, setCustomInput] = useState<string>('10 20');
+  const [customInput, setCustomInput] = useState<string>('');
   const [isCustomTestOpen, setIsCustomTestOpen] = useState<boolean>(true);
   const [ideRunning, setIdeRunning] = useState<boolean>(false);
   const [ideResult, setIdeResult] = useState<{
@@ -102,6 +103,9 @@ export const ProblemDetailView: React.FC = () => {
       const d = await res.json();
       if (d && d.data) {
         setProblem(d.data);
+        if (Array.isArray(d.data.samples) && d.data.samples.length > 0) {
+          setCustomInput(d.data.samples[0].input);
+        }
         if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
           const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
           setLanguage((prev) => {
@@ -141,6 +145,9 @@ export const ProblemDetailView: React.FC = () => {
         setIsForbidden(false);
         setErrorMsg(null);
         setProblem(d.data);
+        if (Array.isArray(d.data.samples) && d.data.samples.length > 0) {
+          setCustomInput(d.data.samples[0].input);
+        }
         if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
           const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
           const preferred = (user?.default_language || 'CPP14').toUpperCase();
@@ -482,35 +489,54 @@ export const ProblemDetailView: React.FC = () => {
           {/* Sample test cases section */}
           <div className="space-y-4 pt-2">
             <h3 className="text-lg font-bold text-slate-900 dark:text-zinc-100">{t('problem.samples')}</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/80 rounded-xl p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">{t('problem.sample_input')}</span>
-                  <button
-                    onClick={() => handleCopySample("1 2", "sample-in-1")}
-                    className="text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition cursor-pointer"
-                    title="Copy input"
-                  >
-                    {copiedSample === 'sample-in-1' ? <Check className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                  </button>
-                </div>
-                <pre className="font-mono text-sm text-slate-900 dark:text-zinc-200 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-900 p-2.5 rounded-lg overflow-x-auto">1 2</pre>
+            {(!problem.samples || problem.samples.length === 0) ? (
+              <div className="border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl p-4 text-xs text-slate-500 dark:text-zinc-400">
+                {t('problem.no_samples')}
               </div>
+            ) : (
+              <div className="space-y-4">
+                {problem.samples.map((sample, idx) => (
+                  <div key={idx} className="space-y-2">
+                    {problem.samples && problem.samples.length > 1 && (
+                      <div className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                        {t('problem.sample_case')} #{idx + 1}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/80 rounded-xl p-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">{t('problem.sample_input')}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopySample(sample.input, `sample-in-${idx}`)}
+                            className="text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition cursor-pointer"
+                            title="Copy input"
+                          >
+                            {copiedSample === `sample-in-${idx}` ? <Check className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                          </button>
+                        </div>
+                        <pre className="font-mono text-sm text-slate-900 dark:text-zinc-200 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-900 p-2.5 rounded-lg overflow-x-auto whitespace-pre-wrap">{sample.input || t('problem.empty_sample')}</pre>
+                      </div>
 
-              <div className="border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/80 rounded-xl p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">{t('problem.sample_output')}</span>
-                  <button
-                    onClick={() => handleCopySample("3", "sample-out-1")}
-                    className="text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition cursor-pointer"
-                    title="Copy output"
-                  >
-                    {copiedSample === 'sample-out-1' ? <Check className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                  </button>
-                </div>
-                <pre className="font-mono text-sm text-slate-900 dark:text-zinc-200 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-900 p-2.5 rounded-lg overflow-x-auto">3</pre>
+                      <div className="border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/80 rounded-xl p-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">{t('problem.sample_output')}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopySample(sample.output, `sample-out-${idx}`)}
+                            className="text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition cursor-pointer"
+                            title="Copy output"
+                          >
+                            {copiedSample === `sample-out-${idx}` ? <Check className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                          </button>
+                        </div>
+                        <pre className="font-mono text-sm text-slate-900 dark:text-zinc-200 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-900 p-2.5 rounded-lg overflow-x-auto whitespace-pre-wrap">{sample.output || t('problem.empty_sample')}</pre>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>
+            )}
           </div>
 
           {/* Notes & Editorial if present */}
@@ -634,7 +660,7 @@ export const ProblemDetailView: React.FC = () => {
                       </label>
                       <button
                         type="button"
-                        onClick={() => setCustomInput('10 20')}
+                        onClick={() => setCustomInput(problem.samples?.[0]?.input ?? '')}
                         className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
                       >
                         {t('ide.load_sample')}
