@@ -287,15 +287,22 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     description: '',
     grading_slots: 2,
     start_enabled: true,
+    auto_start_container: true,
     supported_languages: [...JUDGE_LANGUAGE_OPTIONS] as string[],
   });
   const [judgeSubmitting, setJudgeSubmitting] = useState(false);
+  const [retryingJudgeProvision, setRetryingJudgeProvision] = useState(false);
   const [judgeCredsModal, setJudgeCredsModal] = useState<{
+    id?: number;
     name: string;
     auth_key: string;
     judge_yml: string;
     podman_command: string;
     isRotation: boolean;
+    autoStartRequested: boolean;
+    container_provisioned: boolean;
+    container_name: string;
+    container_error: string | null;
   } | null>(null);
   const [copiedJudgeField, setCopiedJudgeField] = useState<'key' | 'yml' | 'podman' | null>(null);
 
@@ -621,6 +628,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       description: 'Linux Sandbox Judge (ptrace/seccomp)',
       grading_slots: 2,
       start_enabled: true,
+      auto_start_container: true,
       supported_languages: [...JUDGE_LANGUAGE_OPTIONS],
     });
     setIsJudgeModalOpen(true);
@@ -633,6 +641,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       description: j.description || '',
       grading_slots: j.grading_slots ?? 2,
       start_enabled: !j.is_blocked,
+      auto_start_container: false,
       supported_languages: normalizeUiJudgeLangs(j.languages),
     });
     setIsJudgeModalOpen(true);
@@ -669,6 +678,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             name: judgeForm.name.trim(),
             description: judgeForm.description,
             is_blocked: !judgeForm.start_enabled,
+            auto_start_container: judgeForm.auto_start_container,
             supported_languages: judgeForm.supported_languages,
             grading_slots: judgeForm.grading_slots,
           };
@@ -685,13 +695,19 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       setIsJudgeModalOpen(false);
       showToast(d.message || 'Judge saved');
       if (!isEdit && d.auth_key) {
+        const jName = d.judge?.name || judgeForm.name.trim();
         setCopiedJudgeField(null);
         setJudgeCredsModal({
-          name: d.judge?.name || judgeForm.name.trim(),
+          id: d.id || d.judge?.id,
+          name: jName,
           auth_key: d.auth_key,
           judge_yml: d.judge_yml || '',
           podman_command: d.podman_command || '',
           isRotation: false,
+          autoStartRequested: judgeForm.auto_start_container,
+          container_provisioned: Boolean(d.container_provisioned),
+          container_name: d.container_name || `tyyoj-judge-${jName}`,
+          container_error: d.container_error || null,
         });
       }
       loadDataForTab('judges');
@@ -710,18 +726,69 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     });
     const d = await res.json();
     if (res.ok && d.auth_key) {
+      const jName = d.name || j.name;
       setCopiedJudgeField(null);
       setJudgeCredsModal({
-        name: d.name || j.name,
+        id: d.id || j.id,
+        name: jName,
         auth_key: d.auth_key,
         judge_yml: d.judge_yml || '',
         podman_command: d.podman_command || '',
         isRotation: true,
+        autoStartRequested: Boolean(d.container_provisioned || d.container_error),
+        container_provisioned: Boolean(d.container_provisioned),
+        container_name: d.container_name || `tyyoj-judge-${jName}`,
+        container_error: d.container_error || null,
       });
       showToast(d.message || 'Judge key rotated');
       loadDataForTab('judges');
     } else {
       showToast(d.error || 'Failed to rotate judge key', true);
+    }
+  };
+
+  const handleProvisionJudgeContainer = async (
+    judgeId: number | undefined,
+    judgeName: string,
+    existingAuthKey?: string,
+  ) => {
+    if (!judgeId) return;
+    setRetryingJudgeProvision(true);
+    try {
+      const bodyPayload = existingAuthKey ? { auth_key: existingAuthKey } : {};
+      const res = await fetch(`/api/v2/admin/judges/${judgeId}/provision-container`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(bodyPayload),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        showToast(d.error || 'Failed to provision judge container', true);
+        return;
+      }
+      const resolvedKey = d.auth_key || existingAuthKey || '';
+      setJudgeCredsModal((prev) => ({
+        id: d.id || judgeId,
+        name: d.name || judgeName,
+        auth_key: resolvedKey,
+        judge_yml: d.judge_yml || prev?.judge_yml || '',
+        podman_command: d.podman_command || prev?.podman_command || '',
+        isRotation: Boolean(d.key_rotated) || Boolean(prev?.isRotation),
+        autoStartRequested: true,
+        container_provisioned: Boolean(d.container_provisioned),
+        container_name: d.container_name || prev?.container_name || `tyyoj-judge-${judgeName}`,
+        container_error: d.container_error || null,
+      }));
+      if (d.container_provisioned) {
+        showToast(d.message || 'Judge container started');
+      } else {
+        showToast(d.container_error || d.message || 'Manual start required', true);
+      }
+      loadDataForTab('judges');
+    } catch {
+      showToast('Network error provisioning judge container', true);
+    } finally {
+      setRetryingJudgeProvision(false);
     }
   };
 
@@ -1805,6 +1872,18 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           {j.id && (
                             <button
                               type="button"
+                              onClick={() => handleProvisionJudgeContainer(j.id, j.name)}
+                              disabled={retryingJudgeProvision}
+                              title={t('admin.judge_provision_btn')}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50 transition cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span className="hidden xl:inline">{t('admin.judge_provision_btn')}</span>
+                            </button>
+                          )}
+                          {j.id && (
+                            <button
+                              type="button"
                               onClick={() => handleRegenerateJudgeKey(j)}
                               title={t('admin.judge_regen_key')}
                               className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition cursor-pointer"
@@ -2286,6 +2365,22 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   </div>
                 </div>
 
+                {!editingJudge && (
+                  <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={judgeForm.auto_start_container}
+                        onChange={(e) =>
+                          setJudgeForm({ ...judgeForm, auto_start_container: e.target.checked })
+                        }
+                        className="rounded accent-rose-600"
+                      />
+                      <span>{t('admin.judge_auto_start_container')}</span>
+                    </label>
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
@@ -2372,6 +2467,68 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 >
                   <X className="w-4 h-4" />
                 </button>
+              </div>
+
+              <div
+                className={`p-3.5 rounded-xl border space-y-2 ${
+                  judgeCredsModal.container_provisioned
+                    ? 'border-emerald-500/30 bg-emerald-500/10'
+                    : 'border-amber-500/30 bg-amber-500/10'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {judgeCredsModal.container_provisioned ? (
+                      <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    )}
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        judgeCredsModal.container_provisioned
+                          ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
+                      }`}
+                    >
+                      {judgeCredsModal.container_provisioned
+                        ? t('admin.judge_container_running')
+                        : t('admin.judge_manual_required')}
+                    </span>
+                    <span className="text-xs font-mono text-slate-700 dark:text-zinc-300">
+                      {judgeCredsModal.container_name}
+                    </span>
+                  </div>
+                  {!judgeCredsModal.container_provisioned && judgeCredsModal.id && (
+                    <button
+                      type="button"
+                      disabled={retryingJudgeProvision}
+                      onClick={() =>
+                        handleProvisionJudgeContainer(
+                          judgeCredsModal.id,
+                          judgeCredsModal.name,
+                          judgeCredsModal.auth_key,
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-[11px] font-bold transition cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>
+                        {retryingJudgeProvision
+                          ? t('admin.judge_retrying')
+                          : t('admin.judge_retry_provision')}
+                      </span>
+                    </button>
+                  )}
+                </div>
+                {!judgeCredsModal.container_provisioned && (
+                  <p className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed break-words">
+                    {judgeCredsModal.container_error
+                      ? judgeCredsModal.container_error
+                      : !judgeCredsModal.autoStartRequested
+                        ? t('admin.judge_auto_disabled')
+                        : null}
+                  </p>
+                )}
               </div>
 
               <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-200 font-medium">
