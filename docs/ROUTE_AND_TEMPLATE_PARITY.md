@@ -2,6 +2,10 @@
 
 This document provides a complete 1-to-1 audit mapping every upstream route from `dmoj/urls.py` (254 routes) and every template from `oj/templates/**` (251 templates) to the corresponding React Router UI view in `tyyoj-frontend` and Axum `/api/...` endpoint in `tyyoj-backend`.
 
+> [!NOTE]
+> **Implementation Consolidation Note (`src/views/*.tsx` & SPA Enhancements):**
+> In the live React 19 SPA, legacy DMOJ template paths listed below (such as `problem/`, `contest/`, `submission/`, `user/`, `organization/`, and `admin/` sub-templates) are consolidated into the routed page views under `src/views/*.tsx` (`HomeView.tsx`, `ProblemsView.tsx`, `ProblemDetailView.tsx`, `ProblemDataEditorView.tsx`, `ContestsView.tsx`, `ContestDetailView.tsx`, `CreateContestView.tsx`, `SubmissionsView.tsx`, `LiveIdeView.tsx`, `JudgeStatusView.tsx`, `OrganizationsView.tsx`, `OrganizationDetailView.tsx`, `UsersView.tsx`, `ProfileView.tsx`, `SettingsView.tsx`, `BlogView.tsx`, `AboutView.tsx`, `LoginView.tsx`, `AdminView.tsx`) and shared components under `src/components/*.tsx`. Beyond upstream DMOJ parity, TYYOJ adds the global `CommandPalette` (`Ctrl+K` / `Cmd+K`), the owner-only Cloudflared Admin tab (`AdminCloudflaredPanel.tsx` in `AdminView.tsx`), and full Light/Dark/System themes (`ThemeContext.tsx` + `/theme-init.js` anti-FOUC).
+
 ## 1. Upstream Route Audit & TYYOJ Parity Matrix (254 Routes)
 
 | Upstream URL Pattern | Upstream Handler | TYYOJ Frontend Route | TYYOJ Backend API Route |

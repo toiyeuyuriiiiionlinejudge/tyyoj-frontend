@@ -125,6 +125,16 @@ const DEFAULT_FORM: CloudflaredConfigData = {
 };
 
 /**
+ * Parses a numeric input value with a finite fallback so empty or invalid entries
+ * never propagate `NaN` into component state or JSON payloads.
+ */
+function parseFiniteNumber(raw: string | number, fallback: number): number {
+  if (typeof raw === 'string' && raw.trim() === '') return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/**
  * Bilingual Cloudflared tunnel control panel restricted to `owner` accounts.
  */
 export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
@@ -200,20 +210,20 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
         tunnel_id: form.tunnel_id,
         protocol: form.protocol,
         edge_ip_version: form.edge_ip_version,
-        ha_connections: Number(form.ha_connections),
+        ha_connections: parseFiniteNumber(form.ha_connections, DEFAULT_FORM.ha_connections),
         loglevel: form.loglevel,
         transport_loglevel: form.transport_loglevel,
         metrics_enabled: form.metrics_enabled,
-        metrics_port: Number(form.metrics_port),
+        metrics_port: parseFiniteNumber(form.metrics_port, DEFAULT_FORM.metrics_port),
         no_autoupdate: form.no_autoupdate,
-        grace_period_seconds: Number(form.grace_period_seconds),
-        retries: Number(form.retries),
+        grace_period_seconds: parseFiniteNumber(form.grace_period_seconds, DEFAULT_FORM.grace_period_seconds),
+        retries: parseFiniteNumber(form.retries, DEFAULT_FORM.retries),
         warp_routing_enabled: form.warp_routing_enabled,
-        connect_timeout_seconds: Number(form.connect_timeout_seconds),
-        tls_timeout_seconds: Number(form.tls_timeout_seconds),
-        tcp_keepalive_seconds: Number(form.tcp_keepalive_seconds),
-        keepalive_connections: Number(form.keepalive_connections),
-        keepalive_timeout_seconds: Number(form.keepalive_timeout_seconds),
+        connect_timeout_seconds: parseFiniteNumber(form.connect_timeout_seconds, DEFAULT_FORM.connect_timeout_seconds),
+        tls_timeout_seconds: parseFiniteNumber(form.tls_timeout_seconds, DEFAULT_FORM.tls_timeout_seconds),
+        tcp_keepalive_seconds: parseFiniteNumber(form.tcp_keepalive_seconds, DEFAULT_FORM.tcp_keepalive_seconds),
+        keepalive_connections: parseFiniteNumber(form.keepalive_connections, DEFAULT_FORM.keepalive_connections),
+        keepalive_timeout_seconds: parseFiniteNumber(form.keepalive_timeout_seconds, DEFAULT_FORM.keepalive_timeout_seconds),
         no_tls_verify: form.no_tls_verify,
         origin_server_name: form.origin_server_name,
         http_host_header: form.http_host_header,
@@ -606,7 +616,9 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   min={1}
                   max={8}
                   value={form.ha_connections}
-                  onChange={(e) => setForm({ ...form, ha_connections: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({ ...form, ha_connections: parseFiniteNumber(e.target.value, DEFAULT_FORM.ha_connections) })
+                  }
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
                 />
               </div>
@@ -641,7 +653,12 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   min={1}
                   max={300}
                   value={form.grace_period_seconds}
-                  onChange={(e) => setForm({ ...form, grace_period_seconds: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      grace_period_seconds: parseFiniteNumber(e.target.value, DEFAULT_FORM.grace_period_seconds),
+                    })
+                  }
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
                 />
               </div>
@@ -652,7 +669,9 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   min={0}
                   max={100}
                   value={form.retries}
-                  onChange={(e) => setForm({ ...form, retries: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({ ...form, retries: parseFiniteNumber(e.target.value, DEFAULT_FORM.retries) })
+                  }
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
                 />
               </div>
@@ -663,7 +682,9 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   min={1024}
                   max={65535}
                   value={form.metrics_port}
-                  onChange={(e) => setForm({ ...form, metrics_port: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({ ...form, metrics_port: parseFiniteNumber(e.target.value, DEFAULT_FORM.metrics_port) })
+                  }
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
                 />
               </div>
@@ -716,7 +737,12 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   min={1}
                   max={300}
                   value={form.connect_timeout_seconds}
-                  onChange={(e) => setForm({ ...form, connect_timeout_seconds: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      connect_timeout_seconds: parseFiniteNumber(e.target.value, DEFAULT_FORM.connect_timeout_seconds),
+                    })
+                  }
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
                 />
               </div>
@@ -727,7 +753,12 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   min={1}
                   max={120}
                   value={form.tls_timeout_seconds}
-                  onChange={(e) => setForm({ ...form, tls_timeout_seconds: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      tls_timeout_seconds: parseFiniteNumber(e.target.value, DEFAULT_FORM.tls_timeout_seconds),
+                    })
+                  }
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
                 />
               </div>
@@ -738,7 +769,12 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   min={1}
                   max={600}
                   value={form.tcp_keepalive_seconds}
-                  onChange={(e) => setForm({ ...form, tcp_keepalive_seconds: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      tcp_keepalive_seconds: parseFiniteNumber(e.target.value, DEFAULT_FORM.tcp_keepalive_seconds),
+                    })
+                  }
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
                 />
               </div>
@@ -749,7 +785,12 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   min={1}
                   max={10000}
                   value={form.keepalive_connections}
-                  onChange={(e) => setForm({ ...form, keepalive_connections: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      keepalive_connections: parseFiniteNumber(e.target.value, DEFAULT_FORM.keepalive_connections),
+                    })
+                  }
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
                 />
               </div>
@@ -760,7 +801,15 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   min={1}
                   max={600}
                   value={form.keepalive_timeout_seconds}
-                  onChange={(e) => setForm({ ...form, keepalive_timeout_seconds: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      keepalive_timeout_seconds: parseFiniteNumber(
+                        e.target.value,
+                        DEFAULT_FORM.keepalive_timeout_seconds
+                      ),
+                    })
+                  }
                   className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
                 />
               </div>

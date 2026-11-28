@@ -15,6 +15,7 @@ import {
   Code2,
   FileText,
   Home,
+  Info,
   LayoutDashboard,
   ListChecks,
   Search,
@@ -128,6 +129,7 @@ export const CommandPalette: React.FC = () => {
       { id: 'rankings', label: t('nav.rankings'), path: '/rankings', kind: 'nav', icon: <Award className="w-4 h-4" /> },
       { id: 'organizations', label: t('nav.organizations'), path: '/organizations', kind: 'nav', icon: <Building2 className="w-4 h-4" /> },
       { id: 'blog', label: t('nav.blog'), path: '/blog', kind: 'nav', icon: <BookOpen className="w-4 h-4" /> },
+      { id: 'about', label: t('nav.about'), path: '/about', kind: 'nav', icon: <Info className="w-4 h-4" /> },
     ];
     if (user) {
       base.push({
@@ -137,7 +139,7 @@ export const CommandPalette: React.FC = () => {
         kind: 'nav',
         icon: <Settings className="w-4 h-4" />,
       });
-      if (user.is_staff || user.is_superuser) {
+      if (user.is_staff || user.is_superuser || (user.admin_tier && user.admin_tier !== 'none')) {
         base.push({
           id: 'admin',
           label: t('nav.admin'),
