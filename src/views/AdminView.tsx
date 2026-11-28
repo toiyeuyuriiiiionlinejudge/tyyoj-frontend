@@ -621,6 +621,16 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     }
   };
 
+  /** Ensures manual Podman snippets always disable remote registry pulls (`--pull=never`). */
+  const formatJudgePodmanCommand = (cmd?: string | null): string => {
+    const raw = (cmd || '').trim();
+    if (!raw || raw.includes('--pull=never')) return raw;
+    if (raw.includes('--network=host')) {
+      return raw.replace('--network=host', '--pull=never \\\n  --network=host');
+    }
+    return raw.replace('podman run -d', 'podman run -d --pull=never');
+  };
+
   const openCreateJudgeModal = () => {
     setEditingJudge(null);
     setJudgeForm({
@@ -702,7 +712,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
           name: jName,
           auth_key: d.auth_key,
           judge_yml: d.judge_yml || '',
-          podman_command: d.podman_command || '',
+          podman_command: formatJudgePodmanCommand(d.podman_command),
           isRotation: false,
           autoStartRequested: judgeForm.auto_start_container,
           container_provisioned: Boolean(d.container_provisioned),
@@ -733,7 +743,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         name: jName,
         auth_key: d.auth_key,
         judge_yml: d.judge_yml || '',
-        podman_command: d.podman_command || '',
+        podman_command: formatJudgePodmanCommand(d.podman_command),
         isRotation: true,
         autoStartRequested: Boolean(d.container_provisioned || d.container_error),
         container_provisioned: Boolean(d.container_provisioned),
@@ -772,7 +782,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         name: d.name || judgeName,
         auth_key: resolvedKey,
         judge_yml: d.judge_yml || prev?.judge_yml || '',
-        podman_command: d.podman_command || prev?.podman_command || '',
+        podman_command: formatJudgePodmanCommand(d.podman_command || prev?.podman_command),
         isRotation: Boolean(d.key_rotated) || Boolean(prev?.isRotation),
         autoStartRequested: true,
         container_provisioned: Boolean(d.container_provisioned),
@@ -2575,9 +2585,14 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                    {t('admin.judge_podman_label')}
-                  </span>
+                  <div>
+                    <span className="text-xs font-bold text-slate-700 dark:text-zinc-300 block">
+                      {t('admin.judge_podman_label')}
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      {t('admin.judge_podman_hint')}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => copyJudgeSnippet('podman', judgeCredsModal.podman_command)}
