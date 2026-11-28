@@ -2362,7 +2362,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* Judge Create / Edit Modal */}
         {isJudgeModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-            <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-xl space-y-4">
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-xl space-y-4">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-3">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                   <Server className="w-4 h-4 text-rose-500" />

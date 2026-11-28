@@ -105,7 +105,7 @@ function sanitizeMarkdownSource(raw: string): string {
 
   const purified = DOMPurify.sanitize(masked, {
     FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'svg', 'math', 'style', 'form', 'input', 'button', 'textarea', 'select', 'meta', 'base'],
-    FORBID_ATTR: ['style', 'onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'srcdoc'],
+    FORBID_ATTR: ['style', 'onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'autofocus', 'srcdoc'],
     ALLOWED_URI_REGEXP: SAFE_URL_SCHEME_RE,
   }).replace(DANGEROUS_MARKDOWN_URI_RE, '](#blocked)');
 
