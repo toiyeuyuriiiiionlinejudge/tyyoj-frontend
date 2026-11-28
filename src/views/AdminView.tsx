@@ -3,7 +3,7 @@
  * organization editors, user tier/quota administration, judge supervision, and Media Library.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useSocketRoom } from '../utils/realtime';
@@ -48,6 +48,7 @@ import { WpAdminContestEditor } from '../components/WpAdminContestEditor';
 import { WpAdminOrganizationEditor } from '../components/WpAdminOrganizationEditor';
 import { AdminMediaPanel } from '../components/AdminMediaPanel';
 import { AdminCloudflaredPanel } from '../components/AdminCloudflaredPanel';
+const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { formatBytes, getTierBadgeClass } from '../utils/mediaHelpers';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
@@ -110,15 +111,6 @@ interface AdminOrganizationItem {
   max_size?: number | null;
   paid_credit?: number;
   current_consumed_credit?: number;
-}
-
-interface AdminBlogItem {
-  id: number;
-  title: string;
-  author?: string;
-  slug: string;
-  is_pinned?: boolean;
-  created_at?: string;
 }
 
 interface AdminSubmissionItem {
@@ -207,13 +199,6 @@ interface SiteConfigState {
   max_submission_size_kb: number;
 }
 
-interface BlogFormState {
-  title: string;
-  content: string;
-  slug: string;
-  is_pinned: boolean;
-}
-
 type TabKey =
   | 'overview'
   | 'problems'
@@ -252,7 +237,6 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
   const [problems, setProblems] = useState<AdminProblemItem[]>([]);
   const [contests, setContests] = useState<AdminContestItem[]>([]);
   const [organizations, setOrganizations] = useState<AdminOrganizationItem[]>([]);
-  const [blogs, setBlogs] = useState<AdminBlogItem[]>([]);
   const [submissions, setSubmissions] = useState<AdminSubmissionItem[]>([]);
   const [usersList, setUsersList] = useState<AdminUserItem[]>([]);
   const [judges, setJudges] = useState<AdminJudgeItem[]>([]);
@@ -289,13 +273,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     return editOrg ? { open: true, editSlug: editOrg } : { open: false, editSlug: null };
   });
 
-  const [isBlogModalOpen, setIsBlogModalOpen] = useState(false);
-  const [blogForm, setBlogForm] = useState<BlogFormState>({
-    title: '',
-    content: '',
-    slug: '',
-    is_pinned: false,
-  });
+  
 
   const [isTicketReplyOpen, setIsTicketReplyOpen] = useState(false);
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
@@ -396,13 +374,6 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
           .then((r) => r.json())
           .then((d) => {
             if (d.data) setOrganizations(d.data);
-          })
-          .catch(() => {});
-      } else if (tab === 'blogs') {
-        fetch('/api/v2/admin/blogs', { headers })
-          .then((r) => r.json())
-          .then((d) => {
-            if (d.data) setBlogs(d.data);
           })
           .catch(() => {});
       } else if (tab === 'submissions') {
@@ -1552,74 +1523,13 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* TAB 5: BLOGS CRUD */}
         {activeTab === 'blogs' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.blogs')}</h2>
-              <button
-                onClick={() => {
-                  setBlogForm({ title: '', content: '', slug: '', is_pinned: false });
-                  setIsBlogModalOpen(true);
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t('admin.add_blog')}</span>
-              </button>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-              <div className="w-full overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_id')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_title')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_author')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_pinned')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_date')}</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                  {blogs.map((b) => (
-                    <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-500 whitespace-nowrap">#{b.id}</td>
-                      <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">{b.title}</td>
-                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-zinc-400 whitespace-nowrap">{b.author}</td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {b.is_pinned && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-semibold">{t('admin.flag_pinned')}</span>}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{(b.created_at || '').slice(0, 10)}</td>
-                      <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                        <button
-                          onClick={() => setTranslationEntity({ type: 'blog', id: b.slug || b.id.toString() })}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 cursor-pointer"
-                          title="Manage Translations"
-                        >
-                          <Globe className="w-3.5 h-3.5 text-blue-500" />
-                        </button>
-                        <button
-                          onClick={async () => {
-                            if (!confirm(`Delete blog post ${b.id}?`)) return;
-                            const res = await fetch(`/api/v2/admin/blog/${b.id}`, {
-                              method: 'DELETE',
-                              headers: getHeaders(),
-                            });
-                            if (res.ok) {
-                              showToast(`Blog ${b.id} deleted`);
-                              loadDataForTab('blogs');
-                            }
-                          }}
-                          className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            </div>
+            <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500 dark:text-zinc-400">Loading…</div>}>
+              <AdminBlogPanel
+                token={token}
+                currentUsername={user?.username}
+                onToast={showToast}
+              />
+            </Suspense>
           </div>
         )}
 
@@ -2095,75 +2005,6 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* TAB 10: CLOUDFLARED TUNNEL (OWNER-ONLY) */}
         {activeTab === 'cloudflared' && user?.admin_tier === 'owner' && (
           <AdminCloudflaredPanel token={token || ''} onToast={showToast} />
-        )}
-
-        {/* MODAL: ADD BLOG */}
-        {isBlogModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.add_blog')}</h3>
-                <button onClick={() => setIsBlogModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const res = await fetch('/api/v2/admin/blogs', {
-                    method: 'POST',
-                    headers: getHeaders(),
-                    body: JSON.stringify(blogForm),
-                  });
-                  const d = await res.json();
-                  if (res.ok) {
-                    showToast('Blog created');
-                    setIsBlogModalOpen(false);
-                    loadDataForTab('blogs');
-                  } else {
-                    showToast(d.error || 'Failed to create blog', true);
-                  }
-                }}
-                className="space-y-3"
-              >
-                <div>
-                  <label className="block text-xs font-semibold mb-1">{t('admin.blog_title')}</label>
-                  <input
-                    type="text"
-                    required
-                    value={blogForm.title}
-                    onChange={(e) => setBlogForm({ ...blogForm, title: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">{t('admin.blog_content')}</label>
-                  <textarea
-                    rows={4}
-                    required
-                    value={blogForm.content}
-                    onChange={(e) => setBlogForm({ ...blogForm, content: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 text-xs font-mono"
-                  />
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsBlogModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
-                  >
-                    {t('admin.cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    {t('admin.add_blog')}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
         )}
 
         {/* MODAL: REPLY TICKET */}

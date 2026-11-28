@@ -6,6 +6,9 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   Bold,
   Italic,
+  Strikethrough,
+  Superscript,
+  AtSign,
   Heading2,
   Minus,
   Code,
@@ -33,6 +36,10 @@ interface MartorMarkdownEditorProps {
 const TOOLBAR_ACTIONS = [
   { label: 'Bold', icon: Bold, prefix: '**', suffix: '**', fallbackText: 'bold text' },
   { label: 'Italic', icon: Italic, prefix: '*', suffix: '*', fallbackText: 'italic text' },
+  { label: 'Strikethrough', icon: Strikethrough, prefix: '~~', suffix: '~~', fallbackText: 'strikethrough' },
+  { label: 'Inline Code', icon: Code, prefix: '`', suffix: '`', fallbackText: 'code' },
+  { label: 'Superscript', icon: Superscript, prefix: '<sup>', suffix: '</sup>', fallbackText: '2' },
+  { label: 'Mention (@)', icon: AtSign, text: '@', prefix: '@', suffix: '', fallbackText: 'username' },
   { label: 'Heading', icon: Heading2, prefix: '\n## ', suffix: '\n', fallbackText: 'Section Heading' },
   { label: 'Horizontal Rule', icon: Minus, prefix: '\n---\n', suffix: '', fallbackText: '' },
   { label: 'Code Block', icon: Code, prefix: '\n```cpp\n', suffix: '\n```\n', fallbackText: '// code here' },

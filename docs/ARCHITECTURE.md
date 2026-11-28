@@ -487,7 +487,17 @@ horizontal overflow.
 
 ---
 
-## 9. Build & Quality Gates
+## 9. Blog & Editorial System
+
+- **Hub (`src/views/BlogView.tsx`, `/blog`):** Category cards (`Problem Editorials`, `Contest Recaps`, `Olympiad Announcements`), search (`?q=`), tag and organization filters, bilingual localized excerpts, multi-author `UserAvatar` chips, comment counters, `+ Write New Post` CTA (`/posts/new`), and paginated feed (`GET /api/v2/blog`).
+- **Article Detail & Comments (`src/views/BlogPostDetailView.tsx`, `/blog/:slug`):** Renders full Markdown/KaTeX post body via `MathMarkdown`, status badges (`Sticky`, `Global`, `Organization`, `Private`, `Scheduled`), edit/delete/translation actions for permitted editors, and threaded comments (`POST/DELETE /api/v2/blog/:slug/comments`).
+- **Editorial Composer (`src/views/BlogEditorView.tsx`, `/posts/new`, `/posts/:slug/edit`):** Guarded by `ProtectedRoute`; pairs `SearchableUserMultiSelect` (`Authors`), organization scoping, `Publish after` scheduling, visibility toggles, tag suggestions, and dual `MartorMarkdownEditor` fields for Content and Summary.
+- **Home Announcements (`src/views/HomeView.tsx`):** Surfaces global editorial updates via `GET /api/v2/blog?global_only=true&limit=3`.
+- **Admin Blog Studio (`src/components/AdminBlogPanel.tsx`):** Lazy-loaded inside `AdminView` (`/admin` `blogs` tab) featuring list filters, auto/manual slugging, dual-pane `Available tags <-> Chosen tags` curation with inline `+` tag creation, split Date/`Today` & Time/`Now` scheduling, collapsible Summary, OpenGraph image preview, bilingual `TranslationModal`, and `Save` / `Save and add another` / `Save and continue editing` workflows.
+
+---
+
+## 10. Build & Quality Gates
 
 The frontend ships only when all of these pass:
 

@@ -97,13 +97,13 @@ export const Navbar: React.FC = () => {
           setMoreOpen(false);
           setMobileOpen(false);
         }}
-        className={`flex items-center gap-1.5 px-2 min-[1360px]:px-2.5 py-1.5 rounded-lg text-[13px] min-[1360px]:text-sm font-medium whitespace-nowrap shrink-0 border transition ${
+        className={`flex items-center gap-1 px-1.5 xl:px-2 2xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] 2xl:text-sm font-medium whitespace-nowrap shrink-0 border transition ${
           active
             ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 font-semibold'
             : 'border-transparent text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800/60'
         } ${extraClass}`}
       >
-        <Icon className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+        <Icon className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 shrink-0" />
         <span>{link.label}</span>
       </Link>
     );
@@ -111,22 +111,22 @@ export const Navbar: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-50 w-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur border-b border-slate-200 dark:border-zinc-800 transition-colors duration-200">
-      <div className="max-w-[1440px] w-full mx-auto px-4 lg:px-6 flex items-center justify-between gap-2 h-16">
+      <div className="max-w-[1440px] w-full mx-auto px-3 lg:px-5 flex items-center justify-between gap-2 h-16">
         <Link
           to="/"
           onClick={() => {
             setMoreOpen(false);
             setMobileOpen(false);
           }}
-          className="flex items-center gap-2.5 group shrink-0"
+          className="flex items-center gap-2 group shrink-0"
         >
           <img
             src="/logo.webp"
             alt="Toi Yêu Yuri Online Judge (TYYOJ) Logo"
-            className="w-9 h-9 xl:w-10 xl:h-10 rounded-full object-cover ring-2 ring-rose-500/50 group-hover:ring-rose-400 transition shrink-0"
+            className="w-9 h-9 2xl:w-10 2xl:h-10 rounded-full object-cover ring-2 ring-rose-500/50 group-hover:ring-rose-400 transition shrink-0"
           />
           <div className="whitespace-nowrap shrink-0">
-            <div className="text-base xl:text-lg font-bold text-slate-900 dark:text-zinc-100 tracking-tight leading-tight">
+            <div className="text-base 2xl:text-lg font-bold text-slate-900 dark:text-zinc-100 tracking-tight leading-tight">
               <span>Toi Yêu Yuri</span>
             </div>
             <div className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase tracking-widest font-semibold">
@@ -136,16 +136,16 @@ export const Navbar: React.FC = () => {
         </Link>
 
         {/* Desktop & Tablet Navigation (>= 1024px) */}
-        <nav aria-label={t('nav.menu')} className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0">
+        <nav aria-label={t('nav.menu')} className="hidden lg:flex items-center gap-0.5 2xl:gap-1 shrink-0">
           {primaryLinks.map((link) => renderDesktopLink(link))}
 
-          {/* Direct Secondary Links at >= 1280px (xl) */}
-          <div className="hidden xl:flex items-center gap-0.5 xl:gap-1 shrink-0">
+          {/* Direct Secondary Links at >= 1440px */}
+          <div className="hidden min-[1440px]:flex items-center gap-0.5 2xl:gap-1 shrink-0">
             {secondaryLinks.map((link) => renderDesktopLink(link))}
           </div>
 
-          {/* "More" Dropdown on lg..xl (1024px - 1279px) */}
-          <div ref={moreRef} className="relative xl:hidden shrink-0">
+          {/* "More" Dropdown on lg..1439px (1024px - 1439px) */}
+          <div ref={moreRef} className="relative min-[1440px]:hidden shrink-0">
             <button
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
@@ -196,10 +196,10 @@ export const Navbar: React.FC = () => {
             className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs text-slate-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-zinc-800/60 border border-slate-200 dark:border-zinc-800 whitespace-nowrap shrink-0 transition cursor-pointer active:scale-[0.97]"
           >
             <Search className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden min-[1440px]:inline text-[11px] font-mono">⌘K</span>
+            <span className="hidden 2xl:inline text-[11px] font-mono">⌘K</span>
           </button>
           {token && user ? (
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
               {isStaffUser && (
                 <Link
                   to="/admin"
@@ -216,23 +216,24 @@ export const Navbar: React.FC = () => {
                 >
                   <Shield className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden min-[1360px]:inline">{t('nav.admin')}</span>
-                  <span className="min-[1360px]:hidden">Admin</span>
+                  <span className="hidden xl:inline min-[1360px]:hidden">Admin</span>
                 </Link>
               )}
 
               <Link
                 to={`/user/${user.username}`}
                 onClick={() => setMobileOpen(false)}
-                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-zinc-800/60 whitespace-nowrap shrink-0 transition"
+                title={user.username}
+                className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-lg text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-zinc-800/60 whitespace-nowrap shrink-0 transition"
               >
                 <UserAvatar username={user.username} avatarUrl={user.avatar_url} size="xs" />
-                <span className="max-w-[84px] sm:max-w-[120px] truncate">{user.username}</span>
+                <span className="hidden xl:inline max-w-[80px] 2xl:max-w-[120px] truncate">{user.username}</span>
                 {user.is_superuser ? (
-                  <span className="hidden min-[1360px]:inline-block px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-400 text-[10px] whitespace-nowrap shrink-0">
+                  <span className="hidden 2xl:inline-block px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-400 text-[10px] whitespace-nowrap shrink-0">
                     Admin
                   </span>
                 ) : user.is_staff ? (
-                  <span className="hidden min-[1360px]:inline-block px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px] whitespace-nowrap shrink-0">
+                  <span className="hidden 2xl:inline-block px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px] whitespace-nowrap shrink-0">
                     Staff
                   </span>
                 ) : null}

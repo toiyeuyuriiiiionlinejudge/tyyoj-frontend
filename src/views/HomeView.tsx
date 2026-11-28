@@ -1,6 +1,6 @@
 /**
- * @file Public landing view presenting role-aware onboarding/resume shortcuts, featured problems,
- * active contests, and live judge fleet availability in Vietnamese and English.
+ * @file Public landing view presenting role-aware onboarding/resume shortcuts, global
+ * announcements feed, featured problems, active contests, and live judge fleet status.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -9,9 +9,12 @@ import {
   Activity,
   ArrowRight,
   BookOpen,
+  Calendar,
   CheckCircle,
   Code2,
   Flame,
+  Megaphone,
+  Pin,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -19,6 +22,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { BlogPostItem } from '../types/blog';
+import { formatDate } from '../utils/format';
 
 interface ProblemPreview {
   code: string;
@@ -48,6 +53,7 @@ export const HomeView: React.FC = () => {
   const { t, lang } = useI18n();
   const [featured, setFeatured] = useState<ProblemPreview[]>([]);
   const [contests, setContests] = useState<ContestPreview[]>([]);
+  const [announcements, setAnnouncements] = useState<BlogPostItem[]>([]);
   const [onlineJudges, setOnlineJudges] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -59,12 +65,14 @@ export const HomeView: React.FC = () => {
     Promise.all([
       fetch(`/api/v2/problems?limit=4&lang=${lang}`, { headers }).then((r) => r.json()).catch(() => null),
       fetch(`/api/v2/contests?limit=3&lang=${lang}`, { headers }).then((r) => r.json()).catch(() => null),
+      fetch(`/api/v2/blog?global_only=true&limit=3&lang=${lang}`, { headers }).then((r) => r.json()).catch(() => null),
       fetch('/api/v2/health').then((r) => r.json()).catch(() => null),
     ])
-      .then(([pRes, cRes, hRes]) => {
+      .then(([pRes, cRes, bRes, hRes]) => {
         if (!active) return;
         if (Array.isArray(pRes?.data)) setFeatured(pRes.data.slice(0, 4));
         if (Array.isArray(cRes?.data)) setContests(cRes.data.slice(0, 3));
+        if (Array.isArray(bRes?.data)) setAnnouncements(bRes.data.slice(0, 3));
         const h = hRes as HealthPreview | null;
         if (typeof h?.online_judges === 'number') {
           setOnlineJudges(h.online_judges);
@@ -206,6 +214,75 @@ export const HomeView: React.FC = () => {
                 {t('home.step3_cta')} <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </Link>
+          </div>
+        </section>
+      )}
+
+      {/* Global Announcements & News Feed */}
+      {announcements.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Megaphone className="w-5 h-5 text-rose-500" />
+                {t('home.announcements_title')}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t('home.announcements_sub')}</p>
+            </div>
+            <Link to="/blog" className="text-xs text-rose-600 dark:text-rose-400 hover:underline font-medium">
+              {t('home.announcements_all')} &rarr;
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {announcements.map((post) => {
+              const snippet = (post.summary || post.content || '').replace(/[#*_`>$]/g, '').trim();
+              return (
+                <article
+                  key={post.id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 p-5 shadow-sm hover:border-rose-500/40 transition"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      {post.is_sticky && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-medium">
+                          <Pin className="w-3 h-3" />
+                          {t('blog.sticky_badge')}
+                        </span>
+                      )}
+                      {post.organization && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-medium">
+                          {post.organization.name}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-2">
+                      <Link to={`/blog/${post.slug}`} className="hover:text-rose-600 dark:hover:text-rose-400 transition">
+                        {post.title}
+                      </Link>
+                    </h3>
+                    {snippet && (
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
+                        {snippet}
+                      </p>
+                    )}
+                  </div>
+                  <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 truncate">
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      {formatDate(post.publish_after || post.created_at)}
+                    </span>
+                    <Link
+                      to={`/blog/${post.slug}`}
+                      className="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400 hover:underline shrink-0"
+                    >
+                      {t('home.read_more')}
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}

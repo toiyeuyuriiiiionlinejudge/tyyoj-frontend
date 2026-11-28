@@ -55,6 +55,12 @@ const OrganizationDetailView = lazy(() =>
 const BlogView = lazy(() =>
   import('./views/BlogView.tsx').then((m) => ({ default: m.BlogView }))
 );
+const BlogPostDetailView = lazy(() =>
+  import('./views/BlogPostDetailView.tsx').then((m) => ({ default: m.BlogPostDetailView }))
+);
+const BlogEditorView = lazy(() =>
+  import('./views/BlogEditorView.tsx').then((m) => ({ default: m.BlogEditorView }))
+);
 const LoginView = lazy(() =>
   import('./views/LoginView.tsx').then((m) => ({ default: m.LoginView }))
 );
@@ -135,6 +141,23 @@ export const App: React.FC = () => {
                       <Route path="/organization/:slug" element={<OrganizationDetailView />} />
                       <Route path="/organizations/:slug" element={<OrganizationDetailView />} />
                       <Route path="/blog" element={<BlogView />} />
+                      <Route path="/blog/:slug" element={<BlogPostDetailView />} />
+                      <Route
+                        path="/posts/new"
+                        element={
+                          <ProtectedRoute>
+                            <BlogEditorView />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/posts/:slug/edit"
+                        element={
+                          <ProtectedRoute>
+                            <BlogEditorView />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="/login" element={<LoginView />} />
                       <Route path="/about" element={<AboutView />} />
                       <Route path="/liveide" element={<LiveIdeView />} />
