@@ -26,12 +26,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { DifficultyRatingBadge } from './DifficultyRatingBadge';
 import { useDebounce } from '../hooks/useDebounce';
 
 interface PaletteAction {
   id: string;
   label: string;
   subtitle?: string;
+  difficultyRating?: number;
   path: string;
   kind: 'nav' | 'problem';
   icon: React.ReactNode;
@@ -40,7 +42,8 @@ interface PaletteAction {
 interface ProblemHit {
   code: string;
   name: string;
-  difficulty?: number;
+  difficulty_rating?: number;
+  difficulty_tier?: string;
   points?: number;
 }
 
@@ -164,6 +167,7 @@ export const CommandPalette: React.FC = () => {
       id: `prob-${p.code}`,
       label: `${p.code} — ${p.name}`,
       subtitle: `${p.points ?? 100} pts`,
+      difficultyRating: p.difficulty_rating,
       path: `/problem/${encodeURIComponent(p.code)}`,
       kind: 'problem',
       icon: <Code2 className="w-4 h-4 text-rose-500" />,
@@ -254,8 +258,13 @@ export const CommandPalette: React.FC = () => {
                         <span className="shrink-0">{item.icon}</span>
                         <span className="truncate font-medium">{item.label}</span>
                       </span>
-                      <span className="text-[11px] font-mono text-slate-400 dark:text-zinc-500 shrink-0">
-                        {item.subtitle || item.path}
+                      <span className="flex items-center gap-2 shrink-0">
+                        {typeof item.difficultyRating === 'number' && (
+                          <DifficultyRatingBadge rating={item.difficultyRating} size="sm" />
+                        )}
+                        <span className="text-[11px] font-mono text-slate-400 dark:text-zinc-500">
+                          {item.subtitle || item.path}
+                        </span>
                       </span>
                     </button>
                   </li>

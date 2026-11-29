@@ -21,12 +21,45 @@ paths:
       responses:
         '200':
           description: A paginated list of users
-  /v2/problems:
+  /v2/user/{username}:
     get:
-      summary: List problems (cached, paginated)
+      summary: Get user profile and solved-problem rating_brackets across 8 brackets
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         '200':
-          description: A paginated list of problems
+          description: User profile including rating_brackets (<1000..2400+)
+  /v2/problems:
+    get:
+      summary: List problems (cached, paginated, filterable/sortable by difficulty_rating)
+      parameters:
+        - name: min_rating
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 4000
+        - name: max_rating
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 4000
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [rating_asc, rating_desc]
+      responses:
+        '200':
+          description: A paginated list of problems with numeric difficulty_rating (0..=4000)
   /v2/contests:
     get:
       summary: List contests

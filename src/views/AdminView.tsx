@@ -42,7 +42,7 @@ import {
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { TranslationModal } from '../components/TranslationModal';
 import { VerdictBadge } from '../components/VerdictBadge';
-import { StarDifficulty } from '../components/StarDifficulty';
+import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { WpAdminProblemEditor } from '../components/WpAdminProblemEditor';
 import { WpAdminContestEditor } from '../components/WpAdminContestEditor';
 import { WpAdminOrganizationEditor } from '../components/WpAdminOrganizationEditor';
@@ -74,7 +74,8 @@ interface AdminProblemItem {
   id: number;
   code: string;
   name: string;
-  difficulty?: number;
+  difficulty_rating?: number;
+  difficulty_tier?: string;
   points?: number;
   time_limit?: number;
   memory_limit?: number;
@@ -1118,7 +1119,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                               )}
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap">
-                              <StarDifficulty value={p.difficulty ?? 1} showLabel={false} />
+                              <DifficultyRatingBadge rating={p.difficulty_rating ?? 800} size="sm" />
                             </td>
                             <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{p.time_limit ?? 0}s / {Math.ceil((p.memory_limit ?? 0) / 1024)}MB</td>
                             <td className="py-3 px-4 font-mono whitespace-nowrap">{p.points}</td>

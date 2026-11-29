@@ -4,9 +4,15 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Award, Calendar, Check, AlertCircle, Edit3, CheckCircle2, Clock, Code2, Settings } from 'lucide-react';
+import { Award, BarChart3, Calendar, Check, AlertCircle, Edit3, CheckCircle2, Clock, Code2, Settings } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import {
+  DIFFICULTY_BRACKET_ORDER,
+  DifficultyRatingBadge,
+  getBracketForRating,
+  getBracketRatingMeta,
+} from '../components/DifficultyRatingBadge';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
@@ -21,6 +27,13 @@ interface RecentSubmission {
   memory_kb: number;
   language: string;
   created_at: string;
+}
+
+interface SolvedProblemItem {
+  code: string;
+  name?: string;
+  difficulty_rating?: number;
+  difficulty_tier?: string;
 }
 
 interface UserProfileData {
@@ -38,8 +51,13 @@ interface UserProfileData {
   date_joined: string;
   organizations?: { slug: string; name: string }[];
   badges?: string[];
-  solved_problems?: string[];
+  solved_problems?: Array<string | SolvedProblemItem>;
+  rating_brackets?: Record<string, number>;
   submissions?: RecentSubmission[];
+}
+
+function normalizeSolvedProblem(item: string | SolvedProblemItem): SolvedProblemItem {
+  return typeof item === 'string' ? { code: item } : item;
 }
 
 export const ProfileView: React.FC = () => {
@@ -154,6 +172,26 @@ export const ProfileView: React.FC = () => {
       </div>
     );
   }
+
+  const solvedItems = (profile.solved_problems ?? []).map(normalizeSolvedProblem);
+  const hasExplicitBrackets = Boolean(
+    profile.rating_brackets && Object.keys(profile.rating_brackets).length > 0,
+  );
+  const bracketCounts = DIFFICULTY_BRACKET_ORDER.map((bracket) => {
+    const count = hasExplicitBrackets
+      ? Math.max(0, Number(profile.rating_brackets?.[bracket] ?? 0) || 0)
+      : solvedItems.reduce((acc, item) => {
+          if (typeof item.difficulty_rating !== 'number') return acc;
+          return getBracketForRating(item.difficulty_rating) === bracket ? acc + 1 : acc;
+        }, 0);
+    return {
+      bracket,
+      count,
+      ...getBracketRatingMeta(bracket),
+    };
+  });
+  const maxBracketCount = Math.max(1, ...bracketCounts.map((b) => b.count));
+  const totalBracketSolved = bracketCounts.reduce((acc, b) => acc + b.count, 0);
 
   return (
     <div className="space-y-6 py-6 max-w-5xl mx-auto">
@@ -293,6 +331,87 @@ export const ProfileView: React.FC = () => {
         )}
       </div>
 
+      {/* Problem Rating Distribution Bar Chart */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-rose-500 shrink-0" />
+            <span>{t('profile.rating_distribution')}</span>
+          </h2>
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            {t('profile.rating_distribution_total', { count: totalBracketSolved })}
+          </span>
+        </div>
+
+        <div className="relative pt-2">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-6 bottom-9 sm:bottom-7 flex flex-col justify-between"
+            aria-hidden="true"
+          >
+            <div className="border-t border-dashed border-slate-200/80 dark:border-slate-800/80" />
+            <div className="border-t border-dashed border-slate-200/80 dark:border-slate-800/80" />
+            <div className="border-t border-slate-200 dark:border-slate-700" />
+          </div>
+
+          <div className="relative grid grid-cols-8 gap-1.5 sm:gap-3 items-end">
+            {bracketCounts.map(({ bracket, count, tier }) => {
+              const heightPct =
+                count > 0 ? Math.max(10, Math.round((count / maxBracketCount) * 100)) : 0;
+              const dashIdx = bracket.indexOf('-');
+              const rangeStart = dashIdx >= 0 ? bracket.slice(0, dashIdx) : bracket;
+              const rangeEnd = dashIdx >= 0 ? bracket.slice(dashIdx + 1) : '';
+              return (
+                <div
+                  key={bracket}
+                  className="flex flex-col items-center min-w-0"
+                  title={`${bracket}: ${count}`}
+                >
+                  <span
+                    className={`text-[10px] sm:text-xs font-mono font-bold tabular-nums mb-1.5 ${
+                      count > 0 ? tier.textClass : 'text-slate-400 dark:text-slate-600'
+                    }`}
+                  >
+                    {count}
+                  </span>
+
+                  <div className="w-full h-32 sm:h-40 flex items-end justify-center px-0.5 sm:px-2">
+                    <div
+                      className={`w-full max-w-[44px] rounded-t-md sm:rounded-t-lg transition-all duration-300 ${
+                        count > 0
+                          ? `${tier.barClass} shadow-xs`
+                          : 'bg-slate-200 dark:bg-slate-800'
+                      }`}
+                      style={{
+                        height: count > 0 ? `${heightPct}%` : '4px',
+                      }}
+                    />
+                  </div>
+
+                  <div className="mt-2 h-7 sm:h-5 flex flex-col sm:flex-row items-center justify-center text-center font-mono text-[9px] sm:text-[11px] leading-tight text-slate-600 dark:text-slate-400">
+                    {rangeEnd ? (
+                      <>
+                        <span>{rangeStart}</span>
+                        <span className="hidden sm:inline">-</span>
+                        <span className="sm:hidden text-[8px] opacity-80">–{rangeEnd}</span>
+                        <span className="hidden sm:inline">{rangeEnd}</span>
+                      </>
+                    ) : (
+                      <span>{rangeStart}</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {totalBracketSolved === 0 && (
+          <p className="mt-3 text-xs text-slate-400 dark:text-slate-500 italic text-center">
+            {t('profile.rating_distribution_empty')}
+          </p>
+        )}
+      </div>
+
       {/* Solved Problems Grid */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-6 shadow-sm">
         <h2 className="text-base font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
@@ -300,19 +419,23 @@ export const ProfileView: React.FC = () => {
           {t('profile.solved_problems')}
         </h2>
 
-        {!profile.solved_problems || profile.solved_problems.length === 0 ? (
+        {solvedItems.length === 0 ? (
           <div className="text-xs text-slate-400 dark:text-slate-500 italic py-2">
             {t('profile.no_solved')}
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {profile.solved_problems.map((code) => (
+            {solvedItems.map((item) => (
               <Link
-                key={code}
-                to={`/problem/${code}`}
-                className="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/20 transition"
+                key={item.code}
+                to={`/problem/${item.code}`}
+                title={item.name || item.code}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/20 transition"
               >
-                {code}
+                <span>{item.code}</span>
+                {typeof item.difficulty_rating === 'number' && (
+                  <DifficultyRatingBadge rating={item.difficulty_rating} size="sm" />
+                )}
               </Link>
             ))}
           </div>

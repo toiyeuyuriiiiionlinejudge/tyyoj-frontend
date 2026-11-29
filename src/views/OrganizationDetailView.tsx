@@ -31,7 +31,11 @@ import {
 } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { MartorMarkdownEditor } from '../components/MartorMarkdownEditor';
-import { StarDifficulty } from '../components/StarDifficulty';
+import {
+  DifficultyRatingBadge,
+  QUICK_RATING_VALUES,
+  getRatingTier,
+} from '../components/DifficultyRatingBadge';
 import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
@@ -53,7 +57,8 @@ interface OrgProblemRow {
   id: number;
   code: string;
   name: string;
-  difficulty?: number;
+  difficulty_rating?: number;
+  difficulty_tier?: string;
   time_limit: number;
   memory_limit: number;
   points: number;
@@ -111,7 +116,8 @@ interface OrgDetailData {
     code: string;
     name: string;
     points: number;
-    difficulty: number;
+    difficulty_rating: number;
+    difficulty_tier?: string;
     is_public: boolean;
     is_organization_private: boolean;
     created_at: string;
@@ -189,7 +195,7 @@ export const OrganizationDetailView: React.FC = () => {
     points: 100,
     time_limit: 1.0,
     memory_limit: 65536,
-    difficulty: 2,
+    difficulty_rating: 800,
     is_public: false,
     is_organization_private: true,
   });
@@ -826,7 +832,7 @@ export const OrganizationDetailView: React.FC = () => {
                             {p.code} • {new Date(p.created_at).toLocaleDateString()}
                           </div>
                         </div>
-                        <StarDifficulty value={p.difficulty ?? 1} showLabel={false} />
+                        <DifficultyRatingBadge rating={p.difficulty_rating ?? 800} size="sm" />
                       </Link>
                     ))}
                   </div>
@@ -944,8 +950,8 @@ export const OrganizationDetailView: React.FC = () => {
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-4">
-                      <StarDifficulty value={p.difficulty ?? 1} showLabel={false} />
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <DifficultyRatingBadge rating={p.difficulty_rating ?? 800} size="sm" />
                     </td>
                     <td className="py-3 px-4 font-mono text-slate-500">
                       {p.time_limit}s / {Math.ceil(p.memory_limit / 1024)}MB
@@ -1501,6 +1507,9 @@ export const OrganizationDetailView: React.FC = () => {
                 headers: getHeaders(true),
                 body: JSON.stringify({
                   ...probForm,
+                  difficulty_rating: Number.isFinite(probForm.difficulty_rating)
+                    ? Math.max(0, Math.min(4000, Math.round(probForm.difficulty_rating)))
+                    : 800,
                   organization_id: org.id,
                 }),
               });
@@ -1515,7 +1524,7 @@ export const OrganizationDetailView: React.FC = () => {
                   points: 100,
                   time_limit: 1.0,
                   memory_limit: 65536,
-                  difficulty: 2,
+                  difficulty_rating: 800,
                   is_public: false,
                   is_organization_private: true,
                 });
@@ -1552,6 +1561,52 @@ export const OrganizationDetailView: React.FC = () => {
                 placeholder="Problem name"
                 className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
               />
+            </div>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="org-create-prob-rating" className="block text-xs font-semibold">
+                  {t('problems.difficulty_rating_label')}
+                </label>
+                <DifficultyRatingBadge rating={probForm.difficulty_rating} size="sm" showTier />
+              </div>
+              <input
+                id="org-create-prob-rating"
+                type="number"
+                min={0}
+                max={4000}
+                step={100}
+                value={probForm.difficulty_rating}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setProbForm({
+                    ...probForm,
+                    difficulty_rating: Number.isFinite(next)
+                      ? Math.max(0, Math.min(4000, Math.round(next)))
+                      : 800,
+                  });
+                }}
+                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_RATING_VALUES.map((val) => {
+                  const active = probForm.difficulty_rating === val;
+                  const tier = getRatingTier(val);
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setProbForm({ ...probForm, difficulty_rating: val })}
+                      className={`px-2 py-0.5 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer ${
+                        active
+                          ? `${tier.badgeClass} ring-2 ring-rose-500/40`
+                          : 'bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 border-slate-200 dark:border-zinc-800 hover:border-rose-400'
+                      }`}
+                    >
+                      {val}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Description</label>

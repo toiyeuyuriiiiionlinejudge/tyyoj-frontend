@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { BlogPostItem } from '../types/blog';
 import { formatDate } from '../utils/format';
 
@@ -30,6 +31,8 @@ interface ProblemPreview {
   name: string;
   points: number;
   time_limit: number;
+  difficulty_rating?: number;
+  difficulty_tier?: string;
 }
 
 interface ContestPreview {
@@ -323,9 +326,14 @@ export const HomeView: React.FC = () => {
                       <h4 className="font-bold text-slate-900 dark:text-slate-200 text-sm truncate">{p.name}</h4>
                       <span className="font-mono text-xs text-slate-500">{p.code}</span>
                     </div>
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
-                      {p.points} pts
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {typeof p.difficulty_rating === 'number' && (
+                        <DifficultyRatingBadge rating={p.difficulty_rating} size="sm" />
+                      )}
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        {p.points} pts
+                      </span>
+                    </div>
                   </div>
                 </Link>
               ))

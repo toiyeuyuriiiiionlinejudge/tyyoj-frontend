@@ -17,7 +17,7 @@ We partition Toi Yêu Yuri Online Judge across specialized repositories under `t
    - Responsibilities: Core domain entities, wire framing protocol (`!I` + zlib JSON), 14 standard verdicts, 6 contest scoring engines, Elo/MMR rating math, SSRF scheme/host validators.
 
 3. `tyyoj-backend`:
-   - Responsibilities: Rust Axum HTTP API (`/api/v2/...`), 17 idempotent PostgreSQL SQLx migrations, Argon2id/PBKDF2 auth, TOTP/WebAuthn 2FA, 33-permission RBAC + 4 admin tiers, TCP bridge (`:9999`), Redis-first single-flight caching/rate-limiting/locking, 1:1 WebP avatars, active script-injection rejection, Owner-only `cloudflared` Podman provisioning.
+   - Responsibilities: Rust Axum HTTP API (`/api/v2/...`), consolidated PostgreSQL SQLx schema (`001_consolidated_schema.sql`), Argon2id/PBKDF2 auth, TOTP/WebAuthn 2FA, 33-permission RBAC + 4 admin tiers, TCP bridge (`:9999`), Redis-first single-flight caching/rate-limiting/locking, 1:1 WebP avatars, active script-injection rejection, Owner-only `cloudflared` Podman provisioning.
 
 4. `tyyoj-judge`:
    - Responsibilities: Standalone Rust execution daemon, TCP bridge client (`:9999`), Linux `ptrace`/`wait4` resource enforcement, custom checkers (`testlib.h`), interactive graders.

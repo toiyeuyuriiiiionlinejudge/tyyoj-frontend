@@ -19,7 +19,11 @@ import {
   Shield,
   Tag,
 } from 'lucide-react';
-import { StarDifficulty } from './StarDifficulty';
+import {
+  DifficultyRatingBadge,
+  QUICK_RATING_VALUES,
+  getRatingTier,
+} from './DifficultyRatingBadge';
 import { MartorMarkdownEditor } from './MartorMarkdownEditor';
 import { SearchableUserMultiSelect, LookupUser } from './SearchableUserMultiSelect';
 import { useAuth } from '../context/useAuth';
@@ -40,7 +44,7 @@ export interface WpProblemFormState {
   code: string;
   name: string;
   description: string;
-  difficulty: number;
+  difficulty_rating: number;
   is_public: boolean;
   is_manually_managed: boolean;
   allow_view_feedback: boolean;
@@ -133,7 +137,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
     code: '',
     name: '',
     description: '',
-    difficulty: 1,
+    difficulty_rating: 800,
     is_public: true,
     is_manually_managed: false,
     allow_view_feedback: true,
@@ -209,7 +213,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               code: p.code || editCode,
               name: p.name || '',
               description: p.description || '',
-              difficulty: p.difficulty ?? 1,
+              difficulty_rating: typeof p.difficulty_rating === 'number' ? p.difficulty_rating : 800,
               is_public: p.is_public ?? true,
               is_manually_managed: p.is_manually_managed ?? false,
               allow_view_feedback: p.allow_view_feedback ?? true,
@@ -337,11 +341,16 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
           ? `${form.publish_date_part}T${form.publish_time_part}:00Z`
           : undefined;
 
+      const rawRating = Number(form.difficulty_rating);
+      const difficultyRating = Number.isFinite(rawRating)
+        ? Math.max(0, Math.min(4000, Math.round(rawRating)))
+        : 800;
+
       const payload = {
         code: form.code.trim(),
         name: form.name.trim(),
         description: form.description,
-        difficulty: Number(form.difficulty),
+        difficulty_rating: difficultyRating,
         is_public: form.is_public,
         is_manually_managed: form.is_manually_managed,
         allow_view_feedback: form.allow_view_feedback,
@@ -559,17 +568,73 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
         </div>
       </section>
 
-      {/* 2. Difficulty (5-Star Rating Selector) */}
+      {/* 2. Difficulty (Numeric Rating 0–4000) */}
       <section className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
-          2. {t('wpadmin.difficulty_section')}
-        </h3>
-        <StarDifficulty
-          value={form.difficulty}
-          editable
-          size="lg"
-          onChange={(val) => setForm({ ...form, difficulty: val })}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-2">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+            2. {t('wpadmin.difficulty_section')}
+          </h3>
+          <DifficultyRatingBadge rating={form.difficulty_rating} size="lg" showTier />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+          <div>
+            <label
+              htmlFor="wpadmin-difficulty-rating"
+              className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1"
+            >
+              {t('problems.difficulty_rating_label')}
+            </label>
+            <input
+              id="wpadmin-difficulty-rating"
+              type="number"
+              min={0}
+              max={4000}
+              step={100}
+              value={form.difficulty_rating}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setForm({
+                  ...form,
+                  difficulty_rating: Number.isFinite(next)
+                    ? Math.max(0, Math.min(4000, Math.round(next)))
+                    : 800,
+                });
+              }}
+              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <span className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+              {t('wpadmin.difficulty_presets')}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_RATING_VALUES.map((val) => {
+                const active = form.difficulty_rating === val;
+                const tier = getRatingTier(val);
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setForm({ ...form, difficulty_rating: val })}
+                    className={`px-2.5 py-1 rounded-xl border text-xs font-mono font-bold transition cursor-pointer ${
+                      active
+                        ? `${tier.badgeClass} ring-2 ring-rose-500/40 shadow-xs`
+                        : 'bg-slate-50 dark:bg-zinc-950 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:border-rose-400'
+                    }`}
+                  >
+                    {val}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+          {t('wpadmin.difficulty_rating_hint')}
+        </p>
       </section>
 
       {/* 3. Authors, Curators & Testers */}

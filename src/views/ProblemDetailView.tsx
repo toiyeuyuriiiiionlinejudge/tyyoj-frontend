@@ -11,7 +11,7 @@ import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
-import { StarDifficulty } from '../components/StarDifficulty';
+import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n, Language } from '../context/useI18n';
@@ -32,7 +32,8 @@ interface ProblemDetail {
   memory_limit: number;
   is_public: boolean;
   author_id?: number;
-  difficulty?: number;
+  difficulty_rating: number;
+  difficulty_tier?: string;
   pdf_url?: string;
   source?: string;
   license?: string;
@@ -335,7 +336,7 @@ export const ProblemDetailView: React.FC = () => {
           <div className="border-b border-slate-200 dark:border-zinc-800 pb-4 space-y-3">
             <h1 className="text-3xl font-extrabold text-slate-900 dark:text-zinc-100 tracking-tight">{problem.name}</h1>
             <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-500 dark:text-zinc-400">
-              <StarDifficulty value={problem.difficulty ?? 1} editable={false} />
+              <DifficultyRatingBadge rating={problem.difficulty_rating ?? 800} showTier />
               <span className="flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
                 {problem.time_limit}s

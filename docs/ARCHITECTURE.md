@@ -497,7 +497,27 @@ horizontal overflow.
 
 ---
 
-## 10. Build & Quality Gates
+## 10. Numeric Problem Difficulty Ratings & Profile Brackets
+
+Problem difficulty in `ProblemsView`, `ProblemDetailView`, problem editors, and `ProfileView` uses numeric `difficulty_rating` (`0..=4000`, default `800`) rather than legacy `1..=5` star ratings:
+
+| Rating Range | Canonical Tier | Badge Color |
+| --- | --- | --- |
+| `< 1200` | Newbie | Gray |
+| `1200–1399` | Pupil | Green |
+| `1400–1599` | Specialist | Cyan |
+| `1600–1899` | Expert | Blue |
+| `1900–2099` | Candidate Master | Violet |
+| `2100–2399` | Master | Orange |
+| `2400+` | Grandmaster | Red |
+
+- **Directory filtering & sorting (`ProblemsView`):** Queries `GET /api/v2/problems?min_rating=&max_rating=&sort=rating_asc|rating_desc`. Legacy `1..=5` star filter values or editor inputs convert automatically on the backend to `800, 1200, 1600, 2000, 2400`.
+- **Profile rating breakdown (`ProfileView`):** Consumes `rating_brackets` from `GET /api/v2/user/:username` across 8 solved-problem brackets (`<1000`, `1000-1199`, `1200-1399`, `1400-1599`, `1600-1899`, `1900-2099`, `2100-2399`, `2400+`).
+- **UI parity:** All tier labels, range filters, sort labels, and profile bracket tooltips enforce 100% `vi`/`en` dictionary parity (`I18nContext`) and Light/Dark contrast parity.
+
+---
+
+## 11. Build & Quality Gates
 
 The frontend ships only when all of these pass:
 

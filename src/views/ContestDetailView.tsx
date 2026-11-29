@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
+import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
 import { useAuth } from '../context/useAuth';
@@ -43,6 +44,8 @@ interface ContestProblemDetail {
   letter: string;
   label: string;
   points: number;
+  difficulty_rating?: number;
+  difficulty_tier?: string;
   partial: boolean;
   is_pretested: boolean;
   max_submissions: number | null;
@@ -923,12 +926,17 @@ export const ContestDetailView: React.FC = () => {
                           {p.label || p.letter}
                         </td>
                         <td className="py-3 px-4">
-                          <Link
-                            to={`/problem/${p.code}?contest=${contest.key}`}
-                            className="font-semibold text-slate-900 dark:text-zinc-100 hover:text-rose-600 dark:hover:text-rose-400 hover:underline"
-                          >
-                            {p.name}
-                          </Link>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              to={`/problem/${p.code}?contest=${contest.key}`}
+                              className="font-semibold text-slate-900 dark:text-zinc-100 hover:text-rose-600 dark:hover:text-rose-400 hover:underline"
+                            >
+                              {p.name}
+                            </Link>
+                            {typeof p.difficulty_rating === 'number' && (
+                              <DifficultyRatingBadge rating={p.difficulty_rating} size="sm" />
+                            )}
+                          </div>
                           <div className="text-[11px] text-slate-400 font-mono">
                             {p.time_limit}s / {Math.ceil(p.memory_limit / 1024)}MB
                             {p.max_submissions !== null && ` • max ${p.max_submissions} subs`}
