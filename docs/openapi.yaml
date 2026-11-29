@@ -75,6 +75,99 @@ paths:
   /v2/admin/cloudflared:
     get:
       summary: Owner-only Cloudflare Tunnel configuration & container runtime status
+      description: >-
+        Requires `RequireOwner` (`admin_tier == 'owner'`). Returns sanitized
+        `cloudflared_config` settings (`has_token` / `has_credentials` instead
+        of raw secrets), generated `config.yml` preview, and live Podman
+        `runtime` telemetry (`network`, `networks`, `nginx_container`,
+        `resolution_mode`, `origin_url`, `origin_reachable`, `origin_status`).
       responses:
         '200':
-          description: Sanitized config and generated config.yml preview
+          description: >-
+            Sanitized config, generated config.yml preview, and Podman network
+            attachment / origin reachability status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, data]
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    required: [enabled, auth_mode, has_token, has_credentials, config_yml_preview, runtime]
+                    properties:
+                      enabled:
+                        type: boolean
+                      auth_mode:
+                        type: string
+                        enum: [token, credentials]
+                      has_token:
+                        type: boolean
+                      has_credentials:
+                        type: boolean
+                      tunnel_id:
+                        type: string
+                      config_yml_preview:
+                        type: string
+                      runtime:
+                        $ref: '#/components/schemas/CloudflaredRuntimeStatus'
+        '403':
+          description: Forbidden for non-owner accounts
+components:
+  schemas:
+    CloudflaredRuntimeStatus:
+      type: object
+      description: Live Podman container state, Nginx network attachment, and origin reachability telemetry for tyyoj-cloudflared.
+      required:
+        - container_exists
+        - running
+        - status
+        - uptime
+        - health
+        - origin_url
+        - origin_reachable
+      properties:
+        container_exists:
+          type: boolean
+        running:
+          type: boolean
+        status:
+          type: string
+        uptime:
+          type: string
+        health:
+          type: string
+        network:
+          type: string
+          nullable: true
+          description: Primary Podman network attached to tyyoj-cloudflared (or target network when stopped).
+        networks:
+          type: array
+          items:
+            type: string
+          description: All Podman networks currently attached to tyyoj-cloudflared.
+        nginx_container:
+          type: string
+          nullable: true
+          description: Active Nginx container matched via Podman inspection (omitted when Nginx runs on the host).
+        resolution_mode:
+          type: string
+          nullable: true
+          enum: [nginx_container_dns, nginx_container_bridge, host_gateway_fallback, env_override]
+          description: Network and host-gateway resolution strategy used for reaching http://tyyoj-nginx:7729.
+        origin_url:
+          type: string
+          description: Upstream health probe URL for the primary HTTP ingress rule (default http://tyyoj-nginx:7729/api/health).
+        origin_reachable:
+          type: boolean
+          description: Whether the upstream Nginx origin probe succeeded and network/--add-host wiring matches.
+        origin_status:
+          type: string
+          nullable: true
+          description: Diagnostic origin probe message, network mismatch hint, or missing --add-host warning.
+        last_error:
+          type: string
+          nullable: true

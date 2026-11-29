@@ -8,18 +8,22 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Check,
+  CheckCircle2,
   ChevronDown,
   Cloud,
   Copy,
   Eye,
   EyeOff,
   FileCode2,
+  Network,
   Plus,
   RefreshCw,
   Save,
+  Server,
   Terminal,
   Trash2,
   X,
@@ -42,6 +46,13 @@ export interface CloudflaredRuntimeStatus {
   status: string;
   uptime: string;
   health: string;
+  network?: string;
+  networks?: string[];
+  nginx_container?: string;
+  resolution_mode?: string;
+  origin_url?: string;
+  origin_reachable?: boolean;
+  origin_status?: string;
   last_error?: string;
 }
 
@@ -121,8 +132,65 @@ const DEFAULT_FORM: CloudflaredConfigData = {
     status: 'stopped',
     uptime: '',
     health: 'none',
+    network: '',
+    networks: [],
+    nginx_container: '',
+    resolution_mode: '',
+    origin_url: '',
+    origin_reachable: false,
+    origin_status: '',
   },
 };
+
+const RESOLUTION_MODE_META: Record<
+  string,
+  { labelKey: string; badgeCls: string }
+> = {
+  nginx_container_dns: {
+    labelKey: 'cf.resolution_nginx_dns',
+    badgeCls:
+      'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-zinc-200 border-slate-300/80 dark:border-zinc-600',
+  },
+  nginx_container_bridge: {
+    labelKey: 'cf.resolution_nginx_bridge',
+    badgeCls:
+      'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-zinc-200 border-slate-300/80 dark:border-zinc-600',
+  },
+  host_gateway_fallback: {
+    labelKey: 'cf.resolution_host_gateway',
+    badgeCls:
+      'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+  },
+  env_override: {
+    labelKey: 'cf.resolution_env_override',
+    badgeCls:
+      'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-zinc-200 border-slate-300/80 dark:border-zinc-600',
+  },
+};
+
+/**
+ * Resolves the localized badge label and Tailwind styling for a Podman upstream
+ * resolution strategy, falling back cleanly for unmapped backend values.
+ */
+function getResolutionModeMeta(
+  mode: string | undefined,
+  t: (key: string) => string,
+): { label: string; badgeCls: string } | null {
+  const normalized = mode?.trim();
+  if (!normalized) return null;
+  const entry = RESOLUTION_MODE_META[normalized];
+  if (!entry) {
+    return {
+      label: normalized,
+      badgeCls:
+        'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-zinc-200 border-slate-300/80 dark:border-zinc-600',
+    };
+  }
+  return {
+    label: t(entry.labelKey),
+    badgeCls: entry.badgeCls,
+  };
+}
 
 /**
  * Parses a numeric input value with a finite fallback so empty or invalid entries
@@ -329,6 +397,18 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
   };
 
   const badge = statusBadge();
+  const rt = form.runtime;
+  const primaryNetwork = rt.network?.trim() || rt.networks?.[0]?.trim() || '';
+  const extraNetworkCount =
+    rt.networks && rt.networks.length > 1 ? rt.networks.length - 1 : 0;
+  const nginxContainer = rt.nginx_container?.trim() || '';
+  const resolutionMeta = getResolutionModeMeta(rt.resolution_mode, t);
+  const originUrl = rt.origin_url?.trim() || '';
+  const originStatus = rt.origin_status?.trim() || '';
+  const hasOriginReachability = typeof rt.origin_reachable === 'boolean';
+  const showTelemetryRow =
+    hasOriginReachability ||
+    Boolean(primaryNetwork || nginxContainer || resolutionMeta || originUrl || originStatus);
 
   if (loading) {
     return (
@@ -340,65 +420,160 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 max-w-full">
       {/* Status & Lifecycle Bar */}
-      <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
-        <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
-            <Cloud className="w-5 h-5" />
-          </div>
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('cf.title')}</h2>
-              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.cls}`}>
-                {badge.label}
-              </span>
+      <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
+              <Cloud className="w-5 h-5" />
             </div>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">{t('cf.subtitle')}</p>
-            {form.runtime.uptime && (
-              <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">
-                {t('cf.uptime_label')}: {form.runtime.uptime} · health: {form.runtime.health}
-              </p>
-            )}
-            {form.runtime.last_error && (
-              <p className="text-[11px] font-mono text-rose-600 dark:text-rose-400">
-                {form.runtime.last_error}
-              </p>
-            )}
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('cf.title')}</h2>
+                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.cls}`}>
+                  {badge.label}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">{t('cf.subtitle')}</p>
+              {rt.uptime && (
+                <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 break-words [overflow-wrap:anywhere]">
+                  {t('cf.uptime_label')}: {rt.uptime} · health: {rt.health}
+                </p>
+              )}
+              {rt.last_error && (
+                <p className="text-[11px] font-mono text-rose-600 dark:text-rose-400 break-words [overflow-wrap:anywhere]">
+                  {rt.last_error}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowPreviewModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-700 cursor-pointer"
+            >
+              <FileCode2 className="w-3.5 h-3.5" />
+              {t('cf.preview_yml')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !showLogsDrawer;
+                setShowLogsDrawer(next);
+                if (next) void fetchLogs();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-700 cursor-pointer"
+            >
+              <Terminal className="w-3.5 h-3.5" />
+              {t('cf.view_logs')}
+            </button>
+            <button
+              type="button"
+              disabled={!form.enabled || restarting}
+              onClick={handleRestart}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${restarting ? 'animate-spin' : ''}`} />
+              {t('cf.restart_btn')}
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPreviewModal(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-700 cursor-pointer"
-          >
-            <FileCode2 className="w-3.5 h-3.5" />
-            {t('cf.preview_yml')}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const next = !showLogsDrawer;
-              setShowLogsDrawer(next);
-              if (next) void fetchLogs();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-700 cursor-pointer"
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            {t('cf.view_logs')}
-          </button>
-          <button
-            type="button"
-            disabled={!form.enabled || restarting}
-            onClick={handleRestart}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${restarting ? 'animate-spin' : ''}`} />
-            {t('cf.restart_btn')}
-          </button>
-        </div>
+        {/* Podman Network & Upstream Origin Reachability Telemetry */}
+        {showTelemetryRow && (
+          <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex flex-col gap-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              {hasOriginReachability && (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border max-w-full ${
+                    rt.origin_reachable
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                  }`}
+                >
+                  {rt.origin_reachable ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>
+                    {rt.origin_reachable ? t('cf.origin_reachable') : t('cf.origin_unreachable')}
+                  </span>
+                </span>
+              )}
+
+              {primaryNetwork && (
+                <span
+                  title={rt.networks && rt.networks.length > 0 ? rt.networks.join(', ') : primaryNetwork}
+                  className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] border border-slate-200 dark:border-zinc-700 bg-slate-100/80 dark:bg-zinc-800/80 text-slate-700 dark:text-zinc-200 max-w-full min-w-0"
+                >
+                  <Network className="w-3 h-3 text-slate-500 dark:text-zinc-400 shrink-0" />
+                  <span className="font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                    {t('cf.network_label')}:
+                  </span>
+                  <code className="font-mono font-semibold break-all">{primaryNetwork}</code>
+                  {extraNetworkCount > 0 && (
+                    <span className="font-mono text-[10px] text-slate-500 dark:text-zinc-400">
+                      +{extraNetworkCount}
+                    </span>
+                  )}
+                </span>
+              )}
+
+              {(nginxContainer || resolutionMeta) && (
+                <span className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-200 max-w-full min-w-0">
+                  <Server className="w-3 h-3 text-slate-500 dark:text-zinc-400 shrink-0" />
+                  {nginxContainer && (
+                    <>
+                      <span className="font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                        {t('cf.nginx_label')}:
+                      </span>
+                      <code className="font-mono font-semibold break-all">{nginxContainer}</code>
+                    </>
+                  )}
+                  {resolutionMeta && (
+                    <span
+                      title={rt.resolution_mode}
+                      data-resolution-mode={rt.resolution_mode}
+                      className={`px-1.5 py-px rounded-md text-[10px] font-mono font-semibold border ${resolutionMeta.badgeCls}`}
+                    >
+                      {resolutionMeta.label}
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
+
+            {(originUrl || originStatus) && (
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] min-w-0">
+                {originUrl && (
+                  <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                    <span className="font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                      {t('cf.origin_label')}:
+                    </span>
+                    <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 font-mono break-all max-w-full">
+                      {originUrl}
+                    </code>
+                  </span>
+                )}
+                {originStatus && (
+                  <span
+                    className={`font-mono break-words [overflow-wrap:anywhere] max-w-full ${
+                      rt.origin_reachable
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    {originStatus}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Collapsible Container Logs Drawer */}
