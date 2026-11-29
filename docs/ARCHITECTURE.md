@@ -517,7 +517,19 @@ Problem difficulty in `ProblemsView`, `ProblemDetailView`, problem editors, and 
 
 ---
 
-## 11. Build & Quality Gates
+## 11. Admin Account & Profile Studio UI
+
+The `/admin` (`users` tab) control plane (`src/components/AdminUsersPanel.tsx` + `src/components/AdminUserEditorModal.tsx`) replaces inline user rows with a dedicated management directory and two-tab user studio:
+
+- **Searchable, Filterable Directory (`AdminUsersPanel.tsx`):** Debounced query filtering (`q`), status (`active`, `inactive`, `banned`, `staff`), and `admin_tier` selectors backed by paginated `GET /api/v2/admin/users`, quick moderation/security indicators (`Banned`, `Muted`, `Unlisted`, `2FA`), and `+ Add user` / Edit / Delete actions.
+- **Two-Tab Studio (`AdminUserEditorModal.tsx`):**
+  - **Account & Permissions tab:** Username, First/Last Name, Email, Argon2id password creation & inline administrative password reset (`POST /api/v2/admin/users/:id/password` with immediate session revocation notice), Active / Banned switches, `admin_tier` & custom `media_quota_bytes` defaults (`2 GB` / `512 MB`), inline `+ Create Group` (`POST /api/v2/admin/groups`), and dual-pane `Groups`, `Direct User Permissions`, and `Organizations` selectors with computed **Effective Permissions** preview.
+  - **Profile, Moderation & Security tab:** Avatar preview & admin clear (`DELETE /avatar`), `display_rank`, `display_name_override`, `badges`, `display_badge`, live `MathMarkdown` `about` preview, points/rating/timezone/UI/editor preferences, moderation (`comment_mute`, `is_unlisted`, `allow_tagging`, `ban_reason`, internal staff-only `internal_notes`), `ip_allowlist` CIDR rules, `current_contest_id`, 2FA reset (`POST /reset-2fa`), and WebAuthn credential revocation (`DELETE /webauthn/:cred_id`).
+- **Strict Owner & Workflow Safety:** Non-owner staff see read-only owner protection warnings when viewing `owner` accounts (backed by `403 Forbidden` server guards), and editors support **Save**, **Save and add another**, and **Save and continue editing** flows.
+
+---
+
+## 12. Build & Quality Gates
 
 The frontend ships only when all of these pass:
 
