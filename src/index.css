@@ -47,4 +47,25 @@ pre {
   .tyyoj-print-notice {
     display: block !important;
   }
+
+  body.tyyoj-contest-shielded * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+
+/* Full-page contest shield selective text selection (preserves sample I/O & code editor) */
+.tyyoj-contest-shield-root {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tyyoj-contest-shield-root [data-sample-io="true"],
+.tyyoj-contest-shield-root [data-sample-io="true"] *,
+.tyyoj-contest-shield-root .cm-editor,
+.tyyoj-contest-shield-root .cm-editor *,
+.tyyoj-contest-shield-root textarea,
+.tyyoj-contest-shield-root input {
+  -webkit-user-select: text;
+  user-select: text;
 }

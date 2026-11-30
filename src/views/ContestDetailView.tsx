@@ -3,7 +3,7 @@
  * countdown, problem list, standings/scoreboard, clarifications, statistics, and admin bar.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -11,6 +11,8 @@ import {
   Clock,
   Users,
   Shield,
+  ShieldAlert,
+  ShieldCheck,
   Award,
   CheckCircle2,
   Edit,
@@ -25,6 +27,8 @@ import {
   Send,
   Play,
   Eye,
+  Code2,
+  Ban,
   X,
   Plus,
 } from 'lucide-react';
@@ -100,6 +104,11 @@ interface ContestDetailData {
   og_image?: string;
   logo_override_image?: string;
   disallow_virtual: boolean;
+  anticheat_enabled?: boolean;
+  anticheat_auto_ban?: boolean;
+  anticheat_similarity_threshold?: number;
+  anticheat_flag_threshold?: number;
+  anticheat_ban_duration_minutes?: number;
   access_code_required: boolean;
   ranking_access_code_required: boolean;
   requires_access_code_unlock: boolean;
@@ -204,7 +213,134 @@ interface ClarificationItem {
   created_at: string;
 }
 
-type DetailTab = 'info' | 'rankings' | 'statistics' | 'submissions';
+interface AnticheatFlagItem {
+  id: number;
+  user_id: number;
+  username: string;
+  matched_user_id?: number | null;
+  matched_username: string;
+  submission_id: number;
+  matched_submission_id?: number | null;
+  problem_code: string;
+  problem_label?: string;
+  language: string;
+  similarity: number;
+  status: string;
+  source_code?: string | null;
+  matched_source_code?: string | null;
+  created_at: string;
+}
+
+interface AnticheatBanItem {
+  id?: number;
+  user_id: number;
+  username: string;
+  reason?: string | null;
+  flag_count: number;
+  banned_at?: string | null;
+  expires_at: string;
+  is_active?: boolean;
+}
+
+interface AnticheatSecurityEventItem {
+  id: number;
+  user_id?: number | null;
+  username: string;
+  problem_code?: string | null;
+  event_type: string;
+  details?: string | null;
+  created_at: string;
+}
+
+interface AnticheatOverviewData {
+  config?: {
+    anticheat_enabled?: boolean;
+    anticheat_auto_ban?: boolean;
+    anticheat_similarity_threshold?: number;
+    anticheat_flag_threshold?: number;
+    anticheat_ban_duration_minutes?: number;
+  };
+  summary?: {
+    open_flags?: number;
+    active_bans?: number;
+    security_events_count?: number;
+  };
+  flags: AnticheatFlagItem[];
+  bans: AnticheatBanItem[];
+  security_events: AnticheatSecurityEventItem[];
+}
+
+type DetailTab = 'info' | 'rankings' | 'statistics' | 'submissions' | 'anticheat';
+
+function normalizeAnticheatResponse(rawJson: unknown): AnticheatOverviewData {
+  const root = (rawJson && typeof rawJson === 'object' ? rawJson : {}) as Record<string, unknown>;
+  const data = (root.data && typeof root.data === 'object' ? root.data : root) as Record<string, unknown>;
+  const rawFlags = Array.isArray(data.flags) ? data.flags : [];
+  const rawBans = Array.isArray(data.bans) ? data.bans : [];
+  const rawEvents = Array.isArray(data.security_events)
+    ? data.security_events
+    : Array.isArray(data.events)
+      ? data.events
+      : [];
+
+  return {
+    config:
+      data.config && typeof data.config === 'object'
+        ? (data.config as AnticheatOverviewData['config'])
+        : undefined,
+    summary:
+      data.summary && typeof data.summary === 'object'
+        ? (data.summary as AnticheatOverviewData['summary'])
+        : undefined,
+    flags: rawFlags.map((item) => {
+      const f = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        id: Number(f.id ?? 0),
+        user_id: Number(f.user_id ?? 0),
+        username: String(f.username ?? ''),
+        matched_user_id: typeof f.matched_user_id === 'number' ? f.matched_user_id : null,
+        matched_username: String(f.matched_username ?? ''),
+        submission_id: Number(f.submission_id ?? 0),
+        matched_submission_id:
+          typeof f.matched_submission_id === 'number' ? f.matched_submission_id : null,
+        problem_code: String(f.problem_code ?? ''),
+        problem_label: typeof f.problem_label === 'string' ? f.problem_label : undefined,
+        language: String(f.language ?? ''),
+        similarity: Number(f.similarity ?? f.similarity_score ?? 0),
+        status: String(f.status ?? 'open'),
+        source_code: typeof f.source_code === 'string' ? f.source_code : null,
+        matched_source_code:
+          typeof f.matched_source_code === 'string' ? f.matched_source_code : null,
+        created_at: String(f.created_at ?? f.flagged_at ?? ''),
+      };
+    }),
+    bans: rawBans.map((item) => {
+      const b = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        id: typeof b.id === 'number' ? b.id : undefined,
+        user_id: Number(b.user_id ?? 0),
+        username: String(b.username ?? ''),
+        reason: typeof b.reason === 'string' ? b.reason : null,
+        flag_count: Number(b.flag_count ?? 0),
+        banned_at: typeof b.banned_at === 'string' ? b.banned_at : null,
+        expires_at: String(b.expires_at ?? b.banned_until ?? ''),
+        is_active: typeof b.is_active === 'boolean' ? b.is_active : undefined,
+      };
+    }),
+    security_events: rawEvents.map((item) => {
+      const ev = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        id: Number(ev.id ?? 0),
+        user_id: typeof ev.user_id === 'number' ? ev.user_id : null,
+        username: String(ev.username ?? ''),
+        problem_code: typeof ev.problem_code === 'string' ? ev.problem_code : null,
+        event_type: String(ev.event_type ?? ''),
+        details: typeof ev.details === 'string' ? ev.details : null,
+        created_at: String(ev.created_at ?? ''),
+      };
+    }),
+  };
+}
 
 const formatDuration = (ms: number): string => {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -236,6 +372,11 @@ export const ContestDetailView: React.FC = () => {
   const [stats, setStats] = useState<StatisticsResponse | null>(null);
   const [submissions, setSubmissions] = useState<ContestSubmissionItem[]>([]);
   const [clarifications, setClarifications] = useState<ClarificationItem[]>([]);
+  const [anticheatData, setAnticheatData] = useState<AnticheatOverviewData | null>(null);
+  const [anticheatError, setAnticheatError] = useState<string | null>(null);
+  const [anticheatBusy, setAnticheatBusy] = useState(false);
+  const [expandedFlagId, setExpandedFlagId] = useState<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   // Registration modal
   const [regModalOpen, setRegModalOpen] = useState(false);
@@ -254,14 +395,47 @@ export const ContestDetailView: React.FC = () => {
   const [clarAnswerPublic, setClarAnswerPublic] = useState(true);
   const [isTranslationModalOpen, setIsTranslationModalOpen] = useState(false);
 
-  const notify = (text: string, isError = false) => {
+  const notify = useCallback((text: string, isError = false) => {
     setToastMsg({ text, isError });
-    setTimeout(() => setToastMsg(null), 4000);
-  };
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
+    }, 4000);
+  }, []);
+
+  const canManageAnticheat = Boolean(
+    token && user && contest && (contest.can_edit || canAccessAdminPanel(user))
+  );
+
+  const loadAnticheat = useCallback(async () => {
+    if (!key || !token) return;
+    try {
+      const res = await fetch(`/api/v2/contest/${key}/anticheat`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setAnticheatError(json?.error || 'Failed to load anti-cheat telemetry');
+        return;
+      }
+      setAnticheatError(null);
+      setAnticheatData(normalizeAnticheatResponse(json));
+    } catch {
+      setAnticheatError('Network error while loading anti-cheat monitor');
+    }
+  }, [key, token]);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
 
   const loadContest = useCallback(async () => {
@@ -386,11 +560,26 @@ export const ContestDetailView: React.FC = () => {
           if (active && d.data) setSubmissions(d.data);
         })
         .catch(() => {});
+    } else if (activeTab === 'anticheat' && token && canManageAnticheat) {
+      fetch(`/api/v2/contest/${key}/anticheat`, { headers })
+        .then(async (r) => {
+          const json = await r.json();
+          if (!active) return;
+          if (!r.ok) {
+            setAnticheatError(json?.error || 'Failed to load anti-cheat telemetry');
+            return;
+          }
+          setAnticheatError(null);
+          setAnticheatData(normalizeAnticheatResponse(json));
+        })
+        .catch(() => {
+          if (active) setAnticheatError('Network error while loading anti-cheat monitor');
+        });
     }
     return () => {
       active = false;
     };
-  }, [activeTab, key, token, sbEngine, rankingCode]);
+  }, [activeTab, key, token, sbEngine, rankingCode, canManageAnticheat]);
 
   useQuery({
     queryKey: ['contest-detail-sync', key, activeTab],
@@ -398,6 +587,7 @@ export const ContestDetailView: React.FC = () => {
     queryFn: async () => {
       await loadContest();
       if (activeTab === 'rankings') await loadScoreboard();
+      if (activeTab === 'anticheat' && canManageAnticheat) await loadAnticheat();
       return Date.now();
     },
     refetchInterval: 20_000,
@@ -419,6 +609,26 @@ export const ContestDetailView: React.FC = () => {
       },
     },
     [['contest-detail-sync', key, activeTab]]
+  );
+
+  useSocketRoom(
+    canManageAnticheat && contest?.id ? `contest_admin:${contest.id}` : null,
+    token,
+    {
+      anticheat_flag: () => {
+        void loadAnticheat();
+        notify(t('anticheat.toast_flag'), true);
+      },
+      anticheat_ban: () => {
+        void loadAnticheat();
+        notify(t('anticheat.toast_ban'), true);
+      },
+      contest_security_event: () => {
+        void loadAnticheat();
+        notify(t('anticheat.toast_security_event'), true);
+      },
+    },
+    [['contest-detail-sync', key, 'anticheat']]
   );
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -591,6 +801,85 @@ export const ContestDetailView: React.FC = () => {
     } else {
       const d = await res.json();
       notify(d.error || 'Failed to answer clarification', true);
+    }
+  };
+
+  const handleDismissFlag = async (flagId: number) => {
+    if (!key || !token) return;
+    setAnticheatBusy(true);
+    try {
+      const res = await fetch(`/api/v2/contest/${key}/anticheat/flags/${flagId}/dismiss`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({}),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        notify(t('anticheat.action_dismissed'));
+        await loadAnticheat();
+      } else {
+        notify(d.error || 'Failed to dismiss flag', true);
+      }
+    } finally {
+      setAnticheatBusy(false);
+    }
+  };
+
+  const handleTempBanUser = async (flag: AnticheatFlagItem) => {
+    if (!key || !token) return;
+    setAnticheatBusy(true);
+    const durationMinutes =
+      anticheatData?.config?.anticheat_ban_duration_minutes ??
+      contest?.anticheat_ban_duration_minutes ??
+      60;
+    try {
+      const res = await fetch(`/api/v2/contest/${key}/anticheat/bans/${flag.user_id}/ban`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          reason: `Similarity ${Math.round(flag.similarity * 100)}% on ${flag.problem_code} (#${flag.submission_id})`,
+          duration_minutes: durationMinutes,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        notify(t('anticheat.action_banned'));
+        await loadAnticheat();
+      } else {
+        notify(d.error || 'Failed to ban contestant', true);
+      }
+    } finally {
+      setAnticheatBusy(false);
+    }
+  };
+
+  const handleUnbanUser = async (userId: number) => {
+    if (!key || !token) return;
+    setAnticheatBusy(true);
+    try {
+      const res = await fetch(`/api/v2/contest/${key}/anticheat/bans/${userId}/unban`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({}),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        notify(t('anticheat.action_unbanned'));
+        await loadAnticheat();
+      } else {
+        notify(d.error || 'Failed to unban contestant', true);
+      }
+    } finally {
+      setAnticheatBusy(false);
     }
   };
 
@@ -830,6 +1119,9 @@ export const ContestDetailView: React.FC = () => {
             { id: 'rankings', label: t('contest.tab_rankings'), icon: Award },
             { id: 'statistics', label: t('contest.tab_statistics'), icon: BarChart3 },
             { id: 'submissions', label: t('contest.tab_submissions'), icon: Clock },
+            ...(canManageAnticheat
+              ? [{ id: 'anticheat', label: t('contest.tab_anticheat'), icon: ShieldAlert } as const]
+              : []),
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -1400,6 +1692,412 @@ export const ContestDetailView: React.FC = () => {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: ANTI-CHEAT MONITOR (ORGANIZERS & STAFF) */}
+      {activeTab === 'anticheat' && canManageAnticheat && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-rose-500" />
+                  <span>{t('anticheat.title')}</span>
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                  {t('anticheat.subtitle')}
+                </p>
+              </div>
+              {!(anticheatData?.config?.anticheat_enabled ?? contest.anticheat_enabled ?? true) && (
+                <span className="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold">
+                  {t('anticheat.engine_disabled')}
+                </span>
+              )}
+            </div>
+
+            {anticheatError && (
+              <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{anticheatError}</span>
+              </div>
+            )}
+
+            {/* Summary Metrics Bar */}
+            {(() => {
+              const flagsList = anticheatData?.flags ?? [];
+              const bansList = anticheatData?.bans ?? [];
+              const eventsList = anticheatData?.security_events ?? [];
+              const openFlagsCount =
+                anticheatData?.summary?.open_flags ??
+                flagsList.filter((f) => f.status === 'open').length;
+              const activeBansCount =
+                anticheatData?.summary?.active_bans ??
+                bansList.filter(
+                  (b) => b.is_active !== false && new Date(b.expires_at).getTime() > nowMs
+                ).length;
+              const simThreshold =
+                anticheatData?.config?.anticheat_similarity_threshold ??
+                contest.anticheat_similarity_threshold ??
+                0.85;
+              const autoBanEnabled =
+                anticheatData?.config?.anticheat_auto_ban ??
+                contest.anticheat_auto_ban ??
+                false;
+              const flagThreshold =
+                anticheatData?.config?.anticheat_flag_threshold ??
+                contest.anticheat_flag_threshold ??
+                3;
+              const banMinutes =
+                anticheatData?.config?.anticheat_ban_duration_minutes ??
+                contest.anticheat_ban_duration_minutes ??
+                60;
+              const eventsCount =
+                anticheatData?.summary?.security_events_count ?? eventsList.length;
+
+              return (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
+                    <div className="text-[11px] font-semibold uppercase text-slate-500 dark:text-zinc-400">
+                      {t('anticheat.summary_open_flags')}
+                    </div>
+                    <div className="text-xl font-extrabold font-mono text-rose-600 dark:text-rose-400 mt-1">
+                      {openFlagsCount}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
+                    <div className="text-[11px] font-semibold uppercase text-slate-500 dark:text-zinc-400">
+                      {t('anticheat.summary_active_bans')}
+                    </div>
+                    <div className="text-xl font-extrabold font-mono text-amber-600 dark:text-amber-400 mt-1">
+                      {activeBansCount}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
+                    <div className="text-[11px] font-semibold uppercase text-slate-500 dark:text-zinc-400">
+                      {t('anticheat.summary_threshold')}
+                    </div>
+                    <div className="text-xl font-extrabold font-mono text-slate-900 dark:text-zinc-100 mt-1">
+                      {Math.round(simThreshold * 100)}%
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                      {t('anticheat.summary_autoban')}:{' '}
+                      <span className={autoBanEnabled ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'font-semibold'}>
+                        {autoBanEnabled ? t('anticheat.autoban_on') : t('anticheat.autoban_off')}
+                      </span>{' '}
+                      ({flagThreshold} / {banMinutes}m)
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
+                    <div className="text-[11px] font-semibold uppercase text-slate-500 dark:text-zinc-400">
+                      {t('anticheat.summary_events')}
+                    </div>
+                    <div className="text-xl font-extrabold font-mono text-blue-600 dark:text-blue-400 mt-1">
+                      {eventsCount}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Flagged Submissions Table + Expandable Side-by-Side Comparison */}
+          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-rose-500" />
+                {t('anticheat.flags_title')}
+              </h3>
+            </div>
+            <div className="w-full overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+                  <tr>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_problem')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_flagged_user')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_matched_user')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap text-center">{t('anticheat.col_similarity')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_language')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_status')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_time')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap text-right">{t('anticheat.col_actions')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {(anticheatData?.flags || []).map((flag) => {
+                    const simPct = Math.round(flag.similarity * 100);
+                    const isExpanded = expandedFlagId === flag.id;
+                    return (
+                      <tr key={flag.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono font-bold">
+                            {flag.problem_label ? `${flag.problem_label} (${flag.problem_code})` : flag.problem_code}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <Link to={`/user/${flag.username}`} className="font-semibold text-slate-900 dark:text-zinc-100 hover:text-rose-500">
+                            {flag.username}
+                          </Link>
+                          <span className="ml-1.5 font-mono text-[11px] text-slate-400">#{flag.submission_id}</span>
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <Link to={`/user/${flag.matched_username}`} className="font-semibold text-slate-700 dark:text-zinc-200 hover:text-rose-500">
+                            {flag.matched_username}
+                          </Link>
+                          {flag.matched_submission_id && (
+                            <span className="ml-1.5 font-mono text-[11px] text-slate-400">#{flag.matched_submission_id}</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-center whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-mono font-bold ${
+                              simPct >= 90
+                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            {simPct}%
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono whitespace-nowrap">{flag.language}</td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                              flag.status === 'open'
+                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                : flag.status === 'dismissed'
+                                  ? 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
+                                  : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            {flag.status === 'open'
+                              ? t('anticheat.status_open')
+                              : flag.status === 'dismissed'
+                                ? t('anticheat.status_dismissed')
+                                : flag.status === 'confirmed'
+                                  ? t('anticheat.status_confirmed')
+                                  : flag.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-slate-400 whitespace-nowrap">
+                          {flag.created_at ? new Date(flag.created_at).toLocaleString() : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedFlagId(isExpanded ? null : flag.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Code2 className="w-3.5 h-3.5 text-blue-500" />
+                              {isExpanded ? t('anticheat.hide_code') : t('anticheat.compare_code')}
+                            </button>
+                            {flag.status === 'open' && (
+                              <button
+                                type="button"
+                                disabled={anticheatBusy}
+                                onClick={() => handleDismissFlag(flag.id)}
+                                className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-50 text-[11px] font-semibold cursor-pointer"
+                              >
+                                {t('anticheat.dismiss_flag')}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={anticheatBusy}
+                              onClick={() => handleTempBanUser(flag)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Ban className="w-3 h-3" />
+                              {t('anticheat.temp_ban')}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {(anticheatData?.flags || []).length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-slate-400">
+                        {t('anticheat.empty_flags')}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {expandedFlagId !== null && (() => {
+              const selectedFlag = (anticheatData?.flags || []).find((f) => f.id === expandedFlagId);
+              if (!selectedFlag) return null;
+              return (
+                <div className="border-t border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-950/70 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
+                      <Code2 className="w-4 h-4 text-blue-500" />
+                      <span>
+                        {selectedFlag.problem_code} — {selectedFlag.username} (#{selectedFlag.submission_id}) vs{' '}
+                        {selectedFlag.matched_username} (#{selectedFlag.matched_submission_id ?? '—'}) •{' '}
+                        {Math.round(selectedFlag.similarity * 100)}%
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedFlagId(null)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 text-[11px] font-semibold cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      {t('anticheat.hide_code')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                        {t('anticheat.flagged_submission')}: {selectedFlag.username} (#{selectedFlag.submission_id})
+                      </div>
+                      <pre className="p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-900 text-slate-100 dark:bg-zinc-950 font-mono text-xs overflow-x-auto max-h-80 whitespace-pre">
+                        <code>{selectedFlag.source_code || t('anticheat.source_unavailable')}</code>
+                      </pre>
+                    </div>
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                        {t('anticheat.matched_submission')}: {selectedFlag.matched_username} (#{selectedFlag.matched_submission_id ?? '—'})
+                      </div>
+                      <pre className="p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-900 text-slate-100 dark:bg-zinc-950 font-mono text-xs overflow-x-auto max-h-80 whitespace-pre">
+                        <code>{selectedFlag.matched_source_code || t('anticheat.source_unavailable')}</code>
+                      </pre>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Temporary Contest Bans Table */}
+          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                <Ban className="w-4 h-4 text-amber-500" />
+                {t('anticheat.bans_title')}
+              </h3>
+            </div>
+            <div className="w-full overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+                  <tr>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_user')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_reason')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap text-right">{t('anticheat.col_flag_count')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_expires')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap text-right">{t('anticheat.col_actions')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {(anticheatData?.bans || []).map((ban) => {
+                    const expiresMs = ban.expires_at ? new Date(ban.expires_at).getTime() : 0;
+                    const remainingMs = expiresMs - nowMs;
+                    const isExpired = !expiresMs || remainingMs <= 0;
+                    return (
+                      <tr key={`${ban.user_id}-${ban.expires_at}`} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                        <td className="py-3 px-4 font-semibold whitespace-nowrap">
+                          <Link to={`/user/${ban.username}`} className="text-slate-900 dark:text-zinc-100 hover:text-rose-500">
+                            {ban.username}
+                          </Link>
+                        </td>
+                        <td className="py-3 px-4 text-slate-600 dark:text-zinc-300 max-w-md">
+                          {ban.reason || '—'}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold whitespace-nowrap">
+                          {ban.flag_count}
+                        </td>
+                        <td className="py-3 px-4 font-mono whitespace-nowrap">
+                          {isExpired ? (
+                            <span className="text-slate-400">{t('anticheat.ban_expired')}</span>
+                          ) : (
+                            <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                              {formatDuration(remainingMs)} ({new Date(ban.expires_at).toLocaleString()})
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            disabled={anticheatBusy}
+                            onClick={() => handleUnbanUser(ban.user_id)}
+                            className="px-3 py-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 text-[11px] font-semibold cursor-pointer"
+                          >
+                            {t('anticheat.unban')}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {(anticheatData?.bans || []).length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400">
+                        {t('anticheat.empty_bans')}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Security Events Log */}
+          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                <Eye className="w-4 h-4 text-blue-500" />
+                {t('anticheat.events_title')}
+              </h3>
+            </div>
+            <div className="w-full overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+                  <tr>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_user')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_problem')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_event_type')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_details')}</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_time')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {(anticheatData?.security_events || []).map((ev) => (
+                    <tr key={ev.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                      <td className="py-3 px-4 font-semibold whitespace-nowrap">
+                        <Link to={`/user/${ev.username}`} className="text-slate-900 dark:text-zinc-100 hover:text-rose-500">
+                          {ev.username}
+                        </Link>
+                      </td>
+                      <td className="py-3 px-4 font-mono whitespace-nowrap">
+                        {ev.problem_code || '—'}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono font-semibold">
+                          {ev.event_type}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 dark:text-zinc-300 max-w-md">
+                        {ev.details || '—'}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-400 whitespace-nowrap">
+                        {ev.created_at ? new Date(ev.created_at).toLocaleString() : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                  {(anticheatData?.security_events || []).length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400">
+                        {t('anticheat.empty_events')}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

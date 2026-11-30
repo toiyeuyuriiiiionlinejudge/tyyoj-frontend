@@ -1,22 +1,33 @@
 /**
- * @file Sign-in, registration, and interactive password-policy checklist view (/login).
+ * @file Sign-in, registration (/login & /register), and interactive password-policy checklist view.
  */
 
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { LogIn, UserPlus, CheckCircle, AlertCircle, Check, X, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import type { UserInfo } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 
 export const LoginView: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
-  const [isRegister, setIsRegister] = useState(false);
+  const { t, lang } = useI18n();
+  const [isRegister, setIsRegister] = useState<boolean>(() => location.pathname === '/register');
+  const [prevPathname, setPrevPathname] = useState(location.pathname);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<{ text: string; isError: boolean } | null>(null);
+
+  if (location.pathname !== prevPathname) {
+    setPrevPathname(location.pathname);
+    setIsRegister(location.pathname === '/register');
+    setStatus(null);
+  }
 
   // Password Policy Analysis
   const passwordAnalysis = useMemo(() => {
@@ -77,6 +88,24 @@ export const LoginView: React.FC = () => {
     }
   }, [password, passwordAnalysis.score]);
 
+  const resolveSessionUser = async (authToken: string, inlineUser: unknown): Promise<UserInfo | null> => {
+    if (inlineUser && typeof inlineUser === 'object') {
+      return inlineUser as UserInfo;
+    }
+    try {
+      const meRes = await fetch('/api/v2/auth/me', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (meRes.ok) {
+        const meJson = (await meRes.json()) as { data?: UserInfo };
+        if (meJson?.data) return meJson.data;
+      }
+    } catch {
+      // Fallback handled by caller
+    }
+    return null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isRegister && (!passwordAnalysis.allRulesPass || !passwordAnalysis.passwordsMatch)) {
@@ -88,8 +117,15 @@ export const LoginView: React.FC = () => {
     setStatus(null);
 
     try {
-      const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
-      const body = isRegister ? { username, email, password } : { username, password };
+      const endpoint = isRegister ? '/api/v2/auth/register' : '/api/v2/auth/login';
+      const body = isRegister
+        ? {
+            username: username.trim(),
+            email: email.trim(),
+            password,
+            confirm_password: confirmPassword,
+          }
+        : { username: username.trim(), password };
 
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -97,25 +133,66 @@ export const LoginView: React.FC = () => {
         body: JSON.stringify(body),
       });
 
-      const data = await res.json();
-      if (res.ok && data.status === 'success') {
+      const rawText = await res.text();
+      let data: Record<string, unknown> = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+      } catch {
+        data = {};
+      }
+
+      const isSuccess = res.ok && (data.status === 'success' || typeof data.token === 'string');
+      if (isSuccess) {
+        const returnedToken = typeof data.token === 'string' ? data.token : '';
         if (isRegister) {
-          setStatus({ text: 'Registration successful! You may now sign in.', isError: false });
+          if (returnedToken) {
+            const resolvedUser = await resolveSessionUser(returnedToken, data.user);
+            if (resolvedUser) {
+              login(returnedToken, resolvedUser);
+              setStatus({ text: t('auth.register_success_logged_in'), isError: false });
+              setTimeout(() => navigate('/'), 300);
+              return;
+            }
+          }
+          setStatus({ text: t('auth.register_success_login'), isError: false });
           setIsRegister(false);
           setPassword('');
           setConfirmPassword('');
+          if (location.pathname === '/register') {
+            navigate('/login', { replace: true });
+          }
+        } else if (returnedToken) {
+          const resolvedUser = await resolveSessionUser(returnedToken, data.user);
+          if (resolvedUser) {
+            login(returnedToken, resolvedUser);
+            setStatus({ text: `Logged in as ${resolvedUser.username}`, isError: false });
+            setTimeout(() => navigate('/'), 400);
+          } else {
+            setStatus({ text: 'Invalid request. Please check your input and try again.', isError: true });
+          }
         } else {
-          login(data.token, data.user);
-          setStatus({ text: `Logged in as ${data.user.username}`, isError: false });
-          setTimeout(() => navigate('/'), 600);
+          setStatus({ text: 'Invalid request. Please check your input and try again.', isError: true });
         }
       } else {
-        setStatus({ text: data.error || 'Invalid request. Please check your input and try again.', isError: true });
+        const errMsg =
+          (typeof data.error === 'string' && data.error.trim()) ||
+          (typeof data.message === 'string' && data.message.trim()) ||
+          'Invalid request. Please check your input and try again.';
+        setStatus({ text: errMsg, isError: true });
       }
     } catch {
       setStatus({ text: 'An unexpected server error occurred. Please try again later.', isError: true });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const switchMode = (registerMode: boolean) => {
+    setIsRegister(registerMode);
+    setStatus(null);
+    const targetPath = registerMode ? '/register' : '/login';
+    if (location.pathname !== targetPath) {
+      navigate(targetPath, { replace: true });
     }
   };
 
@@ -136,14 +213,14 @@ export const LoginView: React.FC = () => {
           <span>{isRegister ? 'Create Account' : 'Sign In'}</span>
         </h1>
         <p className="text-xs text-slate-500 dark:text-zinc-400">
-          Access competitive programming contests, practice problems, and community scoreboards
+          {isRegister ? t('auth.subtitle_register') : t('auth.subtitle_signin')}
         </p>
       </div>
 
       <div className="flex border-b border-slate-200 dark:border-zinc-800 text-sm font-medium">
         <button
           type="button"
-          onClick={() => { setIsRegister(false); setStatus(null); }}
+          onClick={() => switchMode(false)}
           className={`flex-1 pb-3 text-center transition cursor-pointer ${
             !isRegister ? 'border-b-2 border-rose-500 text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
           }`}
@@ -152,7 +229,7 @@ export const LoginView: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => { setIsRegister(true); setStatus(null); }}
+          onClick={() => switchMode(true)}
           className={`flex-1 pb-3 text-center transition cursor-pointer ${
             isRegister ? 'border-b-2 border-rose-500 text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
           }`}
@@ -177,7 +254,7 @@ export const LoginView: React.FC = () => {
 
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1">
-            Username
+            {lang === 'vi' ? `${t('auth.username')} / Username` : t('auth.username')}
           </label>
           <input
             type="text"
@@ -193,7 +270,7 @@ export const LoginView: React.FC = () => {
         {isRegister && (
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1">
-              Email Address
+              {lang === 'vi' ? `${t('auth.email')} / Email Address` : t('auth.email')}
             </label>
             <input
               type="email"
@@ -209,7 +286,7 @@ export const LoginView: React.FC = () => {
 
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1">
-            Password
+            {lang === 'vi' ? `${t('auth.password')} / Password` : t('auth.password')}
           </label>
           <input
             type="password"
@@ -226,7 +303,7 @@ export const LoginView: React.FC = () => {
           <>
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1">
-                Confirm Password
+                {lang === 'vi' ? `${t('auth.confirm_password')} / Confirm Password` : t('auth.confirm_password')}
               </label>
               <input
                 type="password"

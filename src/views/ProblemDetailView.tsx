@@ -5,12 +5,13 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
-import { Send, ArrowLeft, Clock, HardDrive, Award, Copy, Check, ShieldAlert, Globe, BookOpen, FileText, Play, Terminal, Lock, ChevronDown, ChevronUp, ExternalLink, Download, Tag, Users } from 'lucide-react';
+import { Send, ArrowLeft, Clock, HardDrive, Award, Copy, Check, ShieldAlert, ShieldCheck, Ban, Globe, BookOpen, FileText, Play, Terminal, Lock, ChevronDown, ChevronUp, ExternalLink, Download, Tag, Users } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { ProtectedStatement } from '../components/ProtectedStatement';
+import { ContestFullPageShield } from '../components/ContestFullPageShield';
 import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { useAuth } from '../context/useAuth';
@@ -58,6 +59,14 @@ interface ProblemDetail {
   available_languages?: string[];
   translations?: Record<string, Record<string, string | undefined>>;
   samples?: { input: string; output: string }[];
+  screenshot_protection?: {
+    enabled: boolean;
+    is_privileged_exempt: boolean;
+    watermark_text: string;
+    session_nonce: string;
+  };
+  contest_banned_until?: string | null;
+  contest_ban_reason?: string | null;
 }
 
 export const ProblemDetailView: React.FC = () => {
@@ -76,6 +85,10 @@ export const ProblemDetailView: React.FC = () => {
   const [submittedId, setSubmittedId] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
+  const [forbiddenStatus, setForbiddenStatus] = useState<number | null>(null);
+  const [forbiddenMessage, setForbiddenMessage] = useState<string | null>(null);
+  const [submitBannedUntil, setSubmitBannedUntil] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const { copiedKey: copiedSample, copy: copySample } = useCopyToClipboard(2000);
   const [customInput, setCustomInput] = useState<string>('');
   const [isCustomTestOpen, setIsCustomTestOpen] = useState<boolean>(true);
@@ -96,21 +109,42 @@ export const ProblemDetailView: React.FC = () => {
   const fetchProblem = useCallback(async (targetLang: Language) => {
     if (!code) return;
     setIsForbidden(false);
+    setForbiddenStatus(null);
+    setForbiddenMessage(null);
     setErrorMsg(null);
 
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     try {
-      const contestQs = contestKey ? `&contest=${encodeURIComponent(contestKey)}` : '';
-      const res = await fetch(`/api/v2/problem/${code}?lang=${targetLang}${contestQs}`, { headers });
+      const endpoint = contestKey
+        ? `/api/v2/contest/${encodeURIComponent(contestKey)}/problem/${encodeURIComponent(code)}?lang=${targetLang}`
+        : `/api/v2/problem/${encodeURIComponent(code)}?lang=${targetLang}`;
+      const res = await fetch(endpoint, { headers });
       if (res.status === 403 || res.status === 401) {
+        let detail: string | null = null;
+        try {
+          const errJson = (await res.json()) as { error?: string };
+          if (typeof errJson?.error === 'string' && errJson.error.trim()) {
+            detail = errJson.error;
+          }
+        } catch {
+          // ignore non-JSON body
+        }
+        setForbiddenStatus(res.status);
+        setForbiddenMessage(detail);
         setIsForbidden(true);
         return;
       }
       const d = await res.json();
+      if (!res.ok) {
+        setErrorMsg(d?.error || 'Failed to load problem statement');
+        return;
+      }
       if (d && d.data) {
         setProblem(d.data);
+        setSubmitBannedUntil(d.data.contest_banned_until || null);
+        setNowMs(Date.now());
         if (Array.isArray(d.data.samples) && d.data.samples.length > 0) {
           setCustomInput(d.data.samples[0].input);
         }
@@ -138,12 +172,27 @@ export const ProblemDetailView: React.FC = () => {
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const contestQs = contestKey ? `&contest=${encodeURIComponent(contestKey)}` : '';
-    fetch(`/api/v2/problem/${code}?lang=${globalLang}${contestQs}`, { headers })
+    const endpoint = contestKey
+      ? `/api/v2/contest/${encodeURIComponent(contestKey)}/problem/${encodeURIComponent(code)}?lang=${globalLang}`
+      : `/api/v2/problem/${encodeURIComponent(code)}?lang=${globalLang}`;
+    fetch(endpoint, { headers })
       .then(async (res) => {
         if (!active) return null;
         if (res.status === 403 || res.status === 401) {
-          setIsForbidden(true);
+          let detail: string | null = null;
+          try {
+            const errJson = (await res.json()) as { error?: string };
+            if (typeof errJson?.error === 'string' && errJson.error.trim()) {
+              detail = errJson.error;
+            }
+          } catch {
+            // ignore non-JSON body
+          }
+          if (active) {
+            setForbiddenStatus(res.status);
+            setForbiddenMessage(detail);
+            setIsForbidden(true);
+          }
           return null;
         }
         return res.json();
@@ -151,8 +200,12 @@ export const ProblemDetailView: React.FC = () => {
       .then((d) => {
         if (!active || !d?.data) return;
         setIsForbidden(false);
+        setForbiddenStatus(null);
+        setForbiddenMessage(null);
         setErrorMsg(null);
         setProblem(d.data);
+        setSubmitBannedUntil(d.data.contest_banned_until || null);
+        setNowMs(Date.now());
         if (Array.isArray(d.data.samples) && d.data.samples.length > 0) {
           setCustomInput(d.data.samples[0].input);
         }
@@ -189,7 +242,13 @@ export const ProblemDetailView: React.FC = () => {
         hasAnyEffectivePermission(user, ['edit_all_problem', 'edit_own_problem']) ||
         (problem && problem.author_id === user.id))
   );
-  const canSubmit = Boolean(token && user && problem?.can_submit !== false);
+  const effectiveBanUntil = submitBannedUntil || problem?.contest_banned_until || null;
+  const isContestBanned = Boolean(
+    contestKey &&
+      effectiveBanUntil &&
+      (new Date(effectiveBanUntil).getTime() > nowMs || problem?.can_submit === false)
+  );
+  const canSubmit = Boolean(token && user && problem?.can_submit !== false && !isContestBanned);
   void canEditProblem;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -223,6 +282,10 @@ export const ProblemDetailView: React.FC = () => {
       if (res.ok && data.submission_id) {
         setSubmittedId(data.submission_id);
       } else {
+        if (typeof data.banned_until === 'string' && data.banned_until) {
+          setSubmitBannedUntil(data.banned_until);
+          setNowMs(Date.now());
+        }
         setErrorMsg(data.error || 'Invalid request. Please check your input and try again.');
       }
     } catch {
@@ -243,17 +306,41 @@ export const ProblemDetailView: React.FC = () => {
           <ShieldAlert className="w-8 h-8" />
         </div>
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-100 mb-3">
-          403 Forbidden — Private Problem
+          {contestKey ? t('problem.contest_forbidden_title') : '403 Forbidden — Private Problem'}
         </h1>
         <p className="text-slate-600 dark:text-zinc-400 mb-8 max-w-md mx-auto">
-          This problem is private. You do not have permission to view this problem statement.
+          {contestKey
+            ? forbiddenMessage || t('problem.contest_forbidden_desc')
+            : 'This problem is private. You do not have permission to view this problem statement.'}
         </p>
-        <Link
-          to="/problems"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium transition shadow-sm"
-        >
-          <ArrowLeft className="w-4 h-4" /> Return to Problems
-        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {contestKey && (
+            <Link
+              to={`/contest/${contestKey}`}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium transition shadow-sm"
+            >
+              <ArrowLeft className="w-4 h-4" /> {t('problem.back_to_contest')}
+            </Link>
+          )}
+          {(!token || forbiddenStatus === 401) && (
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 font-medium transition hover:bg-slate-50 dark:hover:bg-zinc-800"
+            >
+              {t('auth.signin')}
+            </Link>
+          )}
+          <Link
+            to="/problems"
+            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium transition shadow-sm ${
+              contestKey
+                ? 'border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800'
+                : 'bg-rose-600 hover:bg-rose-700 text-white'
+            }`}
+          >
+            <ArrowLeft className="w-4 h-4" /> Return to Problems
+          </Link>
+        </div>
       </div>
     );
   }
@@ -308,23 +395,45 @@ export const ProblemDetailView: React.FC = () => {
       )
     : ALL_LANGUAGE_OPTIONS;
 
+  const shieldEnabled = Boolean(
+    contestKey &&
+      problem.screenshot_protection?.enabled &&
+      !problem.screenshot_protection?.is_privileged_exempt
+  );
+  const shieldWatermarkText =
+    problem.screenshot_protection?.watermark_text ||
+    `${user?.username || 'contestant'} • ${contestKey} • ${problem.code}`;
+
   return (
-    <div className="space-y-6 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/problems" className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition">
-            <ArrowLeft className="w-4 h-4" />
-            {t('problems.title')}
-          </Link>
-          {contestKey && (
-            <Link
-              to={`/contest/${contestKey}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold hover:bg-amber-500/20 transition"
-            >
-              Contest Mode: <span className="font-mono">{contestKey}</span>
+    <ContestFullPageShield
+      enabled={shieldEnabled}
+      contestKey={contestKey || undefined}
+      problemCode={problem.code}
+      token={token}
+      watermarkText={shieldWatermarkText}
+    >
+      <div className="space-y-6 py-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to="/problems" className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition">
+              <ArrowLeft className="w-4 h-4" />
+              {t('problems.title')}
             </Link>
-          )}
-        </div>
+            {contestKey && (
+              <Link
+                to={`/contest/${contestKey}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold hover:bg-amber-500/20 transition"
+              >
+                Contest Mode: <span className="font-mono">{contestKey}</span>
+              </Link>
+            )}
+            {shieldEnabled && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {t('shield.active_badge')}
+              </span>
+            )}
+          </div>
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2">
@@ -427,6 +536,8 @@ export const ProblemDetailView: React.FC = () => {
             problemCode={problem.code}
             username={user?.username}
             userId={user?.id}
+            hideWatermark={shieldEnabled}
+            disableCurtain={shieldEnabled}
             className="space-y-6"
           >
           {/* Embedded PDF Statement Viewer directly above Problem Description when pdf_url is set */}
@@ -604,6 +715,23 @@ export const ProblemDetailView: React.FC = () => {
                 <Link to="/submissions" className="block mt-1 font-semibold underline">
                   View Live Status &rarr;
                 </Link>
+              </div>
+            )}
+
+            {isContestBanned && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-700 dark:text-rose-300 space-y-1">
+                <div className="font-bold flex items-center gap-1.5">
+                  <Ban className="w-4 h-4 shrink-0" />
+                  <span>{t('problem.contest_banned_title')}</span>
+                </div>
+                {problem.contest_ban_reason && (
+                  <p className="opacity-90">{problem.contest_ban_reason}</p>
+                )}
+                {effectiveBanUntil && (
+                  <p className="font-mono text-[11px]">
+                    {t('problem.contest_banned_until')}: {new Date(effectiveBanUntil).toLocaleString()}
+                  </p>
+                )}
               </div>
             )}
 
@@ -798,6 +926,7 @@ export const ProblemDetailView: React.FC = () => {
           onSuccess={() => fetchProblem(globalLang)}
         />
       )}
-    </div>
+      </div>
+    </ContestFullPageShield>
   );
 };

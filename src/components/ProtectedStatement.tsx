@@ -19,6 +19,10 @@ export interface ProtectedStatementProps {
   children: React.ReactNode;
   /** Optional extra container class names. */
   className?: string;
+  /** Disables inner watermark overlay when an outer full-page shield is active. */
+  hideWatermark?: boolean;
+  /** Disables inner focus/capture blur curtain when handled by an outer shield. */
+  disableCurtain?: boolean;
 }
 
 const ZERO_WIDTH_DIGITS = ['\u200B', '\u200C', '\u200D', '\u2060'] as const;
@@ -61,6 +65,8 @@ export const ProtectedStatement: React.FC<ProtectedStatementProps> = ({
   userId,
   children,
   className = '',
+  hideWatermark = false,
+  disableCurtain = false,
 }) => {
   const { t } = useI18n();
   const rawId = useId();
@@ -85,6 +91,10 @@ export const ProtectedStatement: React.FC<ProtectedStatementProps> = ({
   }, []);
 
   useEffect(() => {
+    if (disableCurtain) {
+      return;
+    }
+
     const triggerCaptureCurtain = () => {
       setCaptureTriggered(true);
       if (captureTimerRef.current !== null) {
@@ -135,7 +145,7 @@ export const ProtectedStatement: React.FC<ProtectedStatementProps> = ({
         window.clearTimeout(captureTimerRef.current);
       }
     };
-  }, []);
+  }, [disableCurtain]);
 
   const handleCopy = useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {
@@ -168,7 +178,7 @@ export const ProtectedStatement: React.FC<ProtectedStatementProps> = ({
     [problemCode, viewerName, zwFingerprint],
   );
 
-  const isBlurred = focusLost || captureTriggered;
+  const isBlurred = !disableCurtain && (focusLost || captureTriggered);
 
   return (
     <div className={`relative ${className}`}>
@@ -181,45 +191,47 @@ export const ProtectedStatement: React.FC<ProtectedStatementProps> = ({
         onCopy={handleCopy}
       >
         {/* Dynamic diagonal SVG forensic watermark overlay */}
-        <div
-          aria-hidden="true"
-          data-watermark-overlay="true"
-          className="pointer-events-none select-none absolute inset-0 z-10 overflow-hidden text-slate-900/[0.06] dark:text-zinc-100/[0.08]"
-        >
-          <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <pattern
-                id={patternId}
-                width="360"
-                height="180"
-                patternUnits="userSpaceOnUse"
-                patternTransform="rotate(-24)"
-              >
-                <text
-                  x="16"
-                  y="72"
-                  fill="currentColor"
-                  fontSize="11"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                  fontWeight="600"
+        {!hideWatermark && (
+          <div
+            aria-hidden="true"
+            data-watermark-overlay="true"
+            className="pointer-events-none select-none absolute inset-0 z-10 overflow-hidden text-slate-900/[0.06] dark:text-zinc-100/[0.08]"
+          >
+            <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern
+                  id={patternId}
+                  width="360"
+                  height="180"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(-24)"
                 >
-                  {watermarkLabel}
-                </text>
-                <text
-                  x="110"
-                  y="152"
-                  fill="currentColor"
-                  fontSize="11"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                  fontWeight="600"
-                >
-                  {watermarkLabel}
-                </text>
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill={`url(#${patternId})`} />
-          </svg>
-        </div>
+                  <text
+                    x="16"
+                    y="72"
+                    fill="currentColor"
+                    fontSize="11"
+                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    fontWeight="600"
+                  >
+                    {watermarkLabel}
+                  </text>
+                  <text
+                    x="110"
+                    y="152"
+                    fill="currentColor"
+                    fontSize="11"
+                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    fontWeight="600"
+                  >
+                    {watermarkLabel}
+                  </text>
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill={`url(#${patternId})`} />
+            </svg>
+          </div>
+        )}
 
         <div
           data-protected-body="true"

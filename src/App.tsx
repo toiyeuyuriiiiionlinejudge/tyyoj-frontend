@@ -167,6 +167,7 @@ export const App: React.FC = () => {
                         }
                       />
                       <Route path="/login" element={<LoginView />} />
+                      <Route path="/register" element={<LoginView />} />
                       <Route path="/about" element={<AboutView />} />
                       <Route path="/liveide" element={<LiveIdeView />} />
                       <Route

@@ -17,6 +17,7 @@ import {
   Clock,
   Tag,
   X,
+  ShieldAlert,
 } from 'lucide-react';
 import { MartorMarkdownEditor } from './MartorMarkdownEditor';
 import { SearchableUserMultiSelect, LookupUser } from './SearchableUserMultiSelect';
@@ -209,7 +210,14 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
   const [rankingAccessCode, setRankingAccessCode] = useState('');
   const [officialRankingCsv, setOfficialRankingCsv] = useState('');
 
-  // Section 7 & 8: Inline tables
+  // Section 7: Anti-Cheat & Integrity Protection
+  const [anticheatEnabled, setAnticheatEnabled] = useState(true);
+  const [anticheatAutoBan, setAnticheatAutoBan] = useState(false);
+  const [anticheatSimilarityThreshold, setAnticheatSimilarityThreshold] = useState<number>(0.85);
+  const [anticheatFlagThreshold, setAnticheatFlagThreshold] = useState<number>(3);
+  const [anticheatBanDurationMinutes, setAnticheatBanDurationMinutes] = useState<number>(60);
+
+  // Section 8 & 9: Inline tables
   const [problems, setProblems] = useState<ContestProblemRow[]>([]);
   const [announcements, setAnnouncements] = useState<ContestAnnouncementRow[]>([]);
 
@@ -341,6 +349,24 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             setRankingAccessCode(c.ranking_access_code || '');
             setOfficialRankingCsv(c.official_ranking_csv || '');
 
+            setAnticheatEnabled(c.anticheat_enabled ?? true);
+            setAnticheatAutoBan(Boolean(c.anticheat_auto_ban ?? false));
+            setAnticheatSimilarityThreshold(
+              c.anticheat_similarity_threshold !== null && c.anticheat_similarity_threshold !== undefined
+                ? Number(c.anticheat_similarity_threshold)
+                : 0.85
+            );
+            setAnticheatFlagThreshold(
+              c.anticheat_flag_threshold !== null && c.anticheat_flag_threshold !== undefined
+                ? Number(c.anticheat_flag_threshold)
+                : 3
+            );
+            setAnticheatBanDurationMinutes(
+              c.anticheat_ban_duration_minutes !== null && c.anticheat_ban_duration_minutes !== undefined
+                ? Number(c.anticheat_ban_duration_minutes)
+                : 60
+            );
+
             if (Array.isArray(c.problems)) {
               setProblems(
                 c.problems.map((p: Record<string, unknown>, idx: number) => ({
@@ -398,6 +424,11 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
     setAnnouncements([]);
     setStartTime(nowInputString());
     setEndTime(nowInputString(7200 * 1000));
+    setAnticheatEnabled(true);
+    setAnticheatAutoBan(false);
+    setAnticheatSimilarityThreshold(0.85);
+    setAnticheatFlagThreshold(3);
+    setAnticheatBanDurationMinutes(60);
   };
 
   const handleSave = async (mode: 'close' | 'continue' | 'add_another') => {
@@ -426,6 +457,31 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
       parsedFormatCfg = formatConfigText.trim() ? JSON.parse(formatConfigText) : {};
     } catch {
       setErrorMsg('Format config must be valid JSON.');
+      return;
+    }
+
+    if (
+      !Number.isFinite(anticheatSimilarityThreshold) ||
+      anticheatSimilarityThreshold < 0.1 ||
+      anticheatSimilarityThreshold > 1.0
+    ) {
+      setErrorMsg('Similarity threshold must be between 0.10 and 1.00.');
+      return;
+    }
+    if (
+      !Number.isFinite(anticheatFlagThreshold) ||
+      anticheatFlagThreshold < 1 ||
+      anticheatFlagThreshold > 100
+    ) {
+      setErrorMsg('Flag threshold must be between 1 and 100.');
+      return;
+    }
+    if (
+      !Number.isFinite(anticheatBanDurationMinutes) ||
+      anticheatBanDurationMinutes < 1 ||
+      anticheatBanDurationMinutes > 43200
+    ) {
+      setErrorMsg('Ban duration must be between 1 and 43200 minutes.');
       return;
     }
 
@@ -475,6 +531,11 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
         official_ranking_csv: officialRankingCsv,
         ranking_access_code: rankingAccessCode.trim(),
         access_code: accessCode.trim(),
+        anticheat_enabled: anticheatEnabled,
+        anticheat_auto_ban: anticheatAutoBan,
+        anticheat_similarity_threshold: Number(anticheatSimilarityThreshold.toFixed(2)),
+        anticheat_flag_threshold: Math.round(anticheatFlagThreshold),
+        anticheat_ban_duration_minutes: Math.round(anticheatBanDurationMinutes),
         og_image: ogImage.trim(),
         logo_override_image: logoOverrideImage.trim(),
         pinned,
@@ -1189,11 +1250,116 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
         </div>
       </section>
 
-      {/* 7. Inline Contest Problems Table */}
+      {/* 7. Anti-Cheat & Integrity Protection */}
+      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2 flex items-center gap-1.5">
+          <ShieldAlert className="w-3.5 h-3.5" />
+          7. {t('admin.contest_anticheat_sec')}
+        </h3>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 cursor-pointer">
+            <input
+              type="checkbox"
+              name="anticheat_enabled"
+              checked={anticheatEnabled}
+              onChange={(e) => setAnticheatEnabled(e.target.checked)}
+              className="mt-0.5 rounded accent-rose-600"
+            />
+            <span className="space-y-0.5">
+              <span className="block text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                {t('admin.anticheat_enabled')}
+              </span>
+              <span className="block text-[11px] text-slate-500 dark:text-zinc-400">
+                {t('admin.anticheat_enabled_hint')}
+              </span>
+            </span>
+          </label>
+
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 cursor-pointer">
+            <input
+              type="checkbox"
+              name="anticheat_auto_ban"
+              checked={anticheatAutoBan}
+              onChange={(e) => setAnticheatAutoBan(e.target.checked)}
+              className="mt-0.5 rounded accent-rose-600"
+            />
+            <span className="space-y-0.5">
+              <span className="block text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                {t('admin.anticheat_auto_ban')}
+              </span>
+              <span className="block text-[11px] text-slate-500 dark:text-zinc-400">
+                {t('admin.anticheat_auto_ban_hint')}
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 transition-opacity ${anticheatEnabled ? '' : 'opacity-70'}`}>
+          <div>
+            <label className="block text-xs font-semibold mb-1 text-slate-800 dark:text-zinc-200">
+              {t('admin.anticheat_similarity_threshold')}
+            </label>
+            <input
+              type="number"
+              name="anticheat_similarity_threshold"
+              min={0.1}
+              max={1.0}
+              step={0.05}
+              value={anticheatSimilarityThreshold}
+              onChange={(e) => setAnticheatSimilarityThreshold(Number(e.target.value))}
+              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+            />
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+              {t('admin.anticheat_similarity_hint')}
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1 text-slate-800 dark:text-zinc-200">
+              {t('admin.anticheat_flag_threshold')}
+            </label>
+            <input
+              type="number"
+              name="anticheat_flag_threshold"
+              min={1}
+              max={100}
+              step={1}
+              value={anticheatFlagThreshold}
+              onChange={(e) => setAnticheatFlagThreshold(Number(e.target.value))}
+              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+            />
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+              {t('admin.anticheat_flag_hint')}
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1 text-slate-800 dark:text-zinc-200">
+              {t('admin.anticheat_ban_duration')}
+            </label>
+            <input
+              type="number"
+              name="anticheat_ban_duration_minutes"
+              min={1}
+              max={43200}
+              step={1}
+              value={anticheatBanDurationMinutes}
+              onChange={(e) => setAnticheatBanDurationMinutes(Number(e.target.value))}
+              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+            />
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+              {t('admin.anticheat_ban_duration_hint')}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 8. Inline Contest Problems Table */}
       <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-            7. {t('admin.contest_problems_sec')}
+            8. {t('admin.contest_problems_sec')}
           </h3>
           <button
             type="button"
@@ -1372,11 +1538,11 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
         </div>
       </section>
 
-      {/* 8. Inline Contest Announcements */}
+      {/* 9. Inline Contest Announcements */}
       <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-            8. {t('admin.contest_announcements_sec')}
+            9. {t('admin.contest_announcements_sec')}
           </h3>
           <button
             type="button"

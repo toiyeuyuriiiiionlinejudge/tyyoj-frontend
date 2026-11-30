@@ -9,7 +9,7 @@ import { hasEffectivePermission } from '../utils/permissions';
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('tyyoj_token'));
   const [user, setUser] = useState<UserInfo | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(() => localStorage.getItem('tyyoj_token')));
+  const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(localStorage.getItem('tyyoj_token')));
 
   const fetchCurrentUser = useCallback(async (authToken: string) => {
     try {
@@ -65,17 +65,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [token]);
 
-  const login = (newToken: string, newUser: UserInfo) => {
+  const login = useCallback((newToken: string, newUser: UserInfo) => {
     localStorage.setItem('tyyoj_token', newToken);
     setToken(newToken);
     setUser(newUser);
-  };
+    setIsLoading(false);
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem('tyyoj_token');
     setToken(null);
     setUser(null);
-  };
+    setIsLoading(false);
+  }, []);
 
   const hasPermission = (perm: string): boolean => hasEffectivePermission(user, perm);
 
