@@ -1359,7 +1359,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     onChange={(e) => setForm({ ...form, math_engine: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
                   >
-                    <option value="katex">KaTeX (Local)</option>
+                    <option value="katex">Browser (Fast)</option>
                     <option value="mathjax">MathJax</option>
                     <option value="none">None</option>
                   </select>

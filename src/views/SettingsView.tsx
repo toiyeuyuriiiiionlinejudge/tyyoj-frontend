@@ -723,8 +723,8 @@ export const SettingsView: React.FC = () => {
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
-                { id: 'katex' as const, title: 'KaTeX (Client)', desc: 'Fast instant mathematical typesetting rendered in browser' },
-                { id: 'mathoid' as const, title: 'Mathoid (SVG)', desc: 'Server-assisted SVG formula typesetting fallback' },
+                { id: 'katex' as const, title: t('settings.math_client_title'), desc: t('settings.math_client_desc') },
+                { id: 'mathoid' as const, title: t('settings.math_server_title'), desc: t('settings.math_server_desc') },
               ].map((m) => (
                 <button
                   key={m.id}
@@ -805,7 +805,7 @@ export const SettingsView: React.FC = () => {
               value={about}
               onChange={setAbout}
               rows={8}
-              placeholder="Write your bio in Markdown + KaTeX ($E = mc^2$)..."
+              placeholder="Write your bio in Markdown + LaTeX ($E = mc^2$)..."
             />
             {about.trim() && (
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-1.5">

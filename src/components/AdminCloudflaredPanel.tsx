@@ -581,7 +581,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
         <div className="p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-950 text-zinc-200 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold font-mono text-zinc-300">
-              podman logs --tail 100 tyyoj-cloudflared
+              tyyoj-cloudflared logs (tail 100)
             </span>
             <div className="flex items-center gap-2">
               <button

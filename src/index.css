@@ -33,3 +33,18 @@ pre {
   max-width: 100%;
   overflow-x: auto;
 }
+
+/* Print protection for problem statements */
+.tyyoj-print-notice {
+  display: none;
+}
+
+@media print {
+  .tyyoj-protected-statement-content {
+    display: none !important;
+  }
+
+  .tyyoj-print-notice {
+    display: block !important;
+  }
+}

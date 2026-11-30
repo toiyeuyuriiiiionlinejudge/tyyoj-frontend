@@ -546,7 +546,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     setEditingJudge(null);
     setJudgeForm({
       name: '',
-      description: 'Linux Sandbox Judge (ptrace/seccomp)',
+      description: 'Automated Judge Worker',
       grading_slots: 2,
       start_enabled: true,
       auto_start_container: true,

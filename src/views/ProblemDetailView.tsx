@@ -10,6 +10,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { MathMarkdown } from '../components/MathMarkdown';
+import { ProtectedStatement } from '../components/ProtectedStatement';
 import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { useAuth } from '../context/useAuth';
@@ -60,9 +61,9 @@ interface ProblemDetail {
 }
 
 export const ProblemDetailView: React.FC = () => {
-  const { code } = useParams<{ code: string }>();
+  const { code, key: pathContestKey } = useParams<{ code: string; key?: string }>();
   const [searchParams] = useSearchParams();
-  const contestKey = searchParams.get('contest')?.trim() || '';
+  const contestKey = (pathContestKey || searchParams.get('contest') || '').trim();
   const { token, user } = useAuth();
   const { resolvedTheme } = useTheme();
   const { t, lang: globalLang } = useI18n();
@@ -422,6 +423,12 @@ export const ProblemDetailView: React.FC = () => {
             )}
           </div>
 
+          <ProtectedStatement
+            problemCode={problem.code}
+            username={user?.username}
+            userId={user?.id}
+            className="space-y-6"
+          >
           {/* Embedded PDF Statement Viewer directly above Problem Description when pdf_url is set */}
           {hasValidPdf && (
             <div className="bg-white dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800 rounded-xl p-4 sm:p-5 shadow-sm space-y-3">
@@ -504,8 +511,8 @@ export const ProblemDetailView: React.FC = () => {
             </div>
           )}
 
-          {/* Sample test cases section */}
-          <div className="space-y-4 pt-2">
+          {/* Sample test cases section (raw clipboard copy preserved via data-sample-io) */}
+          <div className="space-y-4 pt-2" data-sample-io="true">
             <h3 className="text-lg font-bold text-slate-900 dark:text-zinc-100">{t('problem.samples')}</h3>
             {(!problem.samples || problem.samples.length === 0) ? (
               <div className="border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl p-4 text-xs text-slate-500 dark:text-zinc-400">
@@ -580,6 +587,7 @@ export const ProblemDetailView: React.FC = () => {
               </div>
             </div>
           )}
+          </ProtectedStatement>
         </div>
 
         {/* Right: Code Editor & Submission Box */}

@@ -308,7 +308,7 @@ export const ProfileView: React.FC = () => {
                 </span>
               ) : (
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Hỗ trợ công thức toán học KaTeX ($...$ và $$...$$).
+                  Hỗ trợ công thức toán học LaTeX ($...$ và $$...$$).
                 </span>
               )}
               <button

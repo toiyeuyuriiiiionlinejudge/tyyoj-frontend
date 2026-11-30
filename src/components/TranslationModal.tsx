@@ -354,7 +354,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                   : entityType === 'organization'
                   ? t('translations.about')
                   : t('translations.content')}
-                {' '}(Markdown & KaTeX)
+                {' '}(Markdown & LaTeX)
               </label>
 
               <div

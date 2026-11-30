@@ -226,7 +226,7 @@ const AvatarCropSession: React.FC<AvatarCropSessionProps> = ({
             className="w-24 h-24 rounded-full border-2 border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-950 object-cover shadow-sm"
           />
           <span className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">
-            {cropRect.outSize} × {cropRect.outSize} px WebP
+            {cropRect.outSize} × {cropRect.outSize} px
           </span>
         </div>
       </div>
