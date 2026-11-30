@@ -4,6 +4,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { AuthContext, UserInfo } from './useAuth';
+import { hasEffectivePermission } from '../utils/permissions';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('tyyoj_token'));
@@ -76,28 +77,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
-  const hasPermission = (perm: string): boolean => {
-    if (!user) return false;
-    if (user.is_superuser) return true;
-
-    if (
-      perm === 'see_private_contest' &&
-      (user.permissions.includes('edit_all_contest') || user.permissions.includes('edit_own_contest'))
-    ) {
-      return true;
-    }
-    if (
-      perm === 'see_private_problem' &&
-      (user.permissions.includes('edit_all_problem') || user.permissions.includes('edit_own_problem'))
-    ) {
-      return true;
-    }
-    if (perm === 'view_judge' && user.permissions.includes('change_judge')) {
-      return true;
-    }
-
-    return user.permissions.includes(perm);
-  };
+  const hasPermission = (perm: string): boolean => hasEffectivePermission(user, perm);
 
   const refreshUser = async () => {
     if (token) {

@@ -17,6 +17,7 @@ import { useTheme } from '../context/useTheme';
 import { useI18n, Language } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
+import { canCreateProblem, hasAnyEffectivePermission } from '../utils/permissions';
 
 interface ProblemDetail {
   code: string;
@@ -46,7 +47,12 @@ interface ProblemDetail {
   allowed_languages?: string[];
   is_organization_private?: boolean;
   organization_name?: string;
+  is_authenticated?: boolean;
   can_edit?: boolean;
+  can_manage_data?: boolean;
+  can_manage_translations?: boolean;
+  can_rejudge?: boolean;
+  can_submit?: boolean;
   lang?: string;
   available_languages?: string[];
   translations?: Record<string, Record<string, string | undefined>>;
@@ -57,7 +63,7 @@ export const ProblemDetailView: React.FC = () => {
   const { code } = useParams<{ code: string }>();
   const [searchParams] = useSearchParams();
   const contestKey = searchParams.get('contest')?.trim() || '';
-  const { token, user, hasPermission } = useAuth();
+  const { token, user } = useAuth();
   const { resolvedTheme } = useTheme();
   const { t, lang: globalLang } = useI18n();
 
@@ -172,15 +178,18 @@ export const ProblemDetailView: React.FC = () => {
     };
   }, [code, token, user?.default_language, globalLang, contestKey]);
 
+  const canEditProblem = Boolean(token && user && (problem?.can_edit || canCreateProblem(token, user) && false));
+  const canManageData = Boolean(token && user && (problem?.can_manage_data ?? problem?.can_edit));
   const canTranslate = Boolean(
-    problem?.can_edit ||
-      (user &&
-        (user.is_superuser ||
-          user.is_staff ||
-          hasPermission('edit_all_problem') ||
-          hasPermission('edit_own_problem') ||
-          (problem && problem.author_id === user.id)))
+    token &&
+      user &&
+      (problem?.can_manage_translations ||
+        problem?.can_edit ||
+        hasAnyEffectivePermission(user, ['edit_all_problem', 'edit_own_problem']) ||
+        (problem && problem.author_id === user.id))
   );
+  const canSubmit = Boolean(token && user && problem?.can_submit !== false);
+  void canEditProblem;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -316,8 +325,16 @@ export const ProblemDetailView: React.FC = () => {
           )}
         </div>
 
-        {/* Translation Edit Button */}
+        {/* Action Buttons */}
         <div className="flex items-center gap-2">
+          {canManageData && problem && (
+            <Link
+              to={`/admin/problems/${problem.code}/data`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition shadow-xs"
+            >
+              {t('admin.edit_data')}
+            </Link>
+          )}
           {canTranslate && (
             <button
               onClick={() => setIsTranslationModalOpen(true)}
@@ -625,11 +642,11 @@ export const ProblemDetailView: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={submitting || !sourceCode.trim() || !token}
+                disabled={submitting || !sourceCode.trim() || !canSubmit}
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-600/20 transition cursor-pointer"
               >
                 <Send className="w-4 h-4" />
-                {submitting ? t('problem.submitting') : !token ? t('auth.signin') : t('problem.submit_button')}
+                {submitting ? t('problem.submitting') : !token ? t('auth.signin') : !canSubmit ? t('auth.forbidden_title') : t('problem.submit_button')}
               </button>
             </form>
 

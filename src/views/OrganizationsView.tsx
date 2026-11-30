@@ -21,6 +21,7 @@ import { TranslationModal } from '../components/TranslationModal';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { hasAnyEffectivePermission, isGlobalAdmin } from '../utils/permissions';
 
 interface OrganizationItem {
   id: number;
@@ -39,6 +40,9 @@ interface OrganizationItem {
   is_member: boolean;
   is_org_admin: boolean;
   has_pending_request: boolean;
+  is_authenticated?: boolean;
+  can_manage?: boolean;
+  can_manage_translations?: boolean;
 }
 
 export const OrganizationsView: React.FC = () => {
@@ -51,7 +55,16 @@ export const OrganizationsView: React.FC = () => {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const canTranslate = Boolean(user && (user.is_superuser || user.is_staff));
+  const canTranslateOrg = (org: OrganizationItem) =>
+    Boolean(
+      token &&
+        user &&
+        (org.can_manage_translations ||
+          org.can_manage ||
+          org.is_org_admin ||
+          isGlobalAdmin(user) ||
+          hasAnyEffectivePermission(user, ['edit_all_organization', 'manage_organization']))
+    );
 
   const refreshOrgs = useCallback(
     async (targetLang: 'vi' | 'en', query: string) => {
@@ -241,7 +254,7 @@ export const OrganizationsView: React.FC = () => {
                       </div>
                     </div>
 
-                    {canTranslate && (
+                    {canTranslateOrg(org) && (
                       <button
                         onClick={() => setEditingOrgSlug(org.slug)}
                         className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer shrink-0"

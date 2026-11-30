@@ -124,7 +124,14 @@ export const App: React.FC = () => {
                       <Route path="/submission/:id" element={<SubmissionsView />} />
                       <Route path="/status" element={<JudgeStatusView />} />
                       <Route path="/contests" element={<ContestsView />} />
-                      <Route path="/contests/create" element={<CreateContestView />} />
+                      <Route
+                        path="/contests/create"
+                        element={
+                          <ProtectedRoute>
+                            <CreateContestView />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="/contest/:key" element={<ContestDetailView />} />
                       <Route path="/rankings" element={<UsersView />} />
                       <Route path="/users" element={<UsersView />} />
@@ -161,15 +168,26 @@ export const App: React.FC = () => {
                       <Route path="/login" element={<LoginView />} />
                       <Route path="/about" element={<AboutView />} />
                       <Route path="/liveide" element={<LiveIdeView />} />
-                      <Route path="/admin" element={<AdminView key="admin-default" />} />
+                      <Route
+                        path="/admin"
+                        element={
+                          <ProtectedRoute requireAdminAccess>
+                            <AdminView key="admin-default" />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route
                         path="/admin/media"
-                        element={<AdminView key="admin-media" initialTab="media" />}
+                        element={
+                          <ProtectedRoute requireAdminAccess>
+                            <AdminView key="admin-media" initialTab="media" />
+                          </ProtectedRoute>
+                        }
                       />
                       <Route
                         path="/admin/problems/:code/data"
                         element={
-                          <ProtectedRoute requiredAnyPerms={['edit_all_problem', 'edit_own_problem']}>
+                          <ProtectedRoute>
                             <ProblemDataEditorView />
                           </ProtectedRoute>
                         }

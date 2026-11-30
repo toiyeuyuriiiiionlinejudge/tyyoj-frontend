@@ -17,6 +17,7 @@ import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
+import { hasEffectivePermission } from '../utils/permissions';
 
 interface Submission {
   id: number;
@@ -29,10 +30,13 @@ interface Submission {
   time_taken: number;
   memory_taken: number;
   submitted_at: string;
+  is_owner?: boolean;
+  can_rejudge?: boolean;
+  can_abort?: boolean;
 }
 
 export const SubmissionsView: React.FC = () => {
-  const { token, hasPermission, user } = useAuth();
+  const { token, user } = useAuth();
   const { resolvedTheme } = useTheme();
   const { t } = useI18n();
   const qc = useQueryClient();
@@ -40,13 +44,15 @@ export const SubmissionsView: React.FC = () => {
   const [activeSourceModal, setActiveSourceModal] = useState<{ id: number; code?: string; language?: string; error?: string } | null>(null);
   const [loadingSource, setLoadingSource] = useState(false);
 
-  const canRejudge = hasPermission('rejudge_submission') || (user && user.is_superuser);
-  const canAbort = hasPermission('abort_submission') || (user && user.is_superuser);
+  const canRejudge = Boolean(token && user && hasEffectivePermission(user, 'rejudge_submission'));
+  const canAbort = Boolean(token && user && hasEffectivePermission(user, 'abort_submission'));
 
   const { data: submissions = [] } = useQuery<Submission[]>({
-    queryKey: ['submissions'],
+    queryKey: ['submissions', Boolean(token)],
     queryFn: async () => {
-      const r = await fetch('/api/v2/submissions');
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const r = await fetch('/api/v2/submissions', { headers });
       const d = await r.json();
       return d.data || [];
     },
@@ -223,7 +229,7 @@ export const SubmissionsView: React.FC = () => {
                       >
                         <Code2 className="w-4 h-4" />
                       </button>
-                      {canRejudge && (
+                      {(sub.can_rejudge ?? canRejudge) && (
                         <button
                           onClick={() => handleRejudge(sub.id)}
                           className="inline-flex items-center text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 transition cursor-pointer"
@@ -232,7 +238,7 @@ export const SubmissionsView: React.FC = () => {
                           <RotateCcw className="w-3.5 h-3.5" />
                         </button>
                       )}
-                      {canAbort && sub.verdict === 'QU' && (
+                      {(sub.can_abort ?? canAbort) && (sub.verdict === 'QU' || sub.verdict === 'CI') && (
                         <button
                           onClick={() => handleAbort(sub.id)}
                           className="inline-flex items-center text-rose-500 dark:text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer"

@@ -36,6 +36,7 @@ import { VerdictBadge } from '../components/VerdictBadge';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
+import { canAccessAdminPanel } from '../utils/permissions';
 
 interface ContestProblemDetail {
   problem_id: number;
@@ -111,9 +112,17 @@ interface ContestDetailData {
   curators: string[];
   testers: string[];
   is_banned: boolean;
+  is_authenticated?: boolean;
+  is_organizer?: boolean;
   can_edit: boolean;
+  can_manage_translations?: boolean;
   can_rate: boolean;
   can_clone: boolean;
+  can_view_all_problems?: boolean;
+  can_download_data?: boolean;
+  can_publish_problems?: boolean;
+  can_post_announcement?: boolean;
+  can_answer_clarification?: boolean;
   is_registered: boolean;
   my_registration?: {
     registered: boolean;
@@ -724,7 +733,7 @@ export const ContestDetailView: React.FC = () => {
               </>
             )}
 
-            {contest.can_edit && (
+            {Boolean(token && user && contest.can_edit) && (
               <>
                 <button
                   onClick={() => navigate(`/admin?tab=contests&edit_contest=${contest.key}`)}
@@ -733,16 +742,18 @@ export const ContestDetailView: React.FC = () => {
                   <Edit className="w-3.5 h-3.5 text-amber-500" />
                   {t('contest.btn_edit')}
                 </button>
-                <button
-                  onClick={() => setIsTranslationModalOpen(true)}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
-                >
-                  <Globe className="w-3.5 h-3.5 text-blue-500" />
-                  VI/EN
-                </button>
+                {(contest.can_manage_translations ?? contest.can_edit) && (
+                  <button
+                    onClick={() => setIsTranslationModalOpen(true)}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-blue-500" />
+                    VI/EN
+                  </button>
+                )}
               </>
             )}
-            {contest.can_clone && (
+            {Boolean(token && user && contest.can_clone) && (
               <button
                 onClick={handleCloneContest}
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
@@ -751,7 +762,7 @@ export const ContestDetailView: React.FC = () => {
                 {t('contest.btn_clone')}
               </button>
             )}
-            {contest.can_rate && contest.is_rated && (
+            {Boolean(token && user && contest.can_rate && contest.is_rated) && (
               <button
                 onClick={handleRateContest}
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold cursor-pointer"
@@ -760,7 +771,7 @@ export const ContestDetailView: React.FC = () => {
                 {t('contest.btn_rate')}
               </button>
             )}
-            {user?.is_staff && (
+            {Boolean(token && user && canAccessAdminPanel(user) && contest.can_edit) && (
               <Link
                 to={`/admin?tab=contests&edit_contest=${contest.key}`}
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold"
@@ -880,7 +891,7 @@ export const ContestDetailView: React.FC = () => {
                 <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
                   {t('contest.problems_heading')}
                 </h2>
-                {contest.can_edit && (
+                {Boolean(token && user && contest.can_edit) && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       to="/problems"
@@ -888,19 +899,23 @@ export const ContestDetailView: React.FC = () => {
                     >
                       {t('contest.btn_all_problems')}
                     </Link>
-                    <button
-                      onClick={handleDownloadData}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      {t('contest.btn_download_data')}
-                    </button>
-                    <button
-                      onClick={handleMakeProblemsPublic}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
-                    >
-                      {t('contest.btn_make_public')}
-                    </button>
+                    {(contest.can_download_data ?? contest.can_edit) && (
+                      <button
+                        onClick={handleDownloadData}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        {t('contest.btn_download_data')}
+                      </button>
+                    )}
+                    {(contest.can_publish_problems ?? contest.can_edit) && (
+                      <button
+                        onClick={handleMakeProblemsPublic}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        {t('contest.btn_make_public')}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -981,7 +996,7 @@ export const ContestDetailView: React.FC = () => {
                 <Bell className="w-4 h-4 text-amber-500" />
                 {t('contest.announcements')}
               </h3>
-              {contest.can_edit && (
+              {Boolean(token && user && (contest.can_post_announcement ?? contest.can_edit)) && (
                 <button
                   onClick={() => setAnnModalOpen(true)}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 dark:bg-zinc-800 text-white text-xs font-semibold cursor-pointer"
@@ -1081,7 +1096,7 @@ export const ContestDetailView: React.FC = () => {
                         <span className="font-bold">Answer:</span> {cl.answer}
                       </div>
                     ) : (
-                      contest.can_edit && (
+                      Boolean(token && user && (contest.can_answer_clarification ?? contest.can_edit)) && (
                         <div>
                           {answeringClarId === cl.id ? (
                             <div className="flex flex-wrap items-center gap-2 pt-1">

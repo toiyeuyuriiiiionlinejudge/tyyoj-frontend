@@ -5,11 +5,20 @@
 import React from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import {
+  canAccessAdminPanel,
+  hasAnyEffectivePermission,
+  hasEffectivePermission,
+  isGlobalAdmin,
+  isSiteOwner,
+} from '../utils/permissions';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requireStaff?: boolean;
+  requireAdminAccess?: boolean;
   requireSuperuser?: boolean;
   requireOwner?: boolean;
   requiredPerm?: string;
@@ -19,12 +28,14 @@ interface ProtectedRouteProps {
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   requireStaff = false,
+  requireAdminAccess = false,
   requireSuperuser = false,
   requireOwner = false,
   requiredPerm,
   requiredAnyPerms,
 }) => {
-  const { user, token, isLoading, hasPermission } = useAuth();
+  const { user, token, isLoading } = useAuth();
+  const { t } = useI18n();
 
   if (isLoading) {
     return (
@@ -38,36 +49,41 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to="/login" replace />;
   }
 
-  const hasAdminTier = Boolean(user.admin_tier && user.admin_tier !== 'none');
-  const isStaffDenied = requireStaff && !user.is_staff && !user.is_superuser && !hasAdminTier;
-  const isSuperuserDenied = requireSuperuser && !user.is_superuser && user.admin_tier !== 'owner';
-  const isOwnerDenied = requireOwner && user.admin_tier !== 'owner';
-  const isPermDenied = requiredPerm && !hasPermission(requiredPerm);
-  const isAnyPermDenied =
+  const isAdminPanelDenied = requireAdminAccess && !canAccessAdminPanel(user);
+  const isStaffDenied = requireStaff && !canAccessAdminPanel(user);
+  const isSuperuserDenied = requireSuperuser && !isGlobalAdmin(user);
+  const isOwnerDenied = requireOwner && !isSiteOwner(user);
+  const isPermDenied = Boolean(requiredPerm && !hasEffectivePermission(user, requiredPerm));
+  const isAnyPermDenied = Boolean(
     requiredAnyPerms &&
-    requiredAnyPerms.length > 0 &&
-    !user.is_staff &&
-    !user.is_superuser &&
-    !hasAdminTier &&
-    !requiredAnyPerms.some((p) => hasPermission(p));
+      requiredAnyPerms.length > 0 &&
+      !hasAnyEffectivePermission(user, requiredAnyPerms)
+  );
 
-  if (isStaffDenied || isSuperuserDenied || isOwnerDenied || isPermDenied || isAnyPermDenied) {
+  if (
+    isAdminPanelDenied ||
+    isStaffDenied ||
+    isSuperuserDenied ||
+    isOwnerDenied ||
+    isPermDenied ||
+    isAnyPermDenied
+  ) {
     return (
       <div className="max-w-2xl mx-auto py-16 px-4 text-center">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600 mb-6">
           <ShieldAlert className="w-8 h-8" />
         </div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 mb-3">
-          403 Forbidden
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-100 mb-3">
+          {t('auth.forbidden_title')}
         </h1>
-        <p className="text-zinc-600 dark:text-zinc-400 mb-8 max-w-md mx-auto">
-          You do not have permission to perform this action.
+        <p className="text-slate-600 dark:text-zinc-400 mb-8 max-w-md mx-auto">
+          {t('auth.forbidden_desc')}
         </p>
         <Link
           to="/"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium transition shadow-sm"
         >
-          <ArrowLeft className="w-4 h-4" /> Return to Dashboard
+          <ArrowLeft className="w-4 h-4" /> {t('auth.return_dashboard')}
         </Link>
       </div>
     );

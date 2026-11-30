@@ -25,6 +25,7 @@ import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { TranslationModal } from '../components/TranslationModal';
 import { useSocketRoom } from '../utils/realtime';
+import { canManageContestsSitewide, canRateContestsSitewide } from '../utils/permissions';
 
 interface Contest {
   id: number;
@@ -51,6 +52,9 @@ interface Contest {
   is_registered?: boolean;
   spectate?: boolean;
   status?: 'active' | 'upcoming' | 'past';
+  can_edit?: boolean;
+  can_manage_translations?: boolean;
+  can_rate?: boolean;
 }
 
 interface ScoreboardStanding {
@@ -86,9 +90,10 @@ const formatCountdown = (ms: number): string => {
 };
 
 export const ContestsView: React.FC = () => {
-  const { user, token, hasPermission } = useAuth();
+  const { user, token } = useAuth();
   const { t, lang: globalLang } = useI18n();
   const [contests, setContests] = useState<Contest[]>([]);
+  const [hasAdminOrg, setHasAdminOrg] = useState(false);
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -213,16 +218,32 @@ export const ContestsView: React.FC = () => {
     }
   };
 
-  const canManageContests = Boolean(
-    user &&
-      (user.is_superuser ||
-        user.is_staff ||
-        hasPermission('edit_all_contest') ||
-        hasPermission('edit_own_contest'))
-  );
-  const canRateContest = Boolean(
-    user && (user.is_superuser || hasPermission('contest_rating'))
-  );
+  const canManageContestsGlobal = canManageContestsSitewide(token, user);
+  const canRateContestGlobal = canRateContestsSitewide(token, user);
+  const canShowCreateButton = Boolean(token && user && (canManageContestsGlobal || hasAdminOrg));
+
+  useEffect(() => {
+    if (!token || !user || canManageContestsGlobal) {
+      return;
+    }
+    let active = true;
+    fetch('/api/v2/organizations', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !Array.isArray(d?.data)) return;
+        setHasAdminOrg(
+          d.data.some((o: { is_org_admin?: boolean; can_create_contest?: boolean }) =>
+            Boolean(o?.is_org_admin || o?.can_create_contest)
+          )
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token, user, canManageContestsGlobal]);
 
   const categorized = {
     active: contests.filter((c) => {
@@ -357,7 +378,7 @@ export const ContestsView: React.FC = () => {
               {t('contests.register')}
             </button>
           )}
-          {canManageContests && (
+          {Boolean(token && user && (c.can_manage_translations ?? c.can_edit ?? canManageContestsGlobal)) && (
             <button
               onClick={() => setTranslatingKey(c.key)}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
@@ -366,7 +387,7 @@ export const ContestsView: React.FC = () => {
               <Globe className="w-3.5 h-3.5 text-blue-500" />
             </button>
           )}
-          {canRateContest && c.is_rated && (
+          {Boolean(token && user && (c.can_rate ?? canRateContestGlobal) && c.is_rated) && (
             <button
               onClick={() => handleRateContest(c.key)}
               className="px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-semibold cursor-pointer"
@@ -390,7 +411,7 @@ export const ContestsView: React.FC = () => {
           <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">{t('contests.subtitle')}</p>
         </div>
 
-        {token && (
+        {canShowCreateButton && (
           <Link
             to="/contests/create"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition whitespace-nowrap"

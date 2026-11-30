@@ -72,6 +72,66 @@ paths:
       responses:
         '200':
           description: A list of submissions
+  /v2/organization/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get organization detail with explicit server-computed caller capability flags (can_*, is_*)
+      responses:
+        '200':
+          description: Organization metadata plus caller capability booleans (all false for unauthenticated guests)
+  /v2/organization/{slug}/settings:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      summary: Update organization settings (org admin or RBAC edit_all_organization required)
+      responses:
+        '200':
+          description: Organization settings updated
+        '401':
+          description: Unauthenticated caller
+        '403':
+          description: Caller lacks organization management authorization
+  /v2/organization/{slug}/admins:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Promote an existing organization member to organization admin
+      responses:
+        '200':
+          description: Member promoted
+        '401':
+          description: Unauthenticated caller
+        '403':
+          description: Caller lacks organization management authorization
+  /v2/organization/{slug}/billing:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Retrieve organization billing and quota usage (org admin or global org admin only)
+      responses:
+        '200':
+          description: Organization billing details
+        '401':
+          description: Unauthenticated caller
+        '403':
+          description: Forbidden for non-admin members and non-members
   /v2/admin/users:
     get:
       summary: List users in paginated Admin User & Profile directory

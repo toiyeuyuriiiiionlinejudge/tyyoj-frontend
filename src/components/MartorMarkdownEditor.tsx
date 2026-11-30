@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';
 import { useAuth } from '../context/useAuth';
+import { canUploadMedia as canUploadMediaPerm } from '../utils/permissions';
 
 interface MartorMarkdownEditorProps {
   value: string;
@@ -66,9 +67,7 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
   rows = 12,
 }) => {
   const { token, user } = useAuth();
-  const canUploadMedia = Boolean(
-    token && user && ((user.admin_tier && user.admin_tier !== 'none') || user.is_staff || user.is_superuser)
-  );
+  const canUploadMedia = canUploadMediaPerm(token, user);
   const [activeMode, setActiveMode] = useState<'editor' | 'preview'>('editor');
   const [uploading, setUploading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);

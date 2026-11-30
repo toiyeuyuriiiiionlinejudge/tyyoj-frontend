@@ -28,6 +28,7 @@ import {
 import { PaginationBar } from '../components/PaginationBar';
 import { useDebounce } from '../hooks/useDebounce';
 import { OPEN_COMMAND_PALETTE_EVENT } from '../components/CommandPalette';
+import { canCreateProblem } from '../utils/permissions';
 
 const PROBLEMS_PAGE_SIZE = 30;
 
@@ -78,7 +79,7 @@ function buildProblemsQuery(
 }
 
 export const ProblemsView: React.FC = () => {
-  const { token, hasPermission, user } = useAuth();
+  const { token, user } = useAuth();
   const { t, lang } = useI18n();
   const [problems, setProblems] = useState<Problem[]>([]);
   const [search, setSearch] = useState('');
@@ -106,7 +107,7 @@ export const ProblemsView: React.FC = () => {
   const [newPublic, setNewPublic] = useState(true);
   const [createMsg, setCreateMsg] = useState<{ text: string; isError: boolean } | null>(null);
 
-  const canCreate = hasPermission('edit_own_problem') || hasPermission('edit_all_problem') || (user && user.is_superuser);
+  const canCreate = canCreateProblem(token, user);
 
   const fetchProblems = useCallback(
     async (targetToken: string | null, targetLang: string, targetPage = page) => {

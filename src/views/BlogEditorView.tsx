@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Save, Tag, X } from 'lucide-react';
+import { ArrowLeft, Plus, Save, ShieldAlert, Tag, X } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { BlogMetaCapabilities, BlogPostItem } from '../types/blog';
@@ -34,6 +34,7 @@ export const BlogEditorView: React.FC = () => {
   const [availableUsers, setAvailableAuthors] = useState<LookupUser[]>([]);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
+  const [canEditTarget, setCanEditTarget] = useState<boolean>(!isEdit);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [title, setTitle] = useState('');
@@ -72,6 +73,7 @@ export const BlogEditorView: React.FC = () => {
         }
         if (isEdit && postRes?.data) {
           const item = postRes.data as BlogPostItem;
+          setCanEditTarget(Boolean(item.can_edit));
           setTitle(item.base_title || item.title || '');
           setSummary(item.base_summary ?? item.summary ?? '');
           setContent(item.base_content ?? item.content ?? '');
@@ -82,6 +84,8 @@ export const BlogEditorView: React.FC = () => {
           setIsGlobal(item.is_global);
           setIsSticky(item.is_sticky);
           setSelectedTags(item.tags.map((tg) => tg.slug));
+        } else if (isEdit) {
+          setCanEditTarget(false);
         }
       })
       .finally(() => {
@@ -165,6 +169,28 @@ export const BlogEditorView: React.FC = () => {
     return (
       <div className="max-w-4xl mx-auto py-12 text-center text-sm text-slate-500 dark:text-zinc-400">
         Loading editor...
+      </div>
+    );
+  }
+
+  if ((!isEdit && meta && !meta.can_create) || (isEdit && !canEditTarget)) {
+    return (
+      <div className="max-w-2xl mx-auto py-16 px-4 text-center">
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600 mb-6">
+          <ShieldAlert className="w-8 h-8" />
+        </div>
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-100 mb-3">
+          {t('auth.forbidden_title')}
+        </h1>
+        <p className="text-slate-600 dark:text-zinc-400 mb-8 max-w-md mx-auto">
+          {t('blog.create_forbidden')}
+        </p>
+        <Link
+          to="/blog"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium transition shadow-sm"
+        >
+          <ArrowLeft className="w-4 h-4" /> {t('blog.back_to_blog')}
+        </Link>
       </div>
     );
   }

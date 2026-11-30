@@ -39,6 +39,7 @@ import {
 import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { isGlobalAdmin } from '../utils/permissions';
 
 type OrgTab = 'home' | 'users' | 'problems' | 'contests' | 'submissions' | 'tags';
 
@@ -133,8 +134,16 @@ interface OrgDetailData {
     additional_storage_gb: number;
   }>;
   pending_request_count: number;
+  is_authenticated?: boolean;
   is_member: boolean;
   is_org_admin: boolean;
+  is_site_admin?: boolean;
+  can_manage?: boolean;
+  can_create_problem?: boolean;
+  can_create_contest?: boolean;
+  can_post_blog?: boolean;
+  can_manage_tags?: boolean;
+  can_manage_translations?: boolean;
   has_pending_request: boolean;
 }
 
@@ -161,8 +170,10 @@ export const OrganizationDetailView: React.FC = () => {
   const [joinCode, setJoinCode] = useState('');
   const [joinMsg, setJoinMsg] = useState('');
 
-  // Tag creator
+  // Tag & Admin manager inputs
   const [newTagName, setNewTagName] = useState('');
+  const [newAdminUsername, setNewAdminUsername] = useState('');
+  const [adminMutating, setAdminMutating] = useState(false);
 
   // Modals
   const [isCostModalOpen, setIsCostModalOpen] = useState(false);
@@ -211,12 +222,21 @@ export const OrganizationDetailView: React.FC = () => {
     is_rated: true,
   }));
 
-  const isStaff = Boolean(user?.is_staff || user?.is_superuser);
+  const isStaff = Boolean(token && user && (org?.is_site_admin || isGlobalAdmin(user)));
   const canViewOrgResources = Boolean(
-    org && (org.is_member || org.is_org_admin || isStaff)
+    org && (org.is_member || org.is_org_admin || org.can_manage || isStaff)
   );
-  const canManage = Boolean(org?.is_org_admin || isStaff);
-  const activeTab: OrgTab = !canViewOrgResources && selectedTab !== 'home' ? 'home' : selectedTab;
+  const canManage = Boolean(token && user && org && (org.can_manage ?? (org.is_org_admin || isStaff)));
+  const canCreateOrgProblem = Boolean(token && user && (org?.can_create_problem ?? canManage));
+  const canCreateOrgContest = Boolean(token && user && (org?.can_create_contest ?? canManage));
+  const canPostOrgBlog = Boolean(token && user && (org?.can_post_blog ?? canManage));
+  const canManageOrgTags = Boolean(token && user && (org?.can_manage_tags ?? canManage));
+  const activeTab: OrgTab =
+    !canViewOrgResources && selectedTab !== 'home'
+      ? 'home'
+      : selectedTab === 'tags' && !canManageOrgTags
+      ? 'home'
+      : selectedTab;
   const setActiveTab = (tab: OrgTab) => setSelectedTab(tab);
 
   const notify = (msg: string, err = false) => {
@@ -543,24 +563,28 @@ export const OrganizationDetailView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {canManage && (
+            {(canCreateOrgProblem || canCreateOrgContest) && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setIsCreateProblemOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t('orgs.create_problem')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsCreateContestOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t('orgs.create_contest')}</span>
-                </button>
+                {canCreateOrgProblem && (
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateProblemOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('orgs.create_problem')}</span>
+                  </button>
+                )}
+                {canCreateOrgContest && (
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateContestOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('orgs.create_contest')}</span>
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -575,7 +599,7 @@ export const OrganizationDetailView: React.FC = () => {
               { key: 'problems' as OrgTab, label: t('orgs.tab_problems'), icon: Code2 },
               { key: 'contests' as OrgTab, label: t('orgs.tab_contests'), icon: Trophy },
               { key: 'submissions' as OrgTab, label: t('orgs.tab_submissions'), icon: Send },
-              ...(canManage ? [{ key: 'tags' as OrgTab, label: t('orgs.tab_tags'), icon: Tag }] : []),
+              ...(canManageOrgTags ? [{ key: 'tags' as OrgTab, label: t('orgs.tab_tags'), icon: Tag }] : []),
             ].map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.key;
@@ -754,14 +778,16 @@ export const OrganizationDetailView: React.FC = () => {
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsBlogModalOpen(true)}
-                    className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4 text-teal-500" />
-                    {t('orgs.create_blog')}
-                  </button>
+                  {canPostOrgBlog && (
+                    <button
+                      type="button"
+                      onClick={() => setIsBlogModalOpen(true)}
+                      className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4 text-teal-500" />
+                      {t('orgs.create_blog')}
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -881,7 +907,61 @@ export const OrganizationDetailView: React.FC = () => {
                     {new Date(m.joined_at).toLocaleDateString()}
                   </td>
                   {canManage && (
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={
+                          adminMutating ||
+                          (Boolean(m.is_admin) && (org.administrators?.length ?? 0) <= 1)
+                        }
+                        title={
+                          m.is_admin
+                            ? (org.administrators?.length ?? 0) <= 1
+                              ? t('orgs.sole_admin_hint')
+                              : t('orgs.demote_admin')
+                            : t('orgs.promote_admin')
+                        }
+                        onClick={async () => {
+                          setAdminMutating(true);
+                          try {
+                            const res = m.is_admin
+                              ? await fetch(
+                                  `/api/v2/organization/${org.slug}/admins/${encodeURIComponent(m.username)}`,
+                                  { method: 'DELETE', headers: getHeaders(false) }
+                                )
+                              : await fetch(`/api/v2/organization/${org.slug}/admins`, {
+                                  method: 'POST',
+                                  headers: getHeaders(true),
+                                  body: JSON.stringify({ username: m.username }),
+                                });
+                            const d = await res.json();
+                            if (res.ok) {
+                              notify(d.message || 'Updated administrator role');
+                              loadOrganization();
+                              fetch(`/api/v2/organization/${org.slug}/members`, {
+                                headers: getHeaders(false),
+                              })
+                                .then((r) => (r.ok ? r.json() : null))
+                                .then((md) => {
+                                  if (Array.isArray(md?.data)) setMembers(md.data);
+                                })
+                                .catch(() => {});
+                            } else {
+                              notify(d.error || 'Failed to update admin role', true);
+                            }
+                          } finally {
+                            setAdminMutating(false);
+                          }
+                        }}
+                        className={`px-2 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-40 ${
+                          m.is_admin
+                            ? 'border-amber-300 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                            : 'border-indigo-300 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+                        }`}
+                      >
+                        <Shield className="w-3 h-3 inline mr-1" />
+                        {m.is_admin ? t('orgs.demote_admin') : t('orgs.promote_admin')}
+                      </button>
                       <button
                         type="button"
                         onClick={async () => {
@@ -893,13 +973,13 @@ export const OrganizationDetailView: React.FC = () => {
                           const d = await res.json();
                           if (res.ok) {
                             notify(d.message || 'Member removed');
-                            loadTabData('users');
+                            setMembers((prev) => prev.filter((item) => item.id !== m.id));
                             loadOrganization();
                           } else {
                             notify(d.error || 'Failed to remove member', true);
                           }
                         }}
-                        className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                        className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer align-middle"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1056,7 +1136,7 @@ export const OrganizationDetailView: React.FC = () => {
       )}
 
       {/* TAB 6: MANAGE TAGS */}
-      {canViewOrgResources && canManage && activeTab === 'tags' && (
+      {canViewOrgResources && canManageOrgTags && activeTab === 'tags' && (
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-sm">
           <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
             <Tag className="w-4 h-4 text-rose-500" />
@@ -1408,6 +1488,99 @@ export const OrganizationDetailView: React.FC = () => {
                 onChange={(v) => setSettingsForm({ ...settingsForm, notice: v })}
                 rows={5}
               />
+            </div>
+
+            {/* Administrators Management inside Settings Modal */}
+            <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300 flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 text-rose-500" />
+                  {t('orgs.manage_admins')}
+                </label>
+                {(org.administrators?.length ?? 0) <= 1 && (
+                  <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                    {t('orgs.sole_admin_hint')}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(org.administrators ?? []).map((adm) => {
+                  const isSole = (org.administrators?.length ?? 0) <= 1;
+                  return (
+                    <span
+                      key={adm.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold"
+                    >
+                      <span>@{adm.username}</span>
+                      <button
+                        type="button"
+                        disabled={adminMutating || isSole}
+                        title={isSole ? t('orgs.sole_admin_hint') : t('orgs.demote_admin')}
+                        onClick={async () => {
+                          setAdminMutating(true);
+                          try {
+                            const res = await fetch(
+                              `/api/v2/organization/${org.slug}/admins/${encodeURIComponent(adm.username)}`,
+                              { method: 'DELETE', headers: getHeaders(false) }
+                            );
+                            const d = await res.json();
+                            if (res.ok) {
+                              notify(d.message || 'Administrator removed');
+                              loadOrganization();
+                            } else {
+                              notify(d.error || 'Failed to remove administrator', true);
+                            }
+                          } finally {
+                            setAdminMutating(false);
+                          }
+                        }}
+                        className="hover:text-rose-800 dark:hover:text-rose-200 disabled:opacity-35 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-2 max-w-sm">
+                <input
+                  type="text"
+                  value={newAdminUsername}
+                  onChange={(e) => setNewAdminUsername(e.target.value)}
+                  placeholder={t('orgs.admin_username_placeholder')}
+                  className="flex-1 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={adminMutating || !newAdminUsername.trim()}
+                  onClick={async () => {
+                    const target = newAdminUsername.trim();
+                    if (!target) return;
+                    setAdminMutating(true);
+                    try {
+                      const res = await fetch(`/api/v2/organization/${org.slug}/admins`, {
+                        method: 'POST',
+                        headers: getHeaders(true),
+                        body: JSON.stringify({ username: target }),
+                      });
+                      const d = await res.json();
+                      if (res.ok) {
+                        setNewAdminUsername('');
+                        notify(d.message || 'Administrator added');
+                        loadOrganization();
+                      } else {
+                        notify(d.error || 'Failed to add administrator', true);
+                      }
+                    } finally {
+                      setAdminMutating(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{t('orgs.add_admin')}</span>
+                </button>
+              </div>
             </div>
             <div className="flex justify-end gap-2">
               <button

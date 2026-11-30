@@ -60,7 +60,7 @@ QueryClientProvider
 | `/submissions`, `/submission/:id` | `SubmissionsView` | lazy |
 | `/status` | `JudgeStatusView` | lazy |
 | `/contests` | `ContestsView` | lazy |
-| `/contests/create` | `CreateContestView` | lazy |
+| `/contests/create` | `CreateContestView` behind `ProtectedRoute` | lazy |
 | `/contest/:key` | `ContestDetailView` | lazy |
 | `/rankings`, `/users` | `UsersView` | lazy |
 | `/user/:username` | `ProfileView` | lazy |
@@ -68,29 +68,30 @@ QueryClientProvider
 | `/organizations` | `OrganizationsView` | lazy |
 | `/organization/:slug`, `/organizations/:slug` | `OrganizationDetailView` | lazy |
 | `/blog` | `BlogView` | lazy |
+| `/posts/new`, `/posts/:slug/edit` | `BlogEditorView` behind `ProtectedRoute` | lazy |
 | `/login` | `LoginView` | lazy |
 | `/about` | `AboutView` | lazy |
 | `/liveide` | `LiveIdeView` | lazy |
-| `/admin`, `/admin/media` | `AdminView` with a distinct `key` and initial tab | lazy |
-| `/admin/problems/:code/data` | `ProblemDataEditorView` behind `requiredAnyPerms={['edit_all_problem', 'edit_own_problem']}` | lazy |
+| `/admin`, `/admin/media` | `AdminView` behind `ProtectedRoute requireAdminAccess` | lazy |
+| `/admin/problems/:code/data` | `ProblemDataEditorView` behind `ProtectedRoute` | lazy |
 | `*` | `<Navigate to="/" replace />` | — |
 
 Every lazy route is wrapped in one `<Suspense>` with a layout-stable
 `RouteFallback` skeleton (header bar, hero block, two cards). The fallback uses
 `animate-pulse` only; it does not shift the page horizontally or vertically.
 
-### 1.3 Route guards
+### 1.3 Route guards & `src/utils/permissions.ts`
 
-`ProtectedRoute` is a UX gate, not the authorization boundary:
+`ProtectedRoute` and `src/utils/permissions.ts` provide strict UI gating matching server-side RBAC:
 
 - While auth is loading it renders a centered spinner.
 - With no token or no user it redirects to `/login` with `replace`.
-- It supports `requireStaff`, `requireSuperuser`, `requireOwner`, `requiredPerm`,
+- It supports `requireStaff`, `requireAdminAccess`, `requireSuperuser`, `requireOwner`, `requiredPerm`,
   and `requiredAnyPerms`.
 - `requireOwner` accepts only `user.admin_tier === 'owner'`.
-- Staff-tier checks accept `is_staff`, `is_superuser`, or any non-`none`
-  `admin_tier`.
-- A denial renders a bilingual 403 view with a return link instead of leaking
+- `isGlobalAdmin` (`is_superuser`, `owner`, or `super_admin`) is required for global bypasses; generic `is_staff` or `curator` flags never bypass `requiredAnyPerms`, `canSeeAdminTab`, or action controls.
+- Views prefer explicit backend capability flags (`can_edit`, `can_manage`, `can_create_problem`, `can_create_contest`, `can_rate`, `can_clone`, `can_submit`, etc.) paired with `Boolean(token && user)`.
+- A denial renders a bilingual 403 view (`vi`/`en`) with a return link instead of leaking
   the protected view.
 
 The backend still authorizes every API call. Hiding a route never substitutes

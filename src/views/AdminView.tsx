@@ -52,6 +52,14 @@ import { AdminUsersPanel } from '../components/AdminUsersPanel';
 const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import {
+  canSeeAdminTab,
+  getAccessibleAdminTabs,
+  hasAnyEffectivePermission,
+  hasEffectivePermission,
+  isGlobalAdmin,
+  isSiteOwner,
+} from '../utils/permissions';
 
 interface AdminStats {
   kpi: {
@@ -204,7 +212,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
   const { t, lang: globalLang } = useI18n();
   const [searchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+  const [selectedTab, setSelectedTab] = useState<TabKey>(() => {
     if (initialTab) return initialTab;
     const tabParam = searchParams.get('tab') as TabKey | null;
     if (
@@ -215,6 +223,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     }
     return 'overview';
   });
+  const allowedTabKeys = getAccessibleAdminTabs(user);
+  const activeTab: TabKey = canSeeAdminTab(user, selectedTab)
+    ? selectedTab
+    : (allowedTabKeys[0] ?? 'overview');
+  const setActiveTab = (next: TabKey) => setSelectedTab(next);
   const [toastMsg, setToastMsg] = useState<{ text: string; isError: boolean } | null>(null);
 
   // Stats data
@@ -292,7 +305,29 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
   } | null>(null);
   const [copiedJudgeField, setCopiedJudgeField] = useState<'key' | 'yml' | 'podman' | null>(null);
 
-  const isOwner = user?.admin_tier === 'owner';
+  const isOwner = isSiteOwner(user);
+  const isAdminGlobal = isGlobalAdmin(user);
+  const canImpersonateUsers = Boolean(
+    isAdminGlobal || hasEffectivePermission(user, 'impersonate_user')
+  );
+  const canCreateAdminProblemFlag = Boolean(
+    isAdminGlobal || hasAnyEffectivePermission(user, ['edit_all_problem', 'edit_own_problem'])
+  );
+  const canDeleteAdminProblemFlag = Boolean(
+    isAdminGlobal || hasAnyEffectivePermission(user, ['delete_problem', 'edit_all_problem'])
+  );
+  const canCreateAdminContestFlag = Boolean(
+    isAdminGlobal || hasAnyEffectivePermission(user, ['edit_all_contest', 'edit_own_contest'])
+  );
+  const canRateAdminContestFlag = Boolean(
+    isAdminGlobal || hasEffectivePermission(user, 'contest_rating')
+  );
+  const canRejudgeSubFlag = Boolean(
+    isAdminGlobal || hasEffectivePermission(user, 'rejudge_submission')
+  );
+  const canAbortSubFlag = Boolean(
+    isAdminGlobal || hasEffectivePermission(user, 'abort_submission')
+  );
 
   // Translation Modal State
   const [translationEntity, setTranslationEntity] = useState<{
@@ -316,7 +351,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
 
   const loadDataForTab = useCallback(
     (tab: TabKey) => {
-      if (!token) return;
+      if (!token || !canSeeAdminTab(user, tab)) return;
       const headers = getHeaders();
 
       if (tab === 'overview') {
@@ -380,15 +415,17 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             if (d.data) setTickets(d.data);
           })
           .catch(() => {});
-        fetch('/api/v2/admin/config', { headers })
-          .then((r) => r.json())
-          .then((d) => {
-            if (d.data) setSiteConfig(d.data);
-          })
-          .catch(() => {});
+        if (isGlobalAdmin(user)) {
+          fetch('/api/v2/admin/config', { headers })
+            .then((r) => r.json())
+            .then((d) => {
+              if (d.data) setSiteConfig(d.data);
+            })
+            .catch(() => {});
+        }
       }
     },
-    [token, getHeaders, showDeletedContests, contestSearch, contestMonth, contestYear]
+    [token, user, getHeaders, showDeletedContests, contestSearch, contestMonth, contestYear]
   );
 
   useEffect(() => {
@@ -749,7 +786,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     }
   };
 
-  const tabs: { key: TabKey; label: string; icon: LucideIcon }[] = [
+  const allTabs: { key: TabKey; label: string; icon: LucideIcon }[] = [
     { key: 'overview', label: t('admin.overview'), icon: BarChart3 },
     { key: 'problems', label: t('admin.problems'), icon: Code2 },
     { key: 'contests', label: t('admin.contests'), icon: Trophy },
@@ -760,13 +797,12 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     { key: 'judges', label: t('admin.judges_langs'), icon: Server },
     { key: 'media', label: t('admin.media'), icon: ImageIcon },
     { key: 'tickets', label: t('admin.tickets_config'), icon: Settings },
-    ...(user?.admin_tier === 'owner'
-      ? [{ key: 'cloudflared' as TabKey, label: 'Cloudflared', icon: Cloud }]
-      : []),
+    { key: 'cloudflared', label: 'Cloudflared', icon: Cloud },
   ];
+  const tabs = allTabs.filter((tab) => canSeeAdminTab(user, tab.key));
 
   return (
-    <ProtectedRoute requireStaff>
+    <ProtectedRoute requireAdminAccess>
       <div className="space-y-6">
         {/* Toast */}
         {toastMsg && (
@@ -916,25 +952,27 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               </div>
             )}
 
-            {/* Quick Impersonation Form */}
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.impersonate')}</h3>
-              <form onSubmit={handleImpersonate} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-md">
-                <input
-                  type="text"
-                  value={targetUser}
-                  onChange={(e) => setTargetUser(e.target.value)}
-                  placeholder={t('admin.target_username_placeholder')}
-                  className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs whitespace-nowrap transition cursor-pointer"
-                >
-                  {t('admin.impersonate')}
-                </button>
-              </form>
-            </div>
+            {/* Quick Impersonation Form (Global Admin / impersonate_user only) */}
+            {canImpersonateUsers && (
+              <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.impersonate')}</h3>
+                <form onSubmit={handleImpersonate} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-md">
+                  <input
+                    type="text"
+                    value={targetUser}
+                    onChange={(e) => setTargetUser(e.target.value)}
+                    placeholder={t('admin.target_username_placeholder')}
+                    className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs whitespace-nowrap transition cursor-pointer"
+                  >
+                    {t('admin.impersonate')}
+                  </button>
+                </form>
+              </div>
+            )}
           </div>
         )}
 
@@ -958,13 +996,15 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               <>
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.problems')}</h2>
-                  <button
-                    onClick={() => setProblemEditorState({ open: true, editCode: null })}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{t('admin.add_problem')}</span>
-                  </button>
+                  {canCreateAdminProblemFlag && (
+                    <button
+                      onClick={() => setProblemEditorState({ open: true, editCode: null })}
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{t('admin.add_problem')}</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
@@ -1024,23 +1064,25 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                             >
                               <Globe className="w-3.5 h-3.5 text-blue-500" />
                             </button>
-                            <button
-                              onClick={async () => {
-                                if (!confirm(`Delete problem ${p.code}?`)) return;
-                                const res = await fetch(`/api/v2/admin/problem/${p.code}`, {
-                                  method: 'DELETE',
-                                  headers: getHeaders(),
-                                });
-                                if (res.ok) {
-                                  showToast(`Problem ${p.code} deleted`);
-                                  loadDataForTab('problems');
-                                }
-                              }}
-                              className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 cursor-pointer"
-                              title="Delete Problem"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {canDeleteAdminProblemFlag && (
+                              <button
+                                onClick={async () => {
+                                  if (!confirm(`Delete problem ${p.code}?`)) return;
+                                  const res = await fetch(`/api/v2/admin/problem/${p.code}`, {
+                                    method: 'DELETE',
+                                    headers: getHeaders(),
+                                  });
+                                  if (res.ok) {
+                                    showToast(`Problem ${p.code} deleted`);
+                                    loadDataForTab('problems');
+                                  }
+                                }}
+                                className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 cursor-pointer"
+                                title="Delete Problem"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1086,51 +1128,57 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.contests')}</h2>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={async () => {
-                        const res = await fetch('/api/v2/admin/contests/recover', {
-                          method: 'POST',
-                          headers: getHeaders(),
-                          body: JSON.stringify({}),
-                        });
-                        const d = await res.json();
-                        if (res.ok) {
-                          showToast(`Recovered ${d.recovered_count ?? 0} deleted contest(s)`);
-                          loadDataForTab('contests');
-                        } else {
-                          showToast(d.error || 'Failed to recover deleted contests', true);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>{t('admin.recover_contests')}</span>
-                    </button>
-                    <button
-                      onClick={async () => {
-                        const res = await fetch('/api/v2/admin/contests/rate-all', {
-                          method: 'POST',
-                          headers: getHeaders(),
-                        });
-                        const d = await res.json();
-                        if (res.ok) {
-                          showToast(d.message || 'Recalculated ratings for all ratable contests');
-                        } else {
-                          showToast(d.error || 'Failed to rate contests', true);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold cursor-pointer whitespace-nowrap"
-                    >
-                      <Award className="w-3.5 h-3.5" />
-                      <span>{t('admin.rate_all_contests')}</span>
-                    </button>
-                    <button
-                      onClick={() => setContestEditorState({ open: true, editKey: null })}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer whitespace-nowrap"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>{t('admin.add_contest')}</span>
-                    </button>
+                    {canCreateAdminContestFlag && (
+                      <button
+                        onClick={async () => {
+                          const res = await fetch('/api/v2/admin/contests/recover', {
+                            method: 'POST',
+                            headers: getHeaders(),
+                            body: JSON.stringify({}),
+                          });
+                          const d = await res.json();
+                          if (res.ok) {
+                            showToast(`Recovered ${d.recovered_count ?? 0} deleted contest(s)`);
+                            loadDataForTab('contests');
+                          } else {
+                            showToast(d.error || 'Failed to recover deleted contests', true);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>{t('admin.recover_contests')}</span>
+                      </button>
+                    )}
+                    {canRateAdminContestFlag && (
+                      <button
+                        onClick={async () => {
+                          const res = await fetch('/api/v2/admin/contests/rate-all', {
+                            method: 'POST',
+                            headers: getHeaders(),
+                          });
+                          const d = await res.json();
+                          if (res.ok) {
+                            showToast(d.message || 'Recalculated ratings for all ratable contests');
+                          } else {
+                            showToast(d.error || 'Failed to rate contests', true);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                        <span>{t('admin.rate_all_contests')}</span>
+                      </button>
+                    )}
+                    {canCreateAdminContestFlag && (
+                      <button
+                        onClick={() => setContestEditorState({ open: true, editKey: null })}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer whitespace-nowrap"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{t('admin.add_contest')}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1516,18 +1564,22 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{s.points}</td>
                       <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{(s.time_taken ?? 0).toFixed(2)}s | {s.memory_taken ?? 0}KB</td>
                       <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                        <button
-                          onClick={() => handleRejudge(s.id)}
-                          className="px-2 py-1 rounded bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-[11px] font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
-                        >
-                          {t('admin.rejudge')}
-                        </button>
-                        <button
-                          onClick={() => handleAbort(s.id)}
-                          className="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-600 transition cursor-pointer"
-                        >
-                          {t('admin.abort')}
-                        </button>
+                        {canRejudgeSubFlag && (
+                          <button
+                            onClick={() => handleRejudge(s.id)}
+                            className="px-2 py-1 rounded bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-[11px] font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
+                          >
+                            {t('admin.rejudge')}
+                          </button>
+                        )}
+                        {canAbortSubFlag && (
+                          <button
+                            onClick={() => handleAbort(s.id)}
+                            className="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-600 transition cursor-pointer"
+                          >
+                            {t('admin.abort')}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -1775,8 +1827,9 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               </div>
             </div>
 
-            {/* Site Configuration */}
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
+            {/* Site Configuration (Global Admin only) */}
+            {isAdminGlobal && (
+              <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
               <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.site_config')}</h3>
               <form onSubmit={handleSaveConfig} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -1847,7 +1900,8 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   </button>
                 </div>
               </form>
-            </div>
+              </div>
+            )}
           </div>
         )}
 

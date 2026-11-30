@@ -27,6 +27,7 @@ import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { UserAvatar } from './UserAvatar';
 import { OPEN_COMMAND_PALETTE_EVENT } from './CommandPalette';
+import { canAccessAdminPanel, isGlobalAdmin } from '../utils/permissions';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
@@ -36,9 +37,7 @@ export const Navbar: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
 
-  const isStaffUser = Boolean(
-    user && (user.is_staff || user.is_superuser || (user.admin_tier && user.admin_tier !== 'none'))
-  );
+  const isStaffUser = Boolean(token && user && canAccessAdminPanel(user));
 
   const primaryLinks = [
     { to: '/problems', label: t('nav.problems'), icon: Code2 },
@@ -228,11 +227,11 @@ export const Navbar: React.FC = () => {
               >
                 <UserAvatar username={user.username} avatarUrl={user.avatar_url} size="xs" />
                 <span className="hidden xl:inline max-w-[80px] 2xl:max-w-[120px] truncate">{user.username}</span>
-                {user.is_superuser ? (
+                {isGlobalAdmin(user) ? (
                   <span className="hidden 2xl:inline-block px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-400 text-[10px] whitespace-nowrap shrink-0">
                     Admin
                   </span>
-                ) : user.is_staff ? (
+                ) : user.admin_tier && user.admin_tier !== 'none' ? (
                   <span className="hidden 2xl:inline-block px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px] whitespace-nowrap shrink-0">
                     Staff
                   </span>

@@ -8,6 +8,7 @@ import { Server, Activity, ShieldAlert, Cpu, HardDrive, CheckCircle2, XCircle } 
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
+import { canViewJudgeTelemetry } from '../utils/permissions';
 
 interface JudgeInfo {
   name: string;
@@ -24,13 +25,11 @@ interface JudgeInfo {
 }
 
 export const JudgeStatusView: React.FC = () => {
-  const { token, user, hasPermission } = useAuth();
+  const { token, user } = useAuth();
   const { t } = useI18n();
   const qc = useQueryClient();
 
-  const isAdmin = Boolean(
-    user && (user.is_staff || user.is_superuser || hasPermission('view_judge') || hasPermission('manage_judges'))
-  );
+  const isAdmin = canViewJudgeTelemetry(token, user);
   const queryKey = ['judge-status', isAdmin, token || 'guest'] as const;
 
   const {

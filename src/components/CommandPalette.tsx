@@ -28,6 +28,7 @@ import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { DifficultyRatingBadge } from './DifficultyRatingBadge';
 import { useDebounce } from '../hooks/useDebounce';
+import { canAccessAdminPanel } from '../utils/permissions';
 
 interface PaletteAction {
   id: string;
@@ -134,7 +135,7 @@ export const CommandPalette: React.FC = () => {
       { id: 'blog', label: t('nav.blog'), path: '/blog', kind: 'nav', icon: <BookOpen className="w-4 h-4" /> },
       { id: 'about', label: t('nav.about'), path: '/about', kind: 'nav', icon: <Info className="w-4 h-4" /> },
     ];
-    if (user) {
+    if (token && user) {
       base.push({
         id: 'settings',
         label: t('nav.settings'),
@@ -142,7 +143,7 @@ export const CommandPalette: React.FC = () => {
         kind: 'nav',
         icon: <Settings className="w-4 h-4" />,
       });
-      if (user.is_staff || user.is_superuser || (user.admin_tier && user.admin_tier !== 'none')) {
+      if (canAccessAdminPanel(user)) {
         base.push({
           id: 'admin',
           label: t('nav.admin'),
@@ -153,7 +154,7 @@ export const CommandPalette: React.FC = () => {
       }
     }
     return base;
-  }, [t, user]);
+  }, [t, token, user]);
 
   const items: PaletteAction[] = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -28,6 +28,7 @@ import { MartorMarkdownEditor } from './MartorMarkdownEditor';
 import { SearchableUserMultiSelect, LookupUser } from './SearchableUserMultiSelect';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { canUploadMedia as canUploadMediaPerm } from '../utils/permissions';
 
 interface OrganizationItem {
   id: number;
@@ -127,9 +128,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
 }) => {
   const { t } = useI18n();
   const { user } = useAuth();
-  const canUploadMedia = Boolean(
-    user && ((user.admin_tier && user.admin_tier !== 'none') || user.is_staff || user.is_superuser)
-  );
+  const canUploadMedia = canUploadMediaPerm(token, user);
   const isEditing = Boolean(editCode);
   const initialDate = getTodayParts();
 
