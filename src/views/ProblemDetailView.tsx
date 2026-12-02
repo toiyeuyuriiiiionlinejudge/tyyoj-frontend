@@ -37,6 +37,10 @@ import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { LIVEIDE_HANDOFF_STORAGE_KEY, MathMarkdown } from '../components/MathMarkdown';
 import { IdeTestRunnerPanel } from '../components/IdeTestRunnerPanel';
+import {
+  InlineSubmissionInitialSeed,
+  InlineSubmissionStatusCard,
+} from '../components/InlineSubmissionStatusCard';
 import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { useAuth } from '../context/useAuth';
@@ -45,6 +49,7 @@ import { useI18n, Language } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 import { hasAnyEffectivePermission } from '../utils/permissions';
+import { queryClient } from '../utils/realtime';
 import {
   CaseExecutionResult,
   DEFAULT_CODE_TEMPLATES,
@@ -90,6 +95,7 @@ interface ProblemDetail {
   can_manage_translations?: boolean;
   can_rejudge?: boolean;
   can_submit?: boolean;
+  is_solved?: boolean;
   lang?: string;
   available_languages?: string[];
   translations?: Record<string, Record<string, string | undefined>>;
@@ -114,6 +120,7 @@ export const ProblemDetailView: React.FC = () => {
   const [language, setLanguage] = useState<string>(user?.default_language || 'CPP14');
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<number | null>(null);
+  const [submittedSeed, setSubmittedSeed] = useState<InlineSubmissionInitialSeed | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const [forbiddenStatus, setForbiddenStatus] = useState<number | null>(null);
@@ -329,6 +336,7 @@ export const ProblemDetailView: React.FC = () => {
     if (!token || !code || !sourceCode.trim()) return;
     setSubmitting(true);
     setSubmittedId(null);
+    setSubmittedSeed(null);
     setErrorMsg(null);
 
     try {
@@ -337,19 +345,35 @@ export const ProblemDetailView: React.FC = () => {
         Authorization: `Bearer ${token}`,
       };
 
-      const res = await fetch('/api/v2/submissions', {
+      const submitEndpoint = contestKey
+        ? `/api/v2/contest/${encodeURIComponent(contestKey)}/problem/${encodeURIComponent(code)}/submit`
+        : `/api/v2/problem/${encodeURIComponent(code)}/submit`;
+
+      const res = await fetch(submitEndpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          problem_code: code,
           language,
           source_code: sourceCode,
-          ...(contestKey ? { contest_key: contestKey } : {}),
+          async: true,
         }),
       });
 
       const data = await res.json();
       if (res.ok && data.submission_id) {
+        setSubmittedSeed({
+          status: data.status,
+          result: data.result,
+          verdict: data.verdict,
+          current_case: data.current_case,
+          total_cases: data.total_cases,
+          passed_cases: data.passed_cases,
+          points: data.points,
+          max_points: data.max_points,
+          time_ms: data.time_ms,
+          memory_kb: data.memory_kb,
+          compile_error: data.compile_error,
+        });
         setSubmittedId(data.submission_id);
       } else {
         if (typeof data.banned_until === 'string' && data.banned_until) {
@@ -364,6 +388,29 @@ export const ProblemDetailView: React.FC = () => {
       setSubmitting(false);
     }
   };
+
+  const handleFinalAccepted = useCallback(() => {
+    setProblem((prev) => (prev ? { ...prev, is_solved: true } : prev));
+    void queryClient.invalidateQueries({ queryKey: ['submissions'] });
+    void queryClient.invalidateQueries({ queryKey: ['problems'] });
+    void queryClient.invalidateQueries({ queryKey: ['profile'] });
+    if (!code) return;
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const refreshEndpoint = contestKey
+      ? `/api/v2/contest/${encodeURIComponent(contestKey)}/problem/${encodeURIComponent(code)}?lang=${globalLang}`
+      : `/api/v2/problem/${encodeURIComponent(code)}?lang=${globalLang}`;
+    void fetch(refreshEndpoint, { headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (d?.data) {
+          setProblem((prev) =>
+            prev ? { ...prev, is_solved: Boolean(d.data.is_solved) } : d.data,
+          );
+        }
+      })
+      .catch(() => {});
+  }, [code, contestKey, globalLang, token]);
 
   const activeTest = useMemo(
     () => testcases.find((tc) => tc.id === activeTestId) || testcases[0],
@@ -666,6 +713,12 @@ export const ProblemDetailView: React.FC = () => {
             <Award className="w-3.5 h-3.5" />
             {problem.points} {t('problems.points')}
           </span>
+          {problem.is_solved && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-sans font-semibold">
+              <Check className="w-3.5 h-3.5" />
+              {t('problem.solved_badge')}
+            </span>
+          )}
           {!problem.is_public && (
             <span className="px-2 py-0.5 rounded bg-pink-500/12 border border-pink-500/25 text-pink-700 dark:text-pink-300 font-sans font-medium text-[11px]">
               {t('problems.private_badge')}
@@ -972,12 +1025,12 @@ export const ProblemDetailView: React.FC = () => {
         </div>
 
         {submittedId && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs sm:text-sm text-emerald-700 dark:text-emerald-300">
-            {t('problem.submitted_msg')} <span className="font-mono font-bold">#{submittedId}</span>
-            <Link to="/submissions" className="block mt-1 font-semibold underline">
-              {t('problem.view_live_status')} &rarr;
-            </Link>
-          </div>
+          <InlineSubmissionStatusCard
+            key={submittedId}
+            submissionId={submittedId}
+            initialSeed={submittedSeed}
+            onFinalAccepted={handleFinalAccepted}
+          />
         )}
 
         {isContestBanned && (
