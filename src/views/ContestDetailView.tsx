@@ -198,6 +198,7 @@ interface ContestSubmissionItem {
   language: string;
   verdict: string;
   points: number;
+  max_points?: number;
   time_taken?: number | null;
   memory_taken?: number | null;
   submitted_at: string;
@@ -1664,7 +1665,11 @@ export const ContestDetailView: React.FC = () => {
                     <td className="py-3 px-4 text-center whitespace-nowrap">
                       <VerdictBadge verdict={s.verdict} variant="table" />
                     </td>
-                    <td className="py-3 px-4 text-right font-bold whitespace-nowrap">{s.points}</td>
+                    <td className="py-3 px-4 text-right font-bold whitespace-nowrap">
+                      {s.max_points && s.max_points > 0
+                        ? `${Math.round(s.points * 100) / 100} / ${Math.round(s.max_points * 100) / 100}`
+                        : Math.round(s.points * 100) / 100}
+                    </td>
                     <td className="py-3 px-4 text-right text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {new Date(s.submitted_at).toLocaleString()}
                     </td>

@@ -26,6 +26,9 @@ const ProblemDetailView = lazy(() =>
 const SubmissionsView = lazy(() =>
   import('./views/SubmissionsView.tsx').then((m) => ({ default: m.SubmissionsView }))
 );
+const SubmissionDetailView = lazy(() =>
+  import('./views/SubmissionDetailView.tsx').then((m) => ({ default: m.SubmissionDetailView }))
+);
 const JudgeStatusView = lazy(() =>
   import('./views/JudgeStatusView.tsx').then((m) => ({ default: m.JudgeStatusView }))
 );
@@ -124,7 +127,7 @@ const AppShell: React.FC = () => {
             <Route path="/problem/:code" element={<ProblemDetailView />} />
             <Route path="/contest/:key/problem/:code" element={<ProblemDetailView />} />
             <Route path="/submissions" element={<SubmissionsView />} />
-            <Route path="/submission/:id" element={<SubmissionsView />} />
+            <Route path="/submission/:id" element={<SubmissionDetailView />} />
             <Route path="/status" element={<JudgeStatusView />} />
             <Route path="/contests" element={<ContestsView />} />
             <Route

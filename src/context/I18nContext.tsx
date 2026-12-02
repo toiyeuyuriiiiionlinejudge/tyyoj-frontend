@@ -147,6 +147,15 @@ const translations: Record<Language, Record<string, string>> = {
     'submissions.forbidden_source': 'Bạn không có quyền xem mã nguồn bài nộp này.',
     'submissions.not_found_source': 'Không tìm thấy mã nguồn bài nộp.',
     'submissions.empty': 'Chưa có bài nộp nào được ghi nhận.',
+    'submission.back_to_submissions': 'Quay lại Danh sách bài nộp',
+    'submission.raw_case_score': 'Điểm gốc các test',
+    'submission.testcase_breakdown': 'Chi tiết từng test',
+    'submission.testcase_col': 'Test #',
+    'submission.points_col': 'Điểm test',
+    'submission.source_section': 'Mã nguồn bài nộp',
+    'submission.not_found': 'Không tìm thấy bài nộp hoặc bạn không có quyền truy cập.',
+    'submission.no_testcase_results': 'Chưa có dữ liệu chi tiết từng test.',
+    'submission.loading': 'Đang tải chi tiết bài nộp...',
 
     // Judge Status
     'status.title': 'Trạng Thái Máy Chấm (Judge Servers)',
@@ -1768,6 +1777,15 @@ const translations: Record<Language, Record<string, string>> = {
     'submissions.forbidden_source': 'You do not have permission to view this submission source code.',
     'submissions.not_found_source': 'The requested source code could not be found.',
     'submissions.empty': 'No submissions recorded yet.',
+    'submission.back_to_submissions': 'Back to Submissions',
+    'submission.raw_case_score': 'Raw case score',
+    'submission.testcase_breakdown': 'Testcase Breakdown',
+    'submission.testcase_col': 'Case #',
+    'submission.points_col': 'Case pts',
+    'submission.source_section': 'Submitted Source Code',
+    'submission.not_found': 'Submission not found or you do not have permission to view it.',
+    'submission.no_testcase_results': 'Per-testcase details are not available for this submission.',
+    'submission.loading': 'Loading submission details...',
 
     // Judge Status
     'status.title': 'Judge Servers Status',

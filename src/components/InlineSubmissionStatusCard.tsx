@@ -53,6 +53,7 @@ export interface InlineSubmissionInitialSeed {
 
 export interface InlineSubmissionStatusCardProps {
   submissionId: number;
+  problemPoints?: number;
   initialSeed?: InlineSubmissionInitialSeed | null;
   onFinalAccepted?: (submissionId: number) => void;
 }
@@ -93,9 +94,12 @@ function normalizeNumber(value: unknown, fallback = 0): number {
 function createInitialProgress(
   submissionId: number,
   seed?: InlineSubmissionInitialSeed | null,
+  problemPoints?: number,
 ): LiveSubmissionProgress {
   const status = normalizeStatus(seed?.status, seed?.verdict);
-  const maxPts = Math.max(0, normalizeNumber(seed?.max_points, 100));
+  const fallbackMax =
+    typeof problemPoints === 'number' && problemPoints > 0 ? problemPoints : 100;
+  const maxPts = Math.max(0, normalizeNumber(seed?.max_points, fallbackMax));
   return {
     submission_id: submissionId,
     status,
@@ -104,7 +108,7 @@ function createInitialProgress(
     total_cases: Math.max(0, Math.round(normalizeNumber(seed?.total_cases, 0))),
     passed_cases: Math.max(0, Math.round(normalizeNumber(seed?.passed_cases, 0))),
     points: Math.max(0, normalizeNumber(seed?.points, 0)),
-    max_points: maxPts > 0 ? maxPts : 100,
+    max_points: maxPts > 0 ? maxPts : fallbackMax,
     time_ms: Math.max(0, normalizeNumber(seed?.time_ms, 0)),
     memory_kb: Math.max(0, Math.round(normalizeNumber(seed?.memory_kb, 0))),
     compile_error: typeof seed?.compile_error === 'string' ? seed.compile_error : '',
@@ -235,13 +239,14 @@ function formatMemoryMb(memoryKb: number): string {
 
 export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProps> = ({
   submissionId,
+  problemPoints,
   initialSeed,
   onFinalAccepted,
 }) => {
   const { token, user } = useAuth();
   const { t } = useI18n();
   const [progress, setProgress] = useState<LiveSubmissionProgress>(() =>
-    createInitialProgress(submissionId, initialSeed),
+    createInitialProgress(submissionId, initialSeed, problemPoints),
   );
   const [compileExpanded, setCompileExpanded] = useState(false);
   const acceptedFiredForRef = useRef<number | null>(null);

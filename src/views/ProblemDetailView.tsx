@@ -1028,6 +1028,7 @@ export const ProblemDetailView: React.FC = () => {
           <InlineSubmissionStatusCard
             key={submittedId}
             submissionId={submittedId}
+            problemPoints={problem.points}
             initialSeed={submittedSeed}
             onFinalAccepted={handleFinalAccepted}
           />

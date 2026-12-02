@@ -27,12 +27,23 @@ interface Submission {
   language: string;
   verdict: string;
   points: number;
+  max_points?: number;
+  case_points?: number;
+  case_total?: number;
+  total_cases?: number;
+  passed_cases?: number;
   time_taken: number;
   memory_taken: number;
   submitted_at: string;
   is_owner?: boolean;
   can_rejudge?: boolean;
   can_abort?: boolean;
+}
+
+function formatScore(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
 export const SubmissionsView: React.FC = () => {
@@ -86,6 +97,11 @@ export const SubmissionsView: React.FC = () => {
           language: String(raw.language || ''),
           verdict: String(raw.verdict || 'QU'),
           points: Number(raw.points ?? 0),
+          max_points: typeof raw.max_points === 'number' ? raw.max_points : undefined,
+          case_points: typeof raw.case_points === 'number' ? raw.case_points : undefined,
+          case_total: typeof raw.case_total === 'number' ? raw.case_total : undefined,
+          total_cases: typeof raw.total_cases === 'number' ? raw.total_cases : undefined,
+          passed_cases: typeof raw.passed_cases === 'number' ? raw.passed_cases : undefined,
           time_taken: Number(raw.time_taken ?? 0),
           memory_taken: Number(raw.memory_taken ?? 0),
           submitted_at: String(raw.submitted_at || new Date().toISOString()),
@@ -200,7 +216,11 @@ export const SubmissionsView: React.FC = () => {
               ) : (
                 submissions.map((sub) => (
                   <tr key={sub.id} className="hover:bg-white/50 dark:hover:bg-white/5 transition">
-                    <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">#{sub.id}</td>
+                    <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <Link to={`/submission/${sub.id}`} className="hover:text-pink-600 dark:hover:text-pink-300 hover:underline">
+                        #{sub.id}
+                      </Link>
+                    </td>
                     <td className="px-5 py-3.5 font-sans font-bold text-slate-900 dark:text-white whitespace-nowrap">
                       <Link
                         to={`/user/${sub.username}`}
@@ -219,7 +239,11 @@ export const SubmissionsView: React.FC = () => {
                     <td className="px-5 py-3.5 whitespace-nowrap">
                       <VerdictBadge verdict={sub.verdict} variant="table" />
                     </td>
-                    <td className="px-5 py-3.5 text-center font-bold text-slate-900 dark:text-white whitespace-nowrap">{sub.points}</td>
+                    <td className="px-5 py-3.5 text-center font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      {sub.max_points && sub.max_points > 0
+                        ? `${formatScore(sub.points)} / ${formatScore(sub.max_points)}`
+                        : formatScore(sub.points)}
+                    </td>
                     <td className="px-5 py-3.5 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap">{sub.time_taken.toFixed(2)}s</td>
                     <td className="px-5 py-3.5 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap">
                       {sub.memory_taken > 0
