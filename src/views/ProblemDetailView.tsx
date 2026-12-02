@@ -3,7 +3,7 @@
  * upload, toggleable full-viewport resizable split-pane coding IDE, and submission panel.
  */
 
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Send,
@@ -18,7 +18,6 @@ import {
   Globe,
   BookOpen,
   FileText,
-  Play,
   Terminal,
   Lock,
   ChevronDown,
@@ -33,9 +32,11 @@ import {
   ListChecks,
 } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
+import { EditorView, keymap } from '@codemirror/view';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { LIVEIDE_HANDOFF_STORAGE_KEY, MathMarkdown } from '../components/MathMarkdown';
+import { IdeTestRunnerPanel } from '../components/IdeTestRunnerPanel';
 import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { useAuth } from '../context/useAuth';
@@ -44,6 +45,16 @@ import { useI18n, Language } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 import { hasAnyEffectivePermission } from '../utils/permissions';
+import {
+  CaseExecutionResult,
+  DEFAULT_CODE_TEMPLATES,
+  IdeTestCase,
+  MAX_IDE_TESTCASES,
+  detectLanguageFromFilename,
+  executeBatchIdeRun,
+  executeSingleIdeRun,
+  extractProblemSampleTestCases,
+} from '../utils/liveIdeUtils';
 
 interface ProblemDetail {
   code: string;
@@ -98,7 +109,7 @@ export const ProblemDetailView: React.FC = () => {
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
   const [isTranslationModalOpen, setIsTranslationModalOpen] = useState(false);
   const [sourceCode, setSourceCode] = useState(
-    '#include <iostream>\nusing namespace std;\n\nint main() {\n    long long a, b;\n    if (cin >> a >> b) {\n        cout << a + b << "\\n";\n    }\n    return 0;\n}',
+    DEFAULT_CODE_TEMPLATES.CPP14,
   );
   const [language, setLanguage] = useState<string>(user?.default_language || 'CPP14');
   const [submitting, setSubmitting] = useState(false);
@@ -110,7 +121,6 @@ export const ProblemDetailView: React.FC = () => {
   const [submitBannedUntil, setSubmitBannedUntil] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const { copiedKey: copiedSample, copy: copySample } = useCopyToClipboard(2000);
-  const [customInput, setCustomInput] = useState<string>('');
   const [isCustomTestOpen, setIsCustomTestOpen] = useState<boolean>(true);
   const [splitWorkspace, setSplitWorkspace] = useState<boolean>(false);
   const [splitPct, setSplitPct] = useState<number>(48);
@@ -118,16 +128,15 @@ export const ProblemDetailView: React.FC = () => {
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [ideRunning, setIdeRunning] = useState<boolean>(false);
-  const [ideResult, setIdeResult] = useState<{
-    status: string;
-    stdout: string;
-    stderr: string;
-    time_used: number;
-    memory_used: number;
-    applied_time_limit: number;
-    applied_memory_limit: number;
-  } | null>(null);
+  const editorViewRef = useRef<EditorView | null>(null);
+  const runnerSectionRef = useRef<HTMLDivElement | null>(null);
+  const [testcases, setTestcases] = useState<IdeTestCase[]>([
+    { id: 'tc-1', name: 'Test 1', input: '', expected: '', isSample: false },
+  ]);
+  const [activeTestId, setActiveTestId] = useState<string>('tc-1');
+  const [resultsByTestId, setResultsByTestId] = useState<Record<string, CaseExecutionResult>>({});
+  const [consoleTab, setConsoleTab] = useState<'output' | 'diff' | 'stderr'>('output');
+  const [ideRunningMode, setIdeRunningMode] = useState<'single' | 'all' | null>(null);
   const [ideError, setIdeError] = useState<string | null>(null);
 
   const preferredLang = (user?.default_language || 'CPP14').toUpperCase();
@@ -191,9 +200,11 @@ export const ProblemDetailView: React.FC = () => {
           setProblem(d.data);
           setSubmitBannedUntil(d.data.contest_banned_until || null);
           setNowMs(Date.now());
-          if (Array.isArray(d.data.samples) && d.data.samples.length > 0) {
-            setCustomInput(d.data.samples[0].input);
-          }
+          const extracted = extractProblemSampleTestCases(d.data, t('ide.test_prefix'));
+          setTestcases(extracted);
+          setActiveTestId(extracted[0]?.id || 'tc-1');
+          setResultsByTestId({});
+          setIdeError(null);
           if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
             const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
             setLanguage((prev) => {
@@ -254,9 +265,11 @@ export const ProblemDetailView: React.FC = () => {
         setProblem(d.data);
         setSubmitBannedUntil(d.data.contest_banned_until || null);
         setNowMs(Date.now());
-        if (Array.isArray(d.data.samples) && d.data.samples.length > 0) {
-          setCustomInput(d.data.samples[0].input);
-        }
+        const extracted = extractProblemSampleTestCases(d.data, t('ide.test_prefix'));
+        setTestcases(extracted);
+        setActiveTestId(extracted[0]?.id || 'tc-1');
+        setResultsByTestId({});
+        setIdeError(null);
         if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
           const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
           const preferred = (user?.default_language || 'CPP14').toUpperCase();
@@ -304,12 +317,8 @@ export const ProblemDetailView: React.FC = () => {
       if (typeof reader.result === 'string') {
         setSourceCode(reader.result);
         setUploadedFileName(file.name);
-        const lower = file.name.toLowerCase();
-        if (lower.endsWith('.py')) setLanguage('PY3');
-        else if (lower.endsWith('.java')) setLanguage('JAVA');
-        else if (lower.endsWith('.pas') || lower.endsWith('.pp')) setLanguage('PAS');
-        else if (lower.endsWith('.c')) setLanguage('C11');
-        else if (lower.endsWith('.cpp') || lower.endsWith('.cc')) setLanguage('CPP14');
+        const detected = detectLanguageFromFilename(file.name);
+        if (detected) setLanguage(detected);
       }
     };
     reader.readAsText(file);
@@ -356,26 +365,195 @@ export const ProblemDetailView: React.FC = () => {
     }
   };
 
+  const activeTest = useMemo(
+    () => testcases.find((tc) => tc.id === activeTestId) || testcases[0],
+    [testcases, activeTestId],
+  );
+
+  const problemSampleCases = useMemo(
+    () => extractProblemSampleTestCases(problem, t('ide.test_prefix')),
+    [problem, t],
+  );
+  const hasRealSamples = useMemo(
+    () => problemSampleCases.some((tc) => Boolean(tc.isSample)),
+    [problemSampleCases],
+  );
+
+  const handleRestoreSamples = useCallback(() => {
+    setTestcases(problemSampleCases);
+    if (problemSampleCases[0]) {
+      setActiveTestId(problemSampleCases[0].id);
+    }
+    setResultsByTestId({});
+    setIdeError(null);
+  }, [problemSampleCases]);
+
   const handleTrySampleInLiveIde = useCallback(
     (sampleIn: string, sampleOut: string) => {
-      try {
-        localStorage.setItem(
-          LIVEIDE_HANDOFF_STORAGE_KEY,
-          JSON.stringify({
-            input: sampleIn,
-            expected: sampleOut,
-            problem_code: code || undefined,
-            language,
-            ts: Date.now(),
-          }),
+      setIsCustomTestOpen(true);
+      setTestcases((prev) => {
+        const existing = prev.find(
+          (tc) => tc.input === sampleIn && tc.expected === sampleOut,
         );
-      } catch {
-        // ignore storage errors
-      }
-      navigate('/liveide');
+        if (existing) {
+          setActiveTestId(existing.id);
+          return prev;
+        }
+        const tcId = `sample-${Date.now()}`;
+        const label = `${t('ide.test_prefix')} ${
+          prev.length === 1 && !prev[0].input && !prev[0].expected ? 1 : prev.length + 1
+        }`;
+        if (prev.length === 1 && !prev[0].input && !prev[0].expected) {
+          setActiveTestId(tcId);
+          return [{ id: tcId, name: label, input: sampleIn, expected: sampleOut, isSample: true }];
+        }
+        const nextList = prev.length >= MAX_IDE_TESTCASES ? prev.slice(0, MAX_IDE_TESTCASES - 1) : prev;
+        setActiveTestId(tcId);
+        return [...nextList, { id: tcId, name: label, input: sampleIn, expected: sampleOut, isSample: true }];
+      });
+      setTimeout(() => {
+        runnerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
     },
-    [code, language, navigate],
+    [t],
   );
+
+  const handleOpenFullLiveIde = useCallback(() => {
+    try {
+      localStorage.setItem(
+        LIVEIDE_HANDOFF_STORAGE_KEY,
+        JSON.stringify({
+          code: sourceCode,
+          language,
+          testcases,
+          activeTestId,
+          problem_code: problem?.code || code || undefined,
+          ts: Date.now(),
+        }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+    navigate('/liveide');
+  }, [activeTestId, code, language, navigate, problem, sourceCode, testcases]);
+
+  const handleRunActiveTest = useCallback(async () => {
+    if (!code || !sourceCode.trim() || !token || !activeTest) return;
+    setIdeRunningMode('single');
+    setIdeError(null);
+    try {
+      const outcome = await executeSingleIdeRun({
+        token,
+        language,
+        code: sourceCode,
+        activeTest,
+        problemCode: code,
+      });
+      if (!outcome.ok) {
+        setIdeError(outcome.error || t('auth.invalid_request'));
+        return;
+      }
+      setResultsByTestId((prev) => ({ ...prev, [activeTest.id]: outcome.result }));
+      if (
+        outcome.result.status === 'CE' ||
+        (outcome.result.status !== 'OK' &&
+          (outcome.result.stderr || outcome.result.compile_output))
+      ) {
+        setConsoleTab('stderr');
+      } else if (outcome.result.matched === false) {
+        setConsoleTab('diff');
+      } else {
+        setConsoleTab('output');
+      }
+    } catch (err: unknown) {
+      setIdeError(err instanceof Error ? err.message : t('auth.server_error'));
+    } finally {
+      setIdeRunningMode(null);
+    }
+  }, [activeTest, code, language, sourceCode, t, token]);
+
+  const handleRunAllTests = useCallback(async () => {
+    if (!code || !sourceCode.trim() || !token || testcases.length === 0) return;
+    setIdeRunningMode('all');
+    setIdeError(null);
+    try {
+      const outcome = await executeBatchIdeRun({
+        token,
+        language,
+        code: sourceCode,
+        testcases,
+        problemCode: code,
+      });
+      if (!outcome.ok) {
+        setIdeError(outcome.error || t('auth.invalid_request'));
+        return;
+      }
+      setResultsByTestId((prev) => ({ ...prev, ...outcome.results }));
+      if (outcome.batchStatus === 'CE') {
+        setConsoleTab('stderr');
+      } else if (activeTest && outcome.results[activeTest.id]?.matched === false) {
+        setConsoleTab('diff');
+      }
+    } catch (err: unknown) {
+      setIdeError(err instanceof Error ? err.message : t('auth.server_error'));
+    } finally {
+      setIdeRunningMode(null);
+    }
+  }, [activeTest, code, language, sourceCode, t, testcases, token]);
+
+  const jumpToLine = useCallback((lineNum: number, colNum?: number) => {
+    const view = editorViewRef.current;
+    if (!view) return;
+    const clampedLine = Math.max(1, Math.min(lineNum, view.state.doc.lines));
+    const lineInfo = view.state.doc.line(clampedLine);
+    const colOffset = colNum ? Math.min(Math.max(0, colNum - 1), lineInfo.length) : 0;
+    const anchor = lineInfo.from + colOffset;
+    view.dispatch({
+      selection: { anchor },
+      effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
+    });
+    view.focus();
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "'") {
+        e.preventDefault();
+        void handleRunActiveTest();
+      }
+    };
+    const onRunEvent = () => {
+      void handleRunActiveTest();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('tyyoj:problem-run-active', onRunEvent);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('tyyoj:problem-run-active', onRunEvent);
+    };
+  }, [handleRunActiveTest]);
+
+  const editorExtensions = useMemo(() => {
+    const exts = [];
+    if (language.startsWith('PY')) {
+      exts.push(python());
+    } else if (language.startsWith('CPP') || language.startsWith('C')) {
+      exts.push(cpp());
+    }
+    exts.push(
+      keymap.of([
+        {
+          key: "Ctrl-'",
+          mac: "Cmd-'",
+          run: () => {
+            window.dispatchEvent(new CustomEvent('tyyoj:problem-run-active'));
+            return true;
+          },
+        },
+      ]),
+    );
+    return exts;
+  }, [language]);
 
   const handleCopySample = (text: string, id: string) => {
     void copySample(text, id);
@@ -429,11 +607,6 @@ export const ProblemDetailView: React.FC = () => {
       </div>
     );
   }
-
-  const getLanguageExtension = () => {
-    if (language.startsWith('PY')) return [python()];
-    return [cpp()];
-  };
 
   const isValidPdfUrl = (url?: string): url is string => {
     if (!url) return false;
@@ -894,7 +1067,10 @@ export const ProblemDetailView: React.FC = () => {
                 value={sourceCode}
                 height={splitWorkspace ? '380px' : '260px'}
                 theme={getCodeMirrorTheme(user?.ace_theme, resolvedTheme)}
-                extensions={getLanguageExtension()}
+                extensions={editorExtensions}
+                onCreateEditor={(view) => {
+                  editorViewRef.current = view;
+                }}
                 onChange={(val) => setSourceCode(val)}
               />
             </div>
@@ -924,8 +1100,12 @@ export const ProblemDetailView: React.FC = () => {
           </div>
         </form>
 
-        {/* Embedded Custom Test Runner */}
-        <div className="pt-4 border-t border-slate-900/10 dark:border-white/10 min-w-0">
+        {/* Unified Multi-Testcase Custom Test Runner */}
+        <div
+          id="problem-ide-runner"
+          ref={runnerSectionRef}
+          className="pt-4 border-t border-slate-900/10 dark:border-white/10 min-w-0"
+        >
           <div
             onClick={() => setIsCustomTestOpen(!isCustomTestOpen)}
             className="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none py-1 min-w-0"
@@ -948,107 +1128,48 @@ export const ProblemDetailView: React.FC = () => {
           </div>
 
           {isCustomTestOpen && (
-            <div className="mt-3 space-y-3 min-w-0">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    {t('ide.stdin')}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setCustomInput(problem.samples?.[0]?.input ?? '')}
-                    className="text-[11px] text-pink-600 dark:text-pink-300 hover:underline cursor-pointer"
-                  >
-                    {t('ide.load_sample')}
-                  </button>
-                </div>
-                <textarea
-                  value={customInput}
-                  onChange={(e) => setCustomInput(e.target.value)}
-                  rows={3}
-                  placeholder={t('problem.input_placeholder')}
-                  className="w-full tyyoj-textarea font-mono text-xs"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!code || !sourceCode.trim()) return;
-                    setIdeRunning(true);
-                    setIdeError(null);
-                    try {
-                      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-                      if (token) headers['Authorization'] = `Bearer ${token}`;
-                      const res = await fetch('/api/v2/ide/run', {
-                        method: 'POST',
-                        headers,
-                        body: JSON.stringify({
-                          language,
-                          code: sourceCode,
-                          input: customInput,
-                          problem_code: code,
-                        }),
-                      });
-                      const data = await res.json();
-                      if (!res.ok) {
-                        setIdeError(data.error || t('auth.invalid_request'));
-                      } else {
-                        setIdeResult(data);
-                      }
-                    } catch (err: unknown) {
-                      setIdeError(err instanceof Error ? err.message : t('auth.server_error'));
-                    } finally {
-                      setIdeRunning(false);
-                    }
-                  }}
-                  disabled={ideRunning || !sourceCode.trim() || !token}
-                  className="flex-1 min-w-[120px] tyyoj-btn-secondary text-xs font-semibold"
-                >
-                  <Play className={`w-3.5 h-3.5 shrink-0 ${ideRunning ? 'animate-spin' : ''}`} />
-                  <span className="truncate">{ideRunning ? t('ide.running') : !token ? t('auth.signin') : t('ide.run')}</span>
-                </button>
-                <Link to="/liveide" target="_blank" className="tyyoj-btn-secondary text-xs min-w-0 justify-center">
-                  <span className="truncate">{t('problem.open_full_ide')}</span>
-                </Link>
-              </div>
-
-              {ideError && (
-                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-700 dark:text-rose-300">
-                  {ideError}
-                </div>
-              )}
-
-              {ideResult && (
-                <div className="p-3 rounded-xl tyyoj-glass-subtle space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-700 dark:text-slate-200">
-                      {t('ide.verdict')}:{' '}
-                      <span className={ideResult.status === 'OK' ? 'text-emerald-500' : 'text-rose-500'}>
-                        {ideResult.status}
-                      </span>
-                    </span>
-                    <span className="font-mono tabular-nums-meta text-[11px] text-slate-500 dark:text-slate-400">
-                      {ideResult.time_used.toFixed(2)}s | {(ideResult.memory_used / 1024).toFixed(1)}MB
-                    </span>
-                  </div>
-                  <div className="font-mono text-xs max-h-36 overflow-y-auto p-2 rounded-lg bg-white/75 dark:bg-[#070b14]/80 border border-slate-900/10 dark:border-white/10">
-                    {ideResult.stdout ? (
-                      <pre className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap">
-                        {ideResult.stdout}
-                      </pre>
-                    ) : (
-                      <span className="text-slate-400 italic">{t('ide.stdout_empty')}</span>
-                    )}
-                  </div>
-                  {ideResult.stderr && (
-                    <div className="font-mono text-xs max-h-24 overflow-y-auto p-2 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-300">
-                      <pre className="whitespace-pre-wrap">{ideResult.stderr}</pre>
-                    </div>
-                  )}
-                </div>
-              )}
+            <div className="mt-3 rounded-xl tyyoj-glass-subtle overflow-hidden flex flex-col min-w-0">
+              <IdeTestRunnerPanel
+                testcases={testcases}
+                activeTestId={activeTest?.id || testcases[0]?.id || ''}
+                onSelectTest={setActiveTestId}
+                onUpdateTest={(id, patch) =>
+                  setTestcases((prev) => prev.map((tc) => (tc.id === id ? { ...tc, ...patch } : tc)))
+                }
+                onAddTest={() => {
+                  if (testcases.length >= MAX_IDE_TESTCASES) return;
+                  const newId = `tc-${Date.now()}`;
+                  const nextIdx = testcases.length + 1;
+                  setTestcases((prev) => [
+                    ...prev,
+                    { id: newId, name: `${t('ide.test_prefix')} ${nextIdx}`, input: '', expected: '', isSample: false },
+                  ]);
+                  setActiveTestId(newId);
+                }}
+                onDeleteTest={(tcId) => {
+                  if (testcases.length <= 1) return;
+                  const next = testcases.filter((tc) => tc.id !== tcId);
+                  setTestcases(next);
+                  if (activeTestId === tcId && next[0]) {
+                    setActiveTestId(next[0].id);
+                  }
+                }}
+                resultsByTestId={resultsByTestId}
+                consoleTab={consoleTab}
+                onConsoleTabChange={setConsoleTab}
+                runningMode={ideRunningMode}
+                onRunActive={() => void handleRunActiveTest()}
+                onRunAll={() => void handleRunAllTests()}
+                onJumpToLine={jumpToLine}
+                errorMsg={ideError}
+                canRun={Boolean(token && sourceCode.trim())}
+                isAuthenticated={Boolean(token)}
+                hasSamples={hasRealSamples}
+                onRestoreSamples={handleRestoreSamples}
+                onOpenFullIde={handleOpenFullLiveIde}
+                showExecutionBar
+                compact={!splitWorkspace}
+              />
             </div>
           )}
         </div>

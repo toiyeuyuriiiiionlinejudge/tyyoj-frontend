@@ -1,7 +1,44 @@
 /**
  * @file Competitive programming templates, line-by-line Expected vs Actual diff helper,
- * and GCC/Python/Java/Pascal compiler diagnostic line parser for Live IDE.
+ * sample extractor, unified `/api/v2/ide/run` client helpers, and compiler diagnostic parser.
  */
+
+import { parseMarkdownBlocks } from './markdownDirectives';
+
+export const MAX_IDE_TESTCASES = 10;
+
+export interface IdeTestCase {
+  id: string;
+  name: string;
+  input: string;
+  expected: string;
+  isSample?: boolean;
+}
+
+export interface CaseExecutionResult {
+  status: string;
+  stdout: string;
+  stderr: string;
+  compile_output: string;
+  time_used?: number;
+  memory_used?: number;
+  time_ms: number;
+  memory_kb: number;
+  exit_code: number;
+  applied_time_limit: number;
+  applied_memory_limit: number;
+  matched?: boolean;
+}
+
+export interface LiveIdeHandoffPayload {
+  input?: string;
+  expected?: string;
+  problem_code?: string;
+  language?: string;
+  code?: string;
+  testcases?: IdeTestCase[];
+  activeTestId?: string;
+}
 
 export interface QuickTemplateItem {
   id: string;
@@ -184,7 +221,10 @@ export interface DiffLineRow {
   lineNo: number;
   expectedLine: string | null;
   actualLine: string | null;
+  expectedRawLine: string | null;
+  actualRawLine: string | null;
   kind: 'equal' | 'changed' | 'missing' | 'extra';
+  trailingWhitespaceChanged: boolean;
 }
 
 export function normalizeLinesForDiff(text: string): string[] {
@@ -197,17 +237,23 @@ export function normalizeLinesForDiff(text: string): string[] {
 
 export function computeLineDiff(expected: string, actual: string): {
   exactMatch: boolean;
+  trailingWhitespaceDiff: boolean;
   rows: DiffLineRow[];
 } {
+  const rawExpLines = expected.replace(/\r\n/g, '\n').split('\n');
+  const rawActLines = actual.replace(/\r\n/g, '\n').split('\n');
   const expLines = normalizeLinesForDiff(expected);
   const actLines = normalizeLinesForDiff(actual);
   const maxLen = Math.max(expLines.length, actLines.length);
   const rows: DiffLineRow[] = [];
   let exactMatch = expLines.length === actLines.length;
+  let trailingWhitespaceDiff = false;
 
   for (let i = 0; i < maxLen; i++) {
     const eLine = i < expLines.length ? expLines[i] : null;
     const aLine = i < actLines.length ? actLines[i] : null;
+    const eRaw = i < rawExpLines.length ? rawExpLines[i] : null;
+    const aRaw = i < rawActLines.length ? rawActLines[i] : null;
     let kind: DiffLineRow['kind'] = 'equal';
     if (eLine === null && aLine !== null) {
       kind = 'extra';
@@ -219,15 +265,238 @@ export function computeLineDiff(expected: string, actual: string): {
       kind = 'changed';
       exactMatch = false;
     }
+    const trailingWhitespaceChanged = kind === 'equal' && eRaw !== null && aRaw !== null && eRaw !== aRaw;
+    if (trailingWhitespaceChanged) {
+      trailingWhitespaceDiff = true;
+    }
     rows.push({
       lineNo: i + 1,
       expectedLine: eLine,
       actualLine: aLine,
+      expectedRawLine: eRaw,
+      actualRawLine: aRaw,
       kind,
+      trailingWhitespaceChanged,
     });
   }
 
-  return { exactMatch, rows };
+  return { exactMatch, trailingWhitespaceDiff, rows };
+}
+
+/**
+ * Extracts real sample testcases from problem metadata or fallback `:::sample` / paired
+ * ```` ```input ```` + ```` ```output ```` blocks inside markdown sections.
+ */
+export function extractProblemSampleTestCases(
+  problem: {
+    samples?: { input: string; output: string }[];
+    description?: string;
+    input_format?: string;
+    output_format?: string;
+    notes?: string;
+  } | null,
+  testPrefix = 'Test',
+): IdeTestCase[] {
+  if (!problem) {
+    return [{ id: 'tc-1', name: `${testPrefix} 1`, input: '', expected: '', isSample: false }];
+  }
+
+  const collected: { input: string; output: string }[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (input: string, output: string) => {
+    const key = `${input}\u0000${output}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    collected.push({ input, output });
+  };
+
+  if (Array.isArray(problem.samples)) {
+    for (const s of problem.samples) {
+      pushUnique(String(s.input ?? ''), String(s.output ?? ''));
+    }
+  }
+
+  if (collected.length === 0) {
+    const markdownSources = [
+      problem.description || '',
+      problem.input_format || '',
+      problem.output_format || '',
+      problem.notes || '',
+    ];
+    for (const src of markdownSources) {
+      if (!src) continue;
+      for (const blk of parseMarkdownBlocks(src)) {
+        if (blk.type === 'sample') {
+          pushUnique(blk.input, blk.output);
+        }
+      }
+    }
+  }
+
+  if (collected.length === 0) {
+    return [{ id: 'tc-1', name: `${testPrefix} 1`, input: '', expected: '', isSample: false }];
+  }
+
+  return collected.slice(0, MAX_IDE_TESTCASES).map((s, idx) => ({
+    id: `sample-${idx + 1}`,
+    name: `${testPrefix} ${idx + 1}`,
+    input: s.input,
+    expected: s.output,
+    isSample: true,
+  }));
+}
+
+export async function executeSingleIdeRun(params: {
+  token: string;
+  language: string;
+  code: string;
+  activeTest: IdeTestCase;
+  problemCode?: string;
+  timeLimit?: number;
+  memoryLimit?: number;
+}): Promise<{ ok: true; result: CaseExecutionResult } | { ok: false; error: string }> {
+  const payload: Record<string, unknown> = {
+    language: params.language,
+    code: params.code,
+    input: params.activeTest.input,
+  };
+  if (params.problemCode) {
+    payload.problem_code = params.problemCode;
+  } else {
+    if (typeof params.timeLimit === 'number') payload.time_limit = params.timeLimit;
+    if (typeof params.memoryLimit === 'number') payload.memory_limit = params.memoryLimit;
+  }
+
+  const res = await fetch('/api/v2/ide/run', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${params.token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as Record<string, unknown>;
+  if (!res.ok) {
+    return { ok: false, error: typeof data.error === 'string' ? data.error : 'Execution failed' };
+  }
+
+  const timeMs =
+    typeof data.time_ms === 'number'
+      ? data.time_ms
+      : Math.round((Number(data.time_used) || 0) * 1000);
+  const memoryKb =
+    typeof data.memory_kb === 'number'
+      ? data.memory_kb
+      : Number(data.memory_used) || 0;
+  const stdout = String(data.stdout ?? '');
+  const matched =
+    params.activeTest.expected.trim().length > 0
+      ? computeLineDiff(params.activeTest.expected, stdout).exactMatch
+      : undefined;
+
+  return {
+    ok: true,
+    result: {
+      status: String(data.status || 'OK'),
+      stdout,
+      stderr: String(data.stderr ?? ''),
+      compile_output: String(data.compile_output ?? ''),
+      time_used: Number(data.time_used) || timeMs / 1000,
+      memory_used: Number(data.memory_used) || memoryKb,
+      time_ms: timeMs,
+      memory_kb: memoryKb,
+      exit_code: typeof data.exit_code === 'number' ? data.exit_code : 0,
+      applied_time_limit: Number(data.applied_time_limit) || params.timeLimit || 2,
+      applied_memory_limit: Number(data.applied_memory_limit) || params.memoryLimit || 256,
+      matched,
+    },
+  };
+}
+
+export async function executeBatchIdeRun(params: {
+  token: string;
+  language: string;
+  code: string;
+  testcases: IdeTestCase[];
+  problemCode?: string;
+  timeLimit?: number;
+  memoryLimit?: number;
+}): Promise<
+  { ok: true; results: Record<string, CaseExecutionResult>; batchStatus: string } | { ok: false; error: string }
+> {
+  const payload: Record<string, unknown> = {
+    language: params.language,
+    code: params.code,
+    tests: params.testcases.slice(0, MAX_IDE_TESTCASES).map((tc) => ({
+      id: tc.id,
+      input: tc.input,
+      expected: tc.expected.length > 0 ? tc.expected : undefined,
+    })),
+  };
+  if (params.problemCode) {
+    payload.problem_code = params.problemCode;
+  } else {
+    if (typeof params.timeLimit === 'number') payload.time_limit = params.timeLimit;
+    if (typeof params.memoryLimit === 'number') payload.memory_limit = params.memoryLimit;
+  }
+
+  const res = await fetch('/api/v2/ide/run', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${params.token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as Record<string, unknown>;
+  if (!res.ok) {
+    return { ok: false, error: typeof data.error === 'string' ? data.error : 'Execution failed' };
+  }
+
+  const resultsMap: Record<string, CaseExecutionResult> = {};
+  if (Array.isArray(data.results)) {
+    data.results.forEach((rawItem: unknown, idx: number) => {
+      const item = (rawItem || {}) as Record<string, unknown>;
+      const tc = params.testcases[idx];
+      const tcId = String(item.id || tc?.id || `tc-${idx}`);
+      const timeMs =
+        typeof item.time_ms === 'number'
+          ? item.time_ms
+          : Math.round((Number(item.time_used) || 0) * 1000);
+      const memoryKb =
+        typeof item.memory_kb === 'number'
+          ? item.memory_kb
+          : Number(item.memory_used) || 0;
+      const stdout = String(item.stdout ?? '');
+      const computedMatched =
+        typeof item.matched === 'boolean'
+          ? item.matched
+          : tc && tc.expected.trim().length > 0
+            ? computeLineDiff(tc.expected, stdout).exactMatch
+            : undefined;
+
+      resultsMap[tcId] = {
+        status: String(item.status || 'OK'),
+        stdout,
+        stderr: String(item.stderr ?? ''),
+        compile_output: String(item.compile_output ?? data.compile_output ?? ''),
+        time_used: Number(item.time_used) || timeMs / 1000,
+        memory_used: Number(item.memory_used) || memoryKb,
+        time_ms: timeMs,
+        memory_kb: memoryKb,
+        exit_code: typeof item.exit_code === 'number' ? item.exit_code : 0,
+        applied_time_limit: Number(data.applied_time_limit) || params.timeLimit || 2,
+        applied_memory_limit: Number(data.applied_memory_limit) || params.memoryLimit || 256,
+        matched: computedMatched,
+      };
+    });
+  }
+
+  return {
+    ok: true,
+    results: resultsMap,
+    batchStatus: String(data.status || 'OK'),
+  };
 }
 
 export interface DiagnosticLocation {

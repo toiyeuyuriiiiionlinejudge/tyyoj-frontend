@@ -16,68 +16,59 @@ import {
   AlertCircle,
   Check,
   ChevronDown,
-  Clock,
+  Cloud,
   Columns2,
-  Copy,
-  Cpu,
   Download,
   FileCode2,
   ListChecks,
+  Loader2,
   Pencil,
   Play,
   Plus,
   RotateCcw,
   Rows2,
+  Save,
   SlidersHorizontal,
   Terminal,
   Upload,
   X,
 } from 'lucide-react';
-import { VerdictBadge } from '../components/VerdictBadge';
+import {
+  CloudFileDetail,
+  CloudFileSummary,
+  CloudQuota,
+  IdeCloudDrawer,
+} from '../components/IdeCloudDrawer';
+import { IdeTestRunnerPanel } from '../components/IdeTestRunnerPanel';
+import { ModalShell } from '../components/ModalShell';
 import { LIVEIDE_HANDOFF_STORAGE_KEY } from '../components/MathMarkdown';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useTheme } from '../context/useTheme';
-import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 import {
+  CaseExecutionResult,
   DEFAULT_CODE_TEMPLATES,
   IDE_LANGUAGE_OPTIONS,
+  IdeTestCase,
+  LiveIdeHandoffPayload,
+  MAX_IDE_TESTCASES,
   QUICK_TEMPLATES,
-  computeLineDiff,
   defaultFilenameForLanguage,
   detectLanguageFromFilename,
-  parseDiagnosticLocations,
+  executeBatchIdeRun,
+  executeSingleIdeRun,
 } from '../utils/liveIdeUtils';
 
 const WORKSPACE_STORAGE_KEY = 'tyyoj_liveide_workspace_v2';
-const MAX_TESTCASES = 10;
 
 interface ScratchTab {
   id: string;
   name: string;
   language: string;
   code: string;
-}
-
-interface IdeTestCase {
-  id: string;
-  name: string;
-  input: string;
-  expected: string;
-}
-
-interface CaseExecutionResult {
-  status: string;
-  stdout: string;
-  stderr: string;
-  compile_output: string;
-  time_ms: number;
-  memory_kb: number;
-  exit_code: number;
-  applied_time_limit: number;
-  applied_memory_limit: number;
-  matched?: boolean;
+  cloudId?: number | null;
+  folder?: string;
 }
 
 interface IdeSettingsState {
@@ -107,6 +98,27 @@ const DEFAULT_SETTINGS: IdeSettingsState = {
   splitDirection: 'horizontal',
   splitPct: 54,
 };
+
+type CloudModalState =
+  | { mode: 'save_new' | 'new_empty'; filename: string; folder: string; language: string }
+  | { mode: 'rename_move'; file: CloudFileSummary; filename: string; folder: string }
+  | null;
+
+function buildCloudSignature(
+  filename: string,
+  folder: string | undefined,
+  language: string,
+  code: string,
+  cases: IdeTestCase[],
+): string {
+  return JSON.stringify({
+    filename: filename.trim(),
+    folder: (folder || '').trim(),
+    language: language.toUpperCase(),
+    code,
+    testcases: cases.map((tc) => ({ name: tc.name, stdin: tc.input, expected: tc.expected })),
+  });
+}
 
 function createInitialWorkspace(preferredLang: string): PersistedWorkspace {
   const safeLang = DEFAULT_CODE_TEMPLATES[preferredLang] ? preferredLang : 'CPP14';
@@ -144,7 +156,7 @@ function createInitialWorkspace(preferredLang: string): PersistedWorkspace {
               : base.tabs[0].id;
         }
         if (Array.isArray(parsed.testcases) && parsed.testcases.length > 0) {
-          base.testcases = parsed.testcases.slice(0, MAX_TESTCASES);
+          base.testcases = parsed.testcases.slice(0, MAX_IDE_TESTCASES);
           base.activeTestId =
             parsed.activeTestId && base.testcases.some((tc) => tc.id === parsed.activeTestId)
               ? parsed.activeTestId
@@ -167,37 +179,63 @@ function createInitialWorkspace(preferredLang: string): PersistedWorkspace {
 
       const handoffRaw = localStorage.getItem(LIVEIDE_HANDOFF_STORAGE_KEY);
       if (handoffRaw) {
-        const handoff = JSON.parse(handoffRaw) as {
-          input?: string;
-          expected?: string;
-          problem_code?: string;
-          language?: string;
-        };
+        const handoff = JSON.parse(handoffRaw) as LiveIdeHandoffPayload;
         localStorage.removeItem(LIVEIDE_HANDOFF_STORAGE_KEY);
-        const tcId = `tc-sample-${Date.now()}`;
-        const importedCase: IdeTestCase = {
-          id: tcId,
-          name: handoff.problem_code ? `${handoff.problem_code}` : 'Sample',
-          input: typeof handoff.input === 'string' ? handoff.input : '',
-          expected: typeof handoff.expected === 'string' ? handoff.expected : '',
-        };
-        const withoutOldDup = base.testcases.slice(0, MAX_TESTCASES - 1);
-        base = {
-          ...base,
-          testcases: [importedCase, ...withoutOldDup],
-          activeTestId: tcId,
-        };
-        if (handoff.language && DEFAULT_CODE_TEMPLATES[handoff.language.toUpperCase()]) {
-          const targetLang = handoff.language.toUpperCase();
-          const curIdx = base.tabs.findIndex((tb) => tb.id === base.activeTabId);
-          if (curIdx >= 0 && DEFAULT_CODE_TEMPLATES[base.tabs[curIdx].language] === base.tabs[curIdx].code) {
-            base.tabs[curIdx] = {
-              ...base.tabs[curIdx],
-              language: targetLang,
-              name: defaultFilenameForLanguage(targetLang),
-              code: DEFAULT_CODE_TEMPLATES[targetLang],
-            };
-          }
+
+        if (Array.isArray(handoff.testcases) && handoff.testcases.length > 0) {
+          const validCases = handoff.testcases.slice(0, MAX_IDE_TESTCASES);
+          base = {
+            ...base,
+            testcases: validCases,
+            activeTestId:
+              handoff.activeTestId && validCases.some((tc) => tc.id === handoff.activeTestId)
+                ? handoff.activeTestId
+                : validCases[0].id,
+          };
+        } else if (typeof handoff.input === 'string' || typeof handoff.expected === 'string') {
+          const tcId = `tc-sample-${Date.now()}`;
+          const importedCase: IdeTestCase = {
+            id: tcId,
+            name: handoff.problem_code ? `${handoff.problem_code}` : 'Sample',
+            input: typeof handoff.input === 'string' ? handoff.input : '',
+            expected: typeof handoff.expected === 'string' ? handoff.expected : '',
+          };
+          const withoutOldDup = base.testcases.slice(0, MAX_IDE_TESTCASES - 1);
+          base = {
+            ...base,
+            testcases: [importedCase, ...withoutOldDup],
+            activeTestId: tcId,
+          };
+        }
+
+        const curIdx = base.tabs.findIndex((tb) => tb.id === base.activeTabId);
+        const targetLang =
+          handoff.language && DEFAULT_CODE_TEMPLATES[handoff.language.toUpperCase()]
+            ? handoff.language.toUpperCase()
+            : undefined;
+        if (typeof handoff.code === 'string' && handoff.code.trim()) {
+          const lang = targetLang || (curIdx >= 0 ? base.tabs[curIdx].language : 'CPP14');
+          const ext = IDE_LANGUAGE_OPTIONS.find((o) => o.value === lang)?.ext || 'cpp';
+          const handoffTab: ScratchTab = {
+            id: `tab-handoff-${Date.now()}`,
+            name: handoff.problem_code
+              ? `${handoff.problem_code}.${ext}`
+              : defaultFilenameForLanguage(lang),
+            language: lang,
+            code: handoff.code,
+          };
+          base = {
+            ...base,
+            tabs: [handoffTab, ...base.tabs.slice(0, 11)],
+            activeTabId: handoffTab.id,
+          };
+        } else if (targetLang && curIdx >= 0 && DEFAULT_CODE_TEMPLATES[base.tabs[curIdx].language] === base.tabs[curIdx].code) {
+          base.tabs[curIdx] = {
+            ...base.tabs[curIdx],
+            language: targetLang,
+            name: defaultFilenameForLanguage(targetLang),
+            code: DEFAULT_CODE_TEMPLATES[targetLang],
+          };
         }
       }
     } catch {
@@ -238,14 +276,24 @@ export const LiveIdeView: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [draggingSplit, setDraggingSplit] = useState(false);
 
+  // Cloud Code Storage state
+  const [cloudDrawerOpen, setCloudDrawerOpen] = useState(false);
+  const [cloudFiles, setCloudFiles] = useState<CloudFileSummary[]>([]);
+  const [cloudFolders, setCloudFolders] = useState<string[]>([]);
+  const [cloudQuota, setCloudQuota] = useState<CloudQuota | null>(null);
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const [cloudSaving, setCloudSaving] = useState(false);
+  const [cloudSnapshots, setCloudSnapshots] = useState<Record<number, string>>({});
+  const [cloudModal, setCloudModal] = useState<CloudModalState>(null);
+  const [cloudDialogErr, setCloudDialogErr] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const fileUploadRef = useRef<HTMLInputElement | null>(null);
   const templatesRef = useRef<HTMLDivElement | null>(null);
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
-
-  const { isCopied, copy } = useCopyToClipboard(2000);
-  const copiedStdout = isCopied('ide-stdout');
 
   const activeTab = useMemo(
     () => tabs.find((tb) => tb.id === activeTabId) || tabs[0],
@@ -255,7 +303,71 @@ export const LiveIdeView: React.FC = () => {
     () => testcases.find((tc) => tc.id === activeTestId) || testcases[0],
     [testcases, activeTestId],
   );
-  const activeResult = activeTest ? resultsByTestId[activeTest.id] ?? null : null;
+
+  // Load authenticated user's Cloud Code Storage file catalog
+  const refreshCloudList = useCallback(async () => {
+    if (!token) return;
+    setCloudLoading(true);
+    setCloudError(null);
+    try {
+      const res = await fetch('/api/v2/ide/cloud', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCloudError(data.error || t('ide.cloud_load_err'));
+        return;
+      }
+      setCloudFiles(Array.isArray(data.files) ? data.files : []);
+      setCloudFolders(Array.isArray(data.folders) ? data.folders : []);
+      if (data.quota) setCloudQuota(data.quota);
+      setNowTick(Date.now());
+    } catch {
+      setCloudError(t('ide.cloud_load_err'));
+    } finally {
+      setCloudLoading(false);
+    }
+  }, [t, token]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetch('/api/v2/ide/cloud', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setCloudFiles(Array.isArray(data.files) ? data.files : []);
+        setCloudFolders(Array.isArray(data.folders) ? data.folders : []);
+        if (data.quota) setCloudQuota(data.quota);
+        setNowTick(Date.now());
+      })
+      .catch(() => {
+        // silent initial cloud fetch failure; drawer retry available
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const activeCloudSignature = useMemo(
+    () =>
+      buildCloudSignature(
+        activeTab.name,
+        activeTab.folder,
+        activeTab.language,
+        activeTab.code,
+        testcases,
+      ),
+    [activeTab.code, activeTab.folder, activeTab.language, activeTab.name, testcases],
+  );
+
+  const cloudSyncState: 'saving' | 'synced' | 'unsaved' = cloudSaving
+    ? 'saving'
+    : activeTab.cloudId && cloudSnapshots[activeTab.cloudId] === activeCloudSignature
+      ? 'synced'
+      : 'unsaved';
 
   // Persist workspace automatically
   useEffect(() => {
@@ -403,57 +515,27 @@ export const LiveIdeView: React.FC = () => {
     setErrorMsg(null);
 
     try {
-      const res = await fetch('/api/v2/ide/run', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          language: activeTab.language,
-          code: activeTab.code,
-          input: activeTest.input,
-          time_limit: settings.timeLimit,
-          memory_limit: settings.memoryLimit,
-        }),
+      const outcome = await executeSingleIdeRun({
+        token,
+        language: activeTab.language,
+        code: activeTab.code,
+        activeTest,
+        timeLimit: settings.timeLimit,
+        memoryLimit: settings.memoryLimit,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || t('auth.invalid_request'));
+      if (!outcome.ok) {
+        setErrorMsg(outcome.error || t('auth.invalid_request'));
         return;
       }
 
-      const timeMs =
-        typeof data.time_ms === 'number'
-          ? data.time_ms
-          : Math.round((Number(data.time_used) || 0) * 1000);
-      const memoryKb =
-        typeof data.memory_kb === 'number'
-          ? data.memory_kb
-          : Number(data.memory_used) || 0;
-      const stdout = String(data.stdout ?? '');
-      const diffCheck =
-        activeTest.expected.trim().length > 0
-          ? computeLineDiff(activeTest.expected, stdout).exactMatch
-          : undefined;
-
-      const entry: CaseExecutionResult = {
-        status: String(data.status || 'OK'),
-        stdout,
-        stderr: String(data.stderr ?? ''),
-        compile_output: String(data.compile_output ?? ''),
-        time_ms: timeMs,
-        memory_kb: memoryKb,
-        exit_code: typeof data.exit_code === 'number' ? data.exit_code : 0,
-        applied_time_limit: Number(data.applied_time_limit) || settings.timeLimit,
-        applied_memory_limit: Number(data.applied_memory_limit) || settings.memoryLimit,
-        matched: diffCheck,
-      };
-
-      setResultsByTestId((prev) => ({ ...prev, [activeTest.id]: entry }));
-      if (entry.status === 'CE' || (entry.status !== 'OK' && (entry.stderr || entry.compile_output))) {
+      setResultsByTestId((prev) => ({ ...prev, [activeTest.id]: outcome.result }));
+      if (
+        outcome.result.status === 'CE' ||
+        (outcome.result.status !== 'OK' &&
+          (outcome.result.stderr || outcome.result.compile_output))
+      ) {
         setConsoleTab('stderr');
-      } else if (diffCheck === false) {
+      } else if (outcome.result.matched === false) {
         setConsoleTab('diff');
       } else {
         setConsoleTab('output');
@@ -471,78 +553,404 @@ export const LiveIdeView: React.FC = () => {
     setErrorMsg(null);
 
     try {
-      const res = await fetch('/api/v2/ide/run', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          language: activeTab.language,
-          code: activeTab.code,
-          time_limit: settings.timeLimit,
-          memory_limit: settings.memoryLimit,
-          tests: testcases.map((tc) => ({
-            id: tc.id,
-            input: tc.input,
-            expected: tc.expected.length > 0 ? tc.expected : undefined,
-          })),
-        }),
+      const outcome = await executeBatchIdeRun({
+        token,
+        language: activeTab.language,
+        code: activeTab.code,
+        testcases,
+        timeLimit: settings.timeLimit,
+        memoryLimit: settings.memoryLimit,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || t('auth.invalid_request'));
+      if (!outcome.ok) {
+        setErrorMsg(outcome.error || t('auth.invalid_request'));
         return;
       }
 
-      if (Array.isArray(data.results)) {
-        const nextMap: Record<string, CaseExecutionResult> = {};
-        data.results.forEach((item: Record<string, unknown>, idx: number) => {
-          const tc = testcases[idx];
-          const tcId = String(item.id || tc?.id || `tc-${idx}`);
-          nextMap[tcId] = {
-            status: String(item.status || 'OK'),
-            stdout: String(item.stdout ?? ''),
-            stderr: String(item.stderr ?? ''),
-            compile_output: String(item.compile_output ?? data.compile_output ?? ''),
-            time_ms: Number(item.time_ms ?? Math.round((Number(item.time_used) || 0) * 1000)),
-            memory_kb: Number(item.memory_kb ?? item.memory_used ?? 0),
-            exit_code: typeof item.exit_code === 'number' ? item.exit_code : 0,
-            applied_time_limit: Number(data.applied_time_limit) || settings.timeLimit,
-            applied_memory_limit: Number(data.applied_memory_limit) || settings.memoryLimit,
-            matched: typeof item.matched === 'boolean' ? item.matched : undefined,
-          };
-        });
-        setResultsByTestId((prev) => ({ ...prev, ...nextMap }));
-        if (data.status === 'CE') {
-          setConsoleTab('stderr');
-        }
+      setResultsByTestId((prev) => ({ ...prev, ...outcome.results }));
+      if (outcome.batchStatus === 'CE') {
+        setConsoleTab('stderr');
+      } else if (activeTest && outcome.results[activeTest.id]?.matched === false) {
+        setConsoleTab('diff');
       }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : t('auth.server_error'));
     } finally {
       setRunningMode(null);
     }
-  }, [activeTab, settings.memoryLimit, settings.timeLimit, t, testcases, token]);
+  }, [activeTab, activeTest, settings.memoryLimit, settings.timeLimit, t, testcases, token]);
 
-  // Global Ctrl+' shortcut & CodeMirror keymap custom event bridge
+  const handleSaveCloudShortcut = useCallback(async () => {
+    if (!token) {
+      setCloudDrawerOpen(true);
+      return;
+    }
+    if (!activeTab) return;
+    if (activeTab.cloudId) {
+      setCloudSaving(true);
+      setCloudError(null);
+      try {
+        const res = await fetch(`/api/v2/ide/cloud/${activeTab.cloudId}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            folder: activeTab.folder || '',
+            filename: activeTab.name,
+            language: activeTab.language,
+            source_code: activeTab.code,
+            testcases: testcases.map((tc) => ({
+              id: tc.id,
+              name: tc.name,
+              stdin: tc.input,
+              expected: tc.expected,
+            })),
+          }),
+        });
+        if (res.status === 404) {
+          updateActiveTab((prev) => ({ ...prev, cloudId: null }));
+          setCloudDialogErr(null);
+          setCloudModal({
+            mode: 'save_new',
+            filename: activeTab.name,
+            folder: activeTab.folder || '',
+            language: activeTab.language,
+          });
+          return;
+        }
+        const data = (await res.json()) as CloudFileDetail & { error?: string };
+        if (!res.ok) {
+          setErrorMsg(data.error || t('ide.cloud_save_err'));
+          return;
+        }
+        const sig = buildCloudSignature(
+          data.filename,
+          data.folder,
+          data.language,
+          data.source_code,
+          testcases,
+        );
+        setCloudSnapshots((prev) => ({ ...prev, [data.id]: sig }));
+        await refreshCloudList();
+      } catch {
+        setErrorMsg(t('ide.cloud_save_err'));
+      } finally {
+        setCloudSaving(false);
+      }
+      return;
+    }
+
+    setCloudDialogErr(null);
+    setCloudModal({
+      mode: 'save_new',
+      filename: activeTab.name,
+      folder: activeTab.folder || '',
+      language: activeTab.language,
+    });
+  }, [activeTab, refreshCloudList, t, testcases, token, updateActiveTab]);
+
+  const handleOpenCloudFile = useCallback(
+    async (fileId: number) => {
+      if (!token) return;
+      const existingTab = tabs.find((tb) => tb.cloudId === fileId);
+      if (existingTab) {
+        setActiveTabId(existingTab.id);
+        return;
+      }
+      setCloudLoading(true);
+      setCloudError(null);
+      try {
+        const res = await fetch(`/api/v2/ide/cloud/${fileId}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = (await res.json()) as CloudFileDetail & { error?: string };
+        if (!res.ok) {
+          setCloudError(data.error || t('ide.cloud_load_err'));
+          return;
+        }
+        const nextCases: IdeTestCase[] =
+          Array.isArray(data.testcases) && data.testcases.length > 0
+            ? data.testcases.slice(0, MAX_IDE_TESTCASES).map((tc, idx) => ({
+                id: tc.id || `cloud-tc-${data.id}-${idx}`,
+                name: tc.name || `${t('ide.test_prefix')} ${idx + 1}`,
+                input: String(tc.stdin ?? ''),
+                expected: String(tc.expected ?? ''),
+              }))
+            : testcases;
+        if (Array.isArray(data.testcases) && data.testcases.length > 0) {
+          setTestcases(nextCases);
+          setActiveTestId(nextCases[0].id);
+          setResultsByTestId({});
+        }
+        const newTabId = `tab-cloud-${data.id}-${Date.now()}`;
+        const loadedTab: ScratchTab = {
+          id: newTabId,
+          name: data.filename,
+          language: data.language,
+          code: data.source_code,
+          cloudId: data.id,
+          folder: data.folder,
+        };
+        const isSingleUntouchedDefault =
+          tabs.length === 1 &&
+          !tabs[0].cloudId &&
+          DEFAULT_CODE_TEMPLATES[tabs[0].language] === tabs[0].code;
+        if (isSingleUntouchedDefault) {
+          setTabs([loadedTab]);
+        } else {
+          setTabs((prev) => [...prev.slice(0, 11), loadedTab]);
+        }
+        setActiveTabId(newTabId);
+        const sig = buildCloudSignature(
+          data.filename,
+          data.folder,
+          data.language,
+          data.source_code,
+          nextCases,
+        );
+        setCloudSnapshots((prev) => ({ ...prev, [data.id]: sig }));
+      } catch {
+        setCloudError(t('ide.cloud_load_err'));
+      } finally {
+        setCloudLoading(false);
+      }
+    },
+    [t, tabs, testcases, token],
+  );
+
+  const handleToggleCloudPin = useCallback(
+    async (file: CloudFileSummary) => {
+      if (!token) return;
+      try {
+        const res = await fetch(`/api/v2/ide/cloud/${file.id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ is_pinned: !file.is_pinned }),
+        });
+        if (res.ok) {
+          await refreshCloudList();
+        }
+      } catch {
+        setCloudError(t('ide.cloud_save_err'));
+      }
+    },
+    [refreshCloudList, t, token],
+  );
+
+  const handleDuplicateCloudFile = useCallback(
+    async (file: CloudFileSummary) => {
+      if (!token) return;
+      setCloudLoading(true);
+      setCloudError(null);
+      try {
+        const detailRes = await fetch(`/api/v2/ide/cloud/${file.id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!detailRes.ok) return;
+        const detail = (await detailRes.json()) as CloudFileDetail;
+        const dotIdx = detail.filename.lastIndexOf('.');
+        const baseName = dotIdx > 0 ? detail.filename.slice(0, dotIdx) : detail.filename;
+        const ext = dotIdx > 0 ? detail.filename.slice(dotIdx) : '';
+        const copyName = `${baseName.slice(0, 96)}_${t('ide.cloud_copy_suffix')}${ext}`;
+        const createRes = await fetch('/api/v2/ide/cloud', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            folder: detail.folder,
+            filename: copyName,
+            language: detail.language,
+            source_code: detail.source_code,
+            testcases: detail.testcases,
+            is_pinned: false,
+          }),
+        });
+        if (!createRes.ok) {
+          const errJson = await createRes.json().catch(() => ({}));
+          setCloudError(errJson.error || t('ide.cloud_save_err'));
+          return;
+        }
+        await refreshCloudList();
+      } catch {
+        setCloudError(t('ide.cloud_save_err'));
+      } finally {
+        setCloudLoading(false);
+      }
+    },
+    [refreshCloudList, t, token],
+  );
+
+  const handleDeleteCloudFile = useCallback(
+    async (fileId: number) => {
+      if (!token) return;
+      try {
+        const res = await fetch(`/api/v2/ide/cloud/${fileId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          setCloudError(errJson.error || t('ide.cloud_save_err'));
+          return;
+        }
+        setTabs((prev) =>
+          prev.map((tb) => (tb.cloudId === fileId ? { ...tb, cloudId: null } : tb)),
+        );
+        await refreshCloudList();
+      } catch {
+        setCloudError(t('ide.cloud_save_err'));
+      }
+    },
+    [refreshCloudList, t, token],
+  );
+
+  const handleSubmitCloudModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !cloudModal) return;
+    setCloudDialogErr(null);
+    setCloudSaving(true);
+    try {
+      if (cloudModal.mode === 'rename_move') {
+        const res = await fetch(`/api/v2/ide/cloud/${cloudModal.file.id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            filename: cloudModal.filename,
+            folder: cloudModal.folder,
+          }),
+        });
+        const data = (await res.json()) as CloudFileDetail & { error?: string };
+        if (!res.ok) {
+          setCloudDialogErr(data.error || t('ide.cloud_save_err'));
+          return;
+        }
+        setTabs((prev) =>
+          prev.map((tb) =>
+            tb.cloudId === data.id
+              ? { ...tb, name: data.filename, folder: data.folder }
+              : tb,
+          ),
+        );
+        setCloudSnapshots((prev) => ({
+          ...prev,
+          [data.id]: buildCloudSignature(
+            data.filename,
+            data.folder,
+            data.language,
+            data.source_code,
+            testcases,
+          ),
+        }));
+        setCloudModal(null);
+        await refreshCloudList();
+        return;
+      }
+
+      const isNewEmpty = cloudModal.mode === 'new_empty';
+      const targetLang = isNewEmpty ? cloudModal.language : activeTab.language;
+      const targetCode = isNewEmpty ? DEFAULT_CODE_TEMPLATES[targetLang] || '' : activeTab.code;
+      const targetCases = isNewEmpty ? [] : testcases;
+
+      const res = await fetch('/api/v2/ide/cloud', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          folder: cloudModal.folder,
+          filename: cloudModal.filename,
+          language: targetLang,
+          source_code: targetCode,
+          testcases: targetCases.map((tc) => ({
+            id: tc.id,
+            name: tc.name,
+            stdin: tc.input,
+            expected: tc.expected,
+          })),
+        }),
+      });
+      const data = (await res.json()) as CloudFileDetail & { error?: string };
+      if (!res.ok) {
+        setCloudDialogErr(data.error || t('ide.cloud_save_err'));
+        return;
+      }
+
+      if (isNewEmpty) {
+        const newTabId = `tab-cloud-${data.id}-${Date.now()}`;
+        setTabs((prev) => [
+          ...prev.slice(0, 11),
+          {
+            id: newTabId,
+            name: data.filename,
+            language: data.language,
+            code: data.source_code,
+            cloudId: data.id,
+            folder: data.folder,
+          },
+        ]);
+        setActiveTabId(newTabId);
+      } else {
+        updateActiveTab((prev) => ({
+          ...prev,
+          name: data.filename,
+          folder: data.folder,
+          cloudId: data.id,
+        }));
+      }
+
+      const sig = buildCloudSignature(
+        data.filename,
+        data.folder,
+        data.language,
+        data.source_code,
+        isNewEmpty ? testcases : targetCases,
+      );
+      setCloudSnapshots((prev) => ({ ...prev, [data.id]: sig }));
+      setCloudModal(null);
+      await refreshCloudList();
+    } catch {
+      setCloudDialogErr(t('ide.cloud_save_err'));
+    } finally {
+      setCloudSaving(false);
+    }
+  };
+
+  // Global Ctrl+' / Ctrl+S shortcuts & CodeMirror keymap custom event bridge
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "'") {
         e.preventDefault();
         void handleRunActiveTest();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void handleSaveCloudShortcut();
       }
     };
     const onIdeShortcut = () => {
       void handleRunActiveTest();
     };
+    const onCloudSaveShortcut = () => {
+      void handleSaveCloudShortcut();
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('tyyoj:liveide-run-active', onIdeShortcut);
+    window.addEventListener('tyyoj:liveide-save-cloud', onCloudSaveShortcut);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('tyyoj:liveide-run-active', onIdeShortcut);
+      window.removeEventListener('tyyoj:liveide-save-cloud', onCloudSaveShortcut);
     };
-  }, [handleRunActiveTest]);
+  }, [handleRunActiveTest, handleSaveCloudShortcut]);
 
   const jumpToLine = (lineNum: number, colNum?: number) => {
     const view = editorViewRef.current;
@@ -586,31 +994,21 @@ export const LiveIdeView: React.FC = () => {
             return true;
           },
         },
+        {
+          key: 'Ctrl-s',
+          mac: 'Cmd-s',
+          run: () => {
+            window.dispatchEvent(new CustomEvent('tyyoj:liveide-save-cloud'));
+            return true;
+          },
+        },
       ]),
     );
     return exts;
   }, [activeTab.language, settings.fontSize, settings.tabWidth, settings.wordWrap]);
 
-  const stderrCombined = useMemo(() => {
-    if (!activeResult) return '';
-    return [activeResult.compile_output, activeResult.stderr]
-      .filter((s) => Boolean(s && s.trim()))
-      .join('\n')
-      .trim();
-  }, [activeResult]);
-
-  const diagnosticLocations = useMemo(
-    () => parseDiagnosticLocations(stderrCombined),
-    [stderrCombined],
-  );
-
-  const diffComputation = useMemo(() => {
-    if (!activeTest || !activeResult || !activeTest.expected.trim()) return null;
-    return computeLineDiff(activeTest.expected, activeResult.stdout);
-  }, [activeResult, activeTest]);
-
   const addTestCase = () => {
-    if (testcases.length >= MAX_TESTCASES) return;
+    if (testcases.length >= MAX_IDE_TESTCASES) return;
     const id = `tc-${Date.now()}`;
     const idx = testcases.length + 1;
     setTestcases((prev) => [
@@ -728,6 +1126,73 @@ export const LiveIdeView: React.FC = () => {
             <Download className="w-3.5 h-3.5" />
             <span className="hidden md:inline">{t('ide.download_file')}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const next = !cloudDrawerOpen;
+              setCloudDrawerOpen(next);
+              if (next && token) {
+                void refreshCloudList();
+              }
+            }}
+            className={`h-8 min-h-[32px] px-2.5 py-0 text-xs rounded-lg border font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+              cloudDrawerOpen
+                ? 'bg-pink-500/16 text-pink-700 dark:text-pink-200 border-pink-500/35'
+                : 'bg-white/65 dark:bg-white/8 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-white/12 hover:border-pink-400'
+            }`}
+          >
+            <Cloud className="w-3.5 h-3.5 text-pink-500" />
+            <span>{t('ide.cloud_drawer_btn')}</span>
+            {token && (
+              <span className="px-1.5 py-0 rounded-full text-[10px] font-mono bg-pink-500/15 text-pink-700 dark:text-pink-300">
+                {cloudQuota?.used_files ?? cloudFiles.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleSaveCloudShortcut()}
+            disabled={cloudSaving}
+            className="tyyoj-btn-secondary h-8 min-h-[32px] px-2.5 py-0 text-xs font-semibold"
+          >
+            {cloudSaving ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-500" />
+            ) : (
+              <Save className="w-3.5 h-3.5 text-pink-500" />
+            )}
+            <span className="hidden sm:inline">{t('ide.cloud_save_shortcut')}</span>
+          </button>
+
+          {token && (
+            <span
+              className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                cloudSyncState === 'saving'
+                  ? 'bg-sky-500/12 border-sky-500/25 text-sky-700 dark:text-sky-300'
+                  : cloudSyncState === 'synced'
+                    ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-amber-500/12 border-amber-500/25 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              {cloudSyncState === 'synced' ? (
+                <Check className="w-3 h-3" />
+              ) : (
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    cloudSyncState === 'saving' ? 'bg-sky-500 animate-pulse' : 'bg-amber-500'
+                  }`}
+                />
+              )}
+              <span>
+                {cloudSyncState === 'saving'
+                  ? t('ide.cloud_saving')
+                  : cloudSyncState === 'synced'
+                    ? t('ide.cloud_synced')
+                    : t('ide.cloud_unsaved')}
+              </span>
+            </span>
+          )}
         </div>
 
         {/* Right Controls: Editor Settings, Split Toggle, Run Buttons */}
@@ -897,12 +1362,49 @@ export const LiveIdeView: React.FC = () => {
         </div>
       )}
 
-      {/* Resizable Studio Workbench */}
-      <div
-        ref={splitContainerRef}
-        className={`flex-1 min-h-0 flex flex-col ${isHorizontal ? 'lg:flex-row' : ''} gap-2.5 lg:gap-0 min-w-0`}
-      >
-        {/* Editor Pane (Left or Top) */}
+      {/* Resizable Studio Workbench + Optional Cloud Drawer */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 min-w-0">
+        {cloudDrawerOpen && (
+          <IdeCloudDrawer
+            isAuthenticated={Boolean(token)}
+            loading={cloudLoading}
+            errorMsg={cloudError}
+            files={cloudFiles}
+            folders={cloudFolders}
+            quota={cloudQuota}
+            activeCloudId={activeTab.cloudId}
+            nowTick={nowTick}
+            onClose={() => setCloudDrawerOpen(false)}
+            onCreateNew={() => {
+              setCloudDialogErr(null);
+              setCloudModal({
+                mode: 'new_empty',
+                filename: defaultFilenameForLanguage(activeTab.language),
+                folder: activeTab.folder || '',
+                language: activeTab.language,
+              });
+            }}
+            onOpenFile={(id) => void handleOpenCloudFile(id)}
+            onTogglePin={(file) => void handleToggleCloudPin(file)}
+            onRenameMove={(file) => {
+              setCloudDialogErr(null);
+              setCloudModal({
+                mode: 'rename_move',
+                file,
+                filename: file.filename,
+                folder: file.folder,
+              });
+            }}
+            onDuplicate={(file) => void handleDuplicateCloudFile(file)}
+            onDelete={(id) => void handleDeleteCloudFile(id)}
+          />
+        )}
+
+        <div
+          ref={splitContainerRef}
+          className={`flex-1 min-h-0 flex flex-col ${isHorizontal ? 'lg:flex-row' : ''} gap-2.5 lg:gap-0 min-w-0`}
+        >
+          {/* Editor Pane (Left or Top) */}
         <section
           className="tyyoj-glass rounded-2xl overflow-hidden flex flex-col min-w-0 min-h-[360px] lg:min-h-0"
           style={{ flexBasis: `${settings.splitPct}%`, flexGrow: 0, flexShrink: 0 }}
@@ -1040,279 +1542,140 @@ export const LiveIdeView: React.FC = () => {
 
         {/* Execution & Testcase Console Pane (Right or Bottom) */}
         <section className="flex-1 min-w-0 min-h-[380px] lg:min-h-0 tyyoj-glass rounded-2xl overflow-hidden flex flex-col">
-          {/* Testcase Strip */}
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-900/[0.03] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10 shrink-0">
-            <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 py-0.5">
-              {testcases.map((tc) => {
-                const isSel = tc.id === activeTest.id;
-                const tcRes = resultsByTestId[tc.id];
-                const dotColor = !tcRes
-                  ? 'bg-slate-400/50'
-                  : tcRes.status !== 'OK' || tcRes.matched === false
-                    ? 'bg-rose-500'
-                    : tcRes.matched === true
-                      ? 'bg-emerald-500'
-                      : 'bg-sky-500';
-                return (
-                  <div
-                    key={tc.id}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition shrink-0 ${
-                      isSel
-                        ? 'bg-pink-500/14 dark:bg-pink-400/16 text-pink-700 dark:text-pink-200 border-pink-500/30'
-                        : 'border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-900/5 dark:hover:bg-white/8'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setActiveTestId(tc.id)}
-                      className="inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <span className={`w-2 h-2 rounded-full ${dotColor}`} />
-                      <span>{tc.name}</span>
-                    </button>
-                    {testcases.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeTestCase(tc.id)}
-                        className="opacity-60 hover:opacity-100 hover:text-rose-500 cursor-pointer"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+          <IdeTestRunnerPanel
+            testcases={testcases}
+            activeTestId={activeTest?.id || testcases[0]?.id || ''}
+            onSelectTest={setActiveTestId}
+            onUpdateTest={(id, patch) =>
+              setTestcases((prev) => prev.map((tc) => (tc.id === id ? { ...tc, ...patch } : tc)))
+            }
+            onAddTest={addTestCase}
+            onDeleteTest={removeTestCase}
+            resultsByTestId={resultsByTestId}
+            consoleTab={consoleTab}
+            onConsoleTabChange={setConsoleTab}
+            runningMode={runningMode}
+            onRunActive={() => void handleRunActiveTest()}
+            onRunAll={() => void handleRunAllTests()}
+            onJumpToLine={jumpToLine}
+            errorMsg={errorMsg}
+            canRun={Boolean(token && activeTab.code.trim())}
+            isAuthenticated={Boolean(token)}
+            showExecutionBar={false}
+          />
+        </section>
+        </div>
+      </div>
 
-              {testcases.length < MAX_TESTCASES && (
-                <button
-                  type="button"
-                  onClick={addTestCase}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-pink-600 dark:text-pink-300 hover:bg-pink-500/10 cursor-pointer shrink-0"
-                >
-                  <span>{t('ide.add_test')}</span>
-                </button>
-              )}
-            </div>
-          </div>
+      {/* Save / New Cloud File / Rename & Move Modal */}
+      <ModalShell
+        isOpen={Boolean(cloudModal)}
+        onClose={() => setCloudModal(null)}
+        icon={<Cloud className="w-5 h-5 text-pink-500" />}
+        title={
+          cloudModal?.mode === 'rename_move'
+            ? t('ide.cloud_edit_modal_title')
+            : cloudModal?.mode === 'new_empty'
+              ? t('ide.cloud_new_file').replace(/^\+\s*/, '')
+              : t('ide.cloud_save_modal_title')
+        }
+        maxWidthClass="max-w-md"
+      >
+        {cloudModal && (
+          <form onSubmit={(e) => void handleSubmitCloudModal(e)} className="space-y-4 text-xs">
+            {cloudDialogErr && (
+              <div className="p-2.5 rounded-xl bg-rose-500/12 border border-rose-500/25 text-rose-700 dark:text-rose-300">
+                {cloudDialogErr}
+              </div>
+            )}
 
-          {/* Stdin & Optional Expected Output Editors */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 border-b border-slate-900/10 dark:border-white/10 shrink-0">
-            <div className="min-w-0 space-y-1">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {t('ide.stdin')}
+            <div className="space-y-1.5">
+              <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                {t('ide.cloud_filename_label')}
               </label>
-              <textarea
-                value={activeTest.input}
+              <input
+                type="text"
+                required
+                maxLength={120}
+                value={cloudModal.filename}
                 onChange={(e) =>
-                  setTestcases((prev) =>
-                    prev.map((tc) => (tc.id === activeTest.id ? { ...tc, input: e.target.value } : tc)),
-                  )
+                  setCloudModal((prev) => (prev ? { ...prev, filename: e.target.value } : prev))
                 }
-                rows={4}
-                placeholder={t('ide.stdin_placeholder')}
-                className="w-full tyyoj-textarea font-mono text-xs resize-none"
+                className="w-full tyyoj-input font-mono text-xs"
               />
             </div>
-            <div className="min-w-0 space-y-1">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {t('ide.expected')}
+
+            <div className="space-y-1.5">
+              <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                {t('ide.cloud_folder_label')}
               </label>
-              <textarea
-                value={activeTest.expected}
+              <input
+                type="text"
+                maxLength={80}
+                list="cloud-folder-suggestions"
+                placeholder={t('ide.cloud_folder_placeholder')}
+                value={cloudModal.folder}
                 onChange={(e) =>
-                  setTestcases((prev) =>
-                    prev.map((tc) =>
-                      tc.id === activeTest.id ? { ...tc, expected: e.target.value } : tc,
-                    ),
-                  )
+                  setCloudModal((prev) => (prev ? { ...prev, folder: e.target.value } : prev))
                 }
-                rows={4}
-                placeholder={t('ide.expected_placeholder')}
-                className="w-full tyyoj-textarea font-mono text-xs resize-none"
+                className="w-full tyyoj-input font-mono text-xs"
               />
+              <datalist id="cloud-folder-suggestions">
+                {cloudFolders.map((folder) => (
+                  <option key={folder} value={folder} />
+                ))}
+              </datalist>
             </div>
-          </div>
 
-          {/* Telemetry Pills Bar */}
-          {activeResult && (
-            <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-slate-900/[0.02] dark:bg-white/[0.02] border-b border-slate-900/10 dark:border-white/10 shrink-0 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <VerdictBadge verdict={activeResult.status} variant="pill" />
-                {activeResult.matched === true && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                    {t('ide.diff_match')}
-                  </span>
-                )}
-                {activeResult.matched === false && activeResult.status === 'OK' && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25">
-                    {t('ide.diff_mismatch')}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums-meta text-slate-600 dark:text-slate-300">
-                <span className="inline-flex items-center gap-1" title={t('ide.runtime')}>
-                  <Clock className="w-3.5 h-3.5 text-sky-500" />
-                  {activeResult.time_ms} ms
-                </span>
-                <span className="inline-flex items-center gap-1" title={t('ide.memory')}>
-                  <Cpu className="w-3.5 h-3.5 text-purple-500" />
-                  {(activeResult.memory_kb / 1024).toFixed(1)} MB
-                </span>
-                <span className="px-2 py-0.5 rounded bg-slate-900/6 dark:bg-white/8">
-                  {t('ide.exit_code')}: {activeResult.exit_code}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Console Tabs */}
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-slate-900/10 dark:border-white/10 shrink-0">
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  { id: 'output', label: t('ide.tab_output') },
-                  { id: 'diff', label: t('ide.tab_diff') },
-                  { id: 'stderr', label: t('ide.tab_stderr') },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setConsoleTab(tab.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    consoleTab === tab.id
-                      ? 'bg-pink-600 text-white dark:bg-pink-400 dark:text-[#070b14]'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/8'
-                  }`}
+            {cloudModal.mode === 'new_empty' && (
+              <div className="space-y-1.5">
+                <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                  {t('ide.language')}
+                </label>
+                <select
+                  value={cloudModal.language}
+                  onChange={(e) => {
+                    const nextLang = e.target.value;
+                    setCloudModal((prev) =>
+                      prev && prev.mode === 'new_empty'
+                        ? {
+                            ...prev,
+                            language: nextLang,
+                            filename: defaultFilenameForLanguage(nextLang),
+                          }
+                        : prev,
+                    );
+                  }}
+                  className="w-full tyyoj-select text-xs font-semibold"
                 >
-                  {tab.label}
-                  {tab.id === 'stderr' && stderrCombined && (
-                    <span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-rose-400" />
-                  )}
-                </button>
-              ))}
-            </div>
+                  {IDE_LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-            {consoleTab === 'output' && activeResult?.stdout && (
+            <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => void copy(activeResult.stdout, 'ide-stdout')}
-                className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 cursor-pointer"
+                onClick={() => setCloudModal(null)}
+                className="tyyoj-btn-secondary h-8 min-h-[32px] px-3 py-0 text-xs"
               >
-                {copiedStdout ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-                <span>{copiedStdout ? t('ide.copied') : t('ide.copy_all_stdout')}</span>
+                {t('admin.cancel') || 'Cancel'}
               </button>
-            )}
-          </div>
-
-          {/* Console Output Body */}
-          <div className="flex-1 min-h-0 overflow-auto p-3 font-mono text-xs">
-            {!activeResult ? (
-              <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 font-sans text-sm">
-                <Terminal className="w-7 h-7 mb-2 opacity-50" />
-                <span>{t('ide.empty_output')}</span>
-              </div>
-            ) : consoleTab === 'output' ? (
-              activeResult.stdout ? (
-                <pre className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words">
-                  {activeResult.stdout}
-                </pre>
-              ) : (
-                <span className="text-slate-400 italic font-sans">{t('ide.stdout_empty')}</span>
-              )
-            ) : consoleTab === 'diff' ? (
-              !diffComputation ? (
-                <div className="text-slate-500 dark:text-slate-400 font-sans text-xs py-6 text-center">
-                  {t('ide.diff_no_expected')}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div
-                    className={`px-3 py-1.5 rounded-lg text-xs font-sans font-semibold ${
-                      diffComputation.exactMatch
-                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
-                    }`}
-                  >
-                    {diffComputation.exactMatch ? t('ide.diff_match') : t('ide.diff_mismatch')}
-                  </div>
-                  <div className="overflow-x-auto rounded-xl border border-slate-900/10 dark:border-white/10">
-                    <table className="w-full text-left border-collapse text-xs font-mono">
-                      <thead className="bg-slate-900/5 dark:bg-white/6 text-[11px] font-sans uppercase text-slate-500 dark:text-slate-400">
-                        <tr>
-                          <th className="px-2.5 py-1.5 w-10">#</th>
-                          <th className="px-2.5 py-1.5 w-1/2">{t('ide.diff_expected_col')}</th>
-                          <th className="px-2.5 py-1.5 w-1/2">{t('ide.diff_actual_col')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {diffComputation.rows.map((r) => (
-                          <tr
-                            key={r.lineNo}
-                            className={
-                              r.kind === 'equal'
-                                ? 'border-t border-slate-900/6 dark:border-white/6'
-                                : 'border-t border-rose-500/20 bg-rose-500/6'
-                            }
-                          >
-                            <td className="px-2.5 py-1 text-slate-400 select-none">{r.lineNo}</td>
-                            <td className="px-2.5 py-1 whitespace-pre-wrap text-emerald-700 dark:text-emerald-300">
-                              {r.expectedLine ?? <span className="opacity-40">—</span>}
-                            </td>
-                            <td
-                              className={`px-2.5 py-1 whitespace-pre-wrap ${
-                                r.kind === 'equal'
-                                  ? 'text-slate-800 dark:text-slate-200'
-                                  : 'text-rose-700 dark:text-rose-300 font-semibold'
-                              }`}
-                            >
-                              {r.actualLine ?? <span className="opacity-40">—</span>}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )
-            ) : stderrCombined ? (
-              <div className="space-y-3">
-                {diagnosticLocations.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 font-sans">
-                    {diagnosticLocations.map((loc, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => jumpToLine(loc.line, loc.col)}
-                        title={`${t('ide.jump_to_line')} ${loc.line}`}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/14 hover:bg-rose-500/24 text-rose-700 dark:text-rose-300 border border-rose-500/25 transition cursor-pointer"
-                      >
-                        <span className="font-mono font-bold">
-                          L{loc.line}
-                          {loc.col ? `:${loc.col}` : ''}
-                        </span>
-                        <span className="truncate max-w-[260px]">{loc.rawLine}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <pre className="text-rose-700 dark:text-rose-300 whitespace-pre-wrap break-words p-3 rounded-xl bg-rose-500/8 border border-rose-500/20">
-                  {stderrCombined}
-                </pre>
-              </div>
-            ) : (
-              <div className="text-slate-500 dark:text-slate-400 font-sans text-xs py-6 text-center">
-                {t('ide.stderr_empty')}
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
+              <button
+                type="submit"
+                disabled={cloudSaving || !cloudModal.filename.trim()}
+                className="tyyoj-btn-primary h-8 min-h-[32px] px-4 py-0 text-xs"
+              >
+                {cloudSaving ? t('ide.cloud_saving') : t('ide.cloud_confirm_save')}
+              </button>
+            </div>
+          </form>
+        )}
+      </ModalShell>
     </div>
   );
 };
