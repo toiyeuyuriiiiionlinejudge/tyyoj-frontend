@@ -102,6 +102,22 @@ interface SecurityState {
   }>;
 }
 
+interface SettingsApiPayload {
+  language?: string;
+  site_theme?: string;
+  ace_theme?: string;
+  math_engine?: string;
+  about?: string;
+  avatar_url?: string;
+  default_language?: string;
+  timezone?: string;
+  current_organization_id?: number | null;
+  custom_script?: string;
+  custom_script_enabled?: boolean;
+  member_organizations?: MemberOrg[];
+  security?: Partial<SecurityState>;
+}
+
 export const SettingsView: React.FC = () => {
   const { token, user, refreshUser } = useAuth();
   const { t, setLang } = useI18n();
@@ -154,10 +170,10 @@ export const SettingsView: React.FC = () => {
   const { isCopied, copy, reset: resetCopiedToken } = useCopyToClipboard(2000);
   const copiedToken = isCopied('api-token');
 
-  const notify = (msg: string, err = false) => {
+  const notify = useCallback((msg: string, err = false) => {
     setBanner({ msg, err });
     setTimeout(() => setBanner(null), 4000);
-  };
+  }, []);
 
   const authHeaders = useCallback(
     (json = true): Record<string, string> => {
@@ -168,22 +184,6 @@ export const SettingsView: React.FC = () => {
     },
     [token]
   );
-
-  interface SettingsApiPayload {
-    language?: string;
-    site_theme?: string;
-    ace_theme?: string;
-    math_engine?: string;
-    about?: string;
-    avatar_url?: string;
-    default_language?: string;
-    timezone?: string;
-    current_organization_id?: number | null;
-    custom_script?: string;
-    custom_script_enabled?: boolean;
-    member_organizations?: MemberOrg[];
-    security?: Partial<SecurityState>;
-  }
 
   const applyResponseData = useCallback((d: SettingsApiPayload) => {
     setLanguage(d.language === 'en' ? 'en' : 'vi');
@@ -220,14 +220,14 @@ export const SettingsView: React.FC = () => {
       if (res.ok && json.data) {
         applyResponseData(json.data);
       } else {
-        notify(json.error || 'Failed to load settings', true);
+        notify(json.error || t('settings.load_error'), true);
       }
     } catch {
-      notify('Failed to load user settings', true);
+      notify(t('settings.load_error'), true);
     } finally {
       setLoading(false);
     }
-  }, [token, authHeaders, applyResponseData]);
+  }, [token, authHeaders, applyResponseData, notify, t]);
 
   useEffect(() => {
     if (!token) return;
@@ -239,11 +239,11 @@ export const SettingsView: React.FC = () => {
         if (ok && json.data) {
           applyResponseData(json.data);
         } else {
-          notify(json.error || 'Failed to load settings', true);
+          notify(json.error || t('settings.load_error'), true);
         }
       })
       .catch(() => {
-        if (active) notify('Failed to load user settings', true);
+        if (active) notify(t('settings.load_error'), true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -251,7 +251,7 @@ export const SettingsView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [token, applyResponseData]);
+  }, [token, applyResponseData, notify, t]);
 
   const handleAvatarFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
@@ -325,10 +325,10 @@ export const SettingsView: React.FC = () => {
         await refreshUser();
         notify(t('settings.saved'));
       } else {
-        notify(json.error || 'Failed to save settings', true);
+        notify(json.error || t('settings.save_error'), true);
       }
     } catch {
-      notify('Failed to save settings', true);
+      notify(t('settings.save_error'), true);
     } finally {
       setSaving(false);
     }
@@ -381,7 +381,7 @@ export const SettingsView: React.FC = () => {
         setConfirmPassword('');
         notify(t('settings.pwd_updated'));
       } else {
-        notify(json.error || 'Failed to update password', true);
+        notify(json.error || t('settings.pwd_error'), true);
       }
     } finally {
       setPwdSaving(false);
@@ -396,9 +396,9 @@ export const SettingsView: React.FC = () => {
     const json = await res.json();
     if (res.ok && json.data) {
       setTotpSetupData(json.data);
-      notify('TOTP secret generated. Scan or enter key, then confirm your 6-digit code.');
+      notify(t('settings.totp_generated'));
     } else {
-      notify(json.error || 'Failed to setup TOTP', true);
+      notify(json.error || t('settings.totp_setup_error'), true);
     }
   };
 
@@ -414,10 +414,10 @@ export const SettingsView: React.FC = () => {
       setTotpSetupData(null);
       setTotpCode('');
       setScratchCodes(json.data.scratch_codes || []);
-      notify('Two-factor authentication enabled!');
+      notify(t('settings.totp_enabled_toast'));
       loadSettings();
     } else {
-      notify(json.error || 'Invalid verification code', true);
+      notify(json.error || t('settings.totp_invalid_code'), true);
     }
   };
 
@@ -434,10 +434,10 @@ export const SettingsView: React.FC = () => {
     if (res.ok) {
       setDisableVerify('');
       setScratchCodes([]);
-      notify('Two-factor authentication disabled.');
+      notify(t('settings.totp_disabled_toast'));
       loadSettings();
     } else {
-      notify(json.error || 'Verification failed', true);
+      notify(json.error || t('settings.verification_failed'), true);
     }
   };
 
@@ -449,10 +449,10 @@ export const SettingsView: React.FC = () => {
     const json = await res.json();
     if (res.ok && json.data) {
       setScratchCodes(json.data.scratch_codes || []);
-      notify('Generated new backup scratch codes. Save them securely.');
+      notify(t('settings.scratch_generated'));
       loadSettings();
     } else {
-      notify(json.error || 'Failed to generate scratch codes', true);
+      notify(json.error || t('settings.scratch_error'), true);
     }
   };
 
@@ -482,7 +482,7 @@ export const SettingsView: React.FC = () => {
           credentialId = cred.id;
         }
       } catch {
-        // Non-HTTPS or user skipped hardware prompt; fall back cleanly only on localhost http://
+        // Fallback identifier when hardware prompt is bypassed in local non-HTTPS browser context
       }
     }
 
@@ -497,10 +497,10 @@ export const SettingsView: React.FC = () => {
     const json = await res.json();
     if (res.ok) {
       setKeyLabel('');
-      notify('Security key registered.');
+      notify(t('settings.key_registered'));
       loadSettings();
     } else {
-      notify(json.error || 'Failed to register security key', true);
+      notify(json.error || t('settings.key_register_error'), true);
     }
   };
 
@@ -510,7 +510,7 @@ export const SettingsView: React.FC = () => {
       headers: authHeaders(false),
     });
     if (res.ok) {
-      notify('Security key removed.');
+      notify(t('settings.key_removed'));
       loadSettings();
     }
   };
@@ -528,10 +528,10 @@ export const SettingsView: React.FC = () => {
       setTokenLabel('');
       setRevealedToken(json.data.token);
       resetCopiedToken();
-      notify('API token generated. Copy it now.');
+      notify(t('settings.token_generated'));
       loadSettings();
     } else {
-      notify(json.error || 'Failed to create token', true);
+      notify(json.error || t('settings.token_create_error'), true);
     }
   };
 
@@ -541,7 +541,7 @@ export const SettingsView: React.FC = () => {
       headers: authHeaders(false),
     });
     if (res.ok) {
-      notify('API token revoked.');
+      notify(t('settings.token_revoked'));
       loadSettings();
     }
   };
@@ -551,40 +551,40 @@ export const SettingsView: React.FC = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-pink-500"></div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto py-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-            <Settings className="w-6 h-6 text-rose-500" />
-            {t('settings.title')}
+    <div className="max-w-5xl mx-auto py-8 space-y-6">
+      <div className="tyyoj-glass rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Settings className="w-6 h-6 text-pink-500 shrink-0" />
+            <span>{t('settings.title')}</span>
           </h1>
-          <p className="text-sm text-slate-500 dark:text-zinc-400">{t('settings.subtitle')}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t('settings.subtitle')}</p>
         </div>
         {activeTab !== 'security' && (
           <button
             type="button"
             disabled={saving}
             onClick={() => handleSaveSettings()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+            className="tyyoj-btn-primary inline-flex items-center gap-2 px-5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            {saving ? t('settings.saving') : t('settings.save_btn')}
+            <span>{saving ? t('settings.saving') : t('settings.save_btn')}</span>
           </button>
         )}
       </div>
 
       {banner && (
         <div
-          className={`px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+          className={`px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 tyyoj-glass-subtle ${
             banner.err
-              ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
           }`}
         >
           {banner.err ? <ShieldAlert className="w-4 h-4 shrink-0" /> : <Check className="w-4 h-4 shrink-0" />}
@@ -593,7 +593,7 @@ export const SettingsView: React.FC = () => {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-3">
+      <div className="flex flex-wrap items-center gap-2 tyyoj-glass-subtle p-1.5 rounded-xl">
         {[
           { key: 'appearance' as SettingsTab, label: t('settings.tab_appearance'), icon: Palette },
           { key: 'profile' as SettingsTab, label: t('settings.tab_profile'), icon: User },
@@ -607,10 +607,10 @@ export const SettingsView: React.FC = () => {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 min-h-[38px] rounded-lg text-xs font-semibold transition shrink-0 cursor-pointer ${
                 active
-                  ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                  : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                  ? 'bg-pink-600 text-white shadow-sm'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -625,15 +625,15 @@ export const SettingsView: React.FC = () => {
         <form onSubmit={handleSaveSettings} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Interface Language */}
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-3 shadow-sm">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                <Globe className="w-4 h-4 text-rose-500" />
+            <div className="tyyoj-glass rounded-2xl p-5 space-y-3">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Globe className="w-4 h-4 text-pink-500" />
                 {t('settings.language_label')}
               </h2>
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { code: 'vi' as Language, label: 'Tiếng Việt (vi)', desc: 'Giao diện & Đề bài' },
-                  { code: 'en' as Language, label: 'English (en)', desc: 'UI & Statements' },
+                  { code: 'vi' as Language, label: 'Tiếng Việt (vi)', desc: t('settings.lang_vi_desc') },
+                  { code: 'en' as Language, label: 'English (en)', desc: t('settings.lang_en_desc') },
                 ].map((opt) => (
                   <button
                     key={opt.code}
@@ -641,28 +641,28 @@ export const SettingsView: React.FC = () => {
                     onClick={() => setLanguage(opt.code)}
                     className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                       language === opt.code
-                        ? 'border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500'
-                        : 'border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800/40'
+                        ? 'border-pink-500 bg-pink-500/12 text-pink-600 dark:text-pink-300 ring-1 ring-pink-500/60'
+                        : 'border-slate-900/10 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/5'
                     }`}
                   >
                     <div className="text-xs font-bold">{opt.label}</div>
-                    <div className="text-[11px] opacity-70 mt-0.5">{opt.desc}</div>
+                    <div className="text-[11px] opacity-75 mt-0.5">{opt.desc}</div>
                   </button>
                 ))}
               </div>
             </div>
 
             {/* Site Theme */}
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-3 shadow-sm">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+            <div className="tyyoj-glass rounded-2xl p-5 space-y-3">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Sun className="w-4 h-4 text-amber-500" />
                 {t('settings.site_theme_label')}
               </h2>
               <div className="grid grid-cols-3 gap-2.5">
                 {[
-                  { mode: 'light' as ThemeMode, label: 'Light', icon: Sun },
-                  { mode: 'dark' as ThemeMode, label: 'Dark', icon: Moon },
-                  { mode: 'system' as ThemeMode, label: 'System', icon: Monitor },
+                  { mode: 'light' as ThemeMode, label: t('settings.theme_light'), icon: Sun },
+                  { mode: 'dark' as ThemeMode, label: t('settings.theme_dark'), icon: Moon },
+                  { mode: 'system' as ThemeMode, label: t('settings.theme_system'), icon: Monitor },
                 ].map((opt) => {
                   const Icon = opt.icon;
                   return (
@@ -672,12 +672,12 @@ export const SettingsView: React.FC = () => {
                       onClick={() => setSiteTheme(opt.mode)}
                       className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                         siteTheme === opt.mode
-                          ? 'border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500'
-                          : 'border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800/40'
+                          ? 'border-pink-500 bg-pink-500/12 text-pink-600 dark:text-pink-300 ring-1 ring-pink-500/60'
+                          : 'border-slate-900/10 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/5'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
-                      <span>{opt.label}</span>
+                      <span className="text-center">{opt.label}</span>
                     </button>
                   );
                 })}
@@ -686,25 +686,25 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {/* Code Editor Theme with Live Preview */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4 shadow-sm">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Code2 className="w-4 h-4 text-indigo-500" />
                 {t('settings.ace_theme_label')}
               </h2>
               <select
                 value={aceTheme}
                 onChange={(e) => setAceTheme(e.target.value)}
-                className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-1.5 text-xs font-semibold"
+                className="tyyoj-select px-3 min-h-[38px] rounded-lg text-xs font-semibold"
               >
                 {EDITOR_THEMES.map((th) => (
                   <option key={th.value} value={th.value}>
-                    {th.label} ({th.isDark ? 'Dark' : 'Light'})
+                    {th.label} ({th.isDark ? t('settings.theme_dark') : t('settings.theme_light')})
                   </option>
                 ))}
               </select>
             </div>
-            <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800 text-xs">
+            <div className="rounded-xl overflow-hidden border border-slate-900/10 dark:border-white/10 text-xs">
               <CodeMirror
                 value={PREVIEW_CPP_CODE}
                 height="190px"
@@ -716,8 +716,8 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {/* Math Rendering Engine */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-3 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-3">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Sigma className="w-4 h-4 text-emerald-500" />
               {t('settings.math_engine_label')}
             </h2>
@@ -732,8 +732,8 @@ export const SettingsView: React.FC = () => {
                   onClick={() => setMathEngine(m.id)}
                   className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
                     mathEngine === m.id
-                      ? 'border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500'
-                      : 'border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300'
+                      ? 'border-pink-500 bg-pink-500/12 text-pink-600 dark:text-pink-300 ring-1 ring-pink-500/60'
+                      : 'border-slate-900/10 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/5'
                   }`}
                 >
                   <div className="text-xs font-bold">{m.title}</div>
@@ -749,7 +749,7 @@ export const SettingsView: React.FC = () => {
       {activeTab === 'profile' && (
         <form onSubmit={handleSaveSettings} className="space-y-6">
           {/* User Avatar Upload / Crop / Remove Card */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="tyyoj-glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <UserAvatar
                 username={user?.username || 'U'}
@@ -758,10 +758,10 @@ export const SettingsView: React.FC = () => {
                 rounded="xl"
               />
               <div className="space-y-1">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('settings.avatar_title')}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md">
+                <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md">
                   {t('settings.avatar_desc')}
                 </p>
               </div>
@@ -778,9 +778,9 @@ export const SettingsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-zinc-700 transition cursor-pointer"
+                className="tyyoj-btn-secondary inline-flex items-center gap-2 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
               >
-                <Camera className="w-3.5 h-3.5 text-rose-500" />
+                <Camera className="w-3.5 h-3.5 text-pink-500" />
                 <span>{t('settings.avatar_upload_btn')}</span>
               </button>
               {(avatarUrl || user?.avatar_url) && (
@@ -788,7 +788,7 @@ export const SettingsView: React.FC = () => {
                   type="button"
                   disabled={removingAvatar}
                   onClick={handleRemoveAvatar}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-50 text-xs font-semibold text-rose-600 dark:text-rose-400 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg border border-rose-500/35 bg-rose-500/12 hover:bg-rose-500/20 disabled:opacity-50 text-xs font-semibold text-rose-600 dark:text-rose-300 transition cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{t('settings.avatar_remove_btn')}</span>
@@ -797,31 +797,35 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               {t('settings.about_label')}
             </h2>
             <MartorMarkdownEditor
               value={about}
               onChange={setAbout}
               rows={8}
-              placeholder="Write your bio in Markdown + LaTeX ($E = mc^2$)..."
+              placeholder={t('settings.about_placeholder')}
             />
             {about.trim() && (
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-1.5">
-                <div className="text-[11px] font-bold uppercase text-slate-400">Preview</div>
+              <div className="p-4 rounded-xl tyyoj-glass-subtle space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {t('settings.preview')}
+                </div>
                 <MathMarkdown content={about} className="text-sm" />
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 shadow-sm">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 tyyoj-glass rounded-2xl p-5">
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{t('settings.default_lang_label')}</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                {t('settings.default_lang_label')}
+              </label>
               <select
                 value={defaultLanguage}
                 onChange={(e) => setDefaultLanguage(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+                className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
               >
                 {SUBMISSION_LANG_OPTIONS.map((l) => (
                   <option key={l.value} value={l.value}>
@@ -832,11 +836,13 @@ export const SettingsView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{t('settings.timezone_label')}</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                {t('settings.timezone_label')}
+              </label>
               <select
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+                className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
               >
                 {TIMEZONE_OPTIONS.map((tz) => (
                   <option key={tz} value={tz}>
@@ -847,16 +853,16 @@ export const SettingsView: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1.5 flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5 text-rose-500" />
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1">
+                <Building2 className="w-3.5 h-3.5 text-pink-500" />
                 {t('settings.primary_org_label')}
               </label>
               <select
                 value={currentOrgId ?? ''}
                 onChange={(e) => setCurrentOrgId(e.target.value ? Number(e.target.value) : null)}
-                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+                className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
               >
-                <option value="">None</option>
+                <option value="">{t('settings.org_none')}</option>
                 {memberOrgs.map((o) => (
                   <option key={o.id} value={o.id}>
                     [{o.slug}] {o.name} {o.short_name ? `(${o.short_name})` : ''}
@@ -871,7 +877,7 @@ export const SettingsView: React.FC = () => {
       {/* TAB 3: CUSTOM USER SCRIPT */}
       {activeTab === 'script' && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start gap-3 text-xs text-amber-800 dark:text-amber-200">
+          <div className="rounded-2xl border border-amber-500/35 bg-amber-500/12 p-4 flex items-start gap-3 text-xs text-amber-800 dark:text-amber-200 tyyoj-glass-subtle">
             <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
             <div>
               <div className="font-bold mb-0.5">{t('settings.script_warning_title')}</div>
@@ -879,29 +885,29 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4 shadow-sm">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-4">
               <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={customScriptEnabled}
                   onChange={(e) => setCustomScriptEnabled(e.target.checked)}
-                  className="w-4 h-4 accent-rose-600 rounded"
+                  className="w-4 h-4 accent-pink-600 rounded"
                 />
-                <span className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                <span className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('settings.script_enable')}
                 </span>
               </label>
               <span
-                className={`text-xs font-mono ${
-                  scriptByteLength > 32768 ? 'text-rose-600 font-bold' : 'text-slate-400'
+                className={`text-xs font-mono tabular-nums-meta ${
+                  scriptByteLength > 32768 ? 'text-rose-600 font-bold' : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {scriptByteLength} / 32,768 bytes
               </span>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800 text-xs">
+            <div className="rounded-xl overflow-hidden border border-slate-900/10 dark:border-white/10 text-xs">
               <CodeMirror
                 value={customScript}
                 height="260px"
@@ -917,40 +923,41 @@ export const SettingsView: React.FC = () => {
       {activeTab === 'security' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Password Change */}
-          <form
-            onSubmit={handlePasswordChange}
-            className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4 shadow-sm"
-          >
-            <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-rose-500" />
+          <form onSubmit={handlePasswordChange} className="tyyoj-glass rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-pink-500" />
               {t('settings.change_password')}
             </h2>
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold mb-1">{t('settings.current_password')}</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('settings.current_password')}
+                </label>
                 <input
                   type="password"
                   required
                   autoComplete="current-password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">{t('settings.new_password')}</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('settings.new_password')}
+                </label>
                 <input
                   type="password"
                   required
                   autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                 />
                 {newPassword && (
                   <div className="mt-2 space-y-1.5">
-                    <div className="h-1.5 w-full bg-slate-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+                    <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
                         className={`h-full transition-all ${
                           passwordCheck.score >= 5
@@ -961,26 +968,40 @@ export const SettingsView: React.FC = () => {
                         }`}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-500">
-                      <span className={passwordCheck.isLength ? 'text-emerald-600' : ''}>• 10–128 chars</span>
-                      <span className={passwordCheck.hasUpper && passwordCheck.hasLower ? 'text-emerald-600' : ''}>
-                        • Upper + Lower
+                    <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className={passwordCheck.isLength ? 'text-emerald-600 dark:text-emerald-400' : ''}>
+                        • {t('settings.pwd_rule_length')}
                       </span>
-                      <span className={passwordCheck.hasDigit ? 'text-emerald-600' : ''}>• Numeric digit</span>
-                      <span className={passwordCheck.hasSpecial ? 'text-emerald-600' : ''}>• Special char</span>
+                      <span
+                        className={
+                          passwordCheck.hasUpper && passwordCheck.hasLower
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : ''
+                        }
+                      >
+                        • {t('settings.pwd_rule_case')}
+                      </span>
+                      <span className={passwordCheck.hasDigit ? 'text-emerald-600 dark:text-emerald-400' : ''}>
+                        • {t('settings.pwd_rule_digit')}
+                      </span>
+                      <span className={passwordCheck.hasSpecial ? 'text-emerald-600 dark:text-emerald-400' : ''}>
+                        • {t('settings.pwd_rule_special')}
+                      </span>
                     </div>
                   </div>
                 )}
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">{t('auth.confirm_password')}</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('auth.confirm_password')}
+                </label>
                 <input
                   type="password"
                   required
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                 />
               </div>
             </div>
@@ -988,27 +1009,27 @@ export const SettingsView: React.FC = () => {
             <button
               type="submit"
               disabled={pwdSaving || !currentPassword || !passwordCheck.valid}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              className="tyyoj-btn-primary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
             >
               {pwdSaving ? t('settings.saving') : t('settings.update_password_btn')}
             </button>
           </form>
 
           {/* TOTP 2FA & Scratch Codes */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-500" />
                 {t('settings.totp_title')}
               </h2>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                   security.totp_enabled
-                    ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/25'
-                    : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 border-slate-200 dark:border-zinc-700'
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                    : 'bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 border-slate-900/10 dark:border-white/10'
                 }`}
               >
-                {security.totp_enabled ? 'ENABLED' : 'DISABLED'}
+                {security.totp_enabled ? t('settings.status_enabled') : t('settings.status_disabled')}
               </span>
             </div>
 
@@ -1018,16 +1039,18 @@ export const SettingsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleTotpSetup}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
+                    className="tyyoj-btn-primary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                   >
                     {t('settings.totp_setup_btn')}
                   </button>
                 ) : (
                   <form onSubmit={handleTotpEnable} className="space-y-3">
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono space-y-1 break-all">
-                      <div className="text-[11px] text-slate-500 font-sans">Secret Key:</div>
-                      <div className="font-bold text-rose-600 dark:text-rose-400">{totpSetupData.secret}</div>
-                      <div className="text-[10px] text-slate-400">{totpSetupData.otpauth_url}</div>
+                    <div className="p-3 rounded-xl tyyoj-glass-subtle text-xs font-mono space-y-1 break-all">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-sans">
+                        {t('settings.totp_secret_label')}
+                      </div>
+                      <div className="font-bold text-pink-600 dark:text-pink-400">{totpSetupData.secret}</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">{totpSetupData.otpauth_url}</div>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
@@ -1035,14 +1058,14 @@ export const SettingsView: React.FC = () => {
                         required
                         value={totpCode}
                         onChange={(e) => setTotpCode(e.target.value)}
-                        placeholder="6-digit code"
-                        className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+                        placeholder={t('settings.totp_code_placeholder')}
+                        className="tyyoj-input flex-1 min-w-0 min-h-[38px] rounded-lg px-3 text-xs font-mono"
                       />
                       <button
                         type="submit"
-                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                        className="px-4 min-h-[38px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer transition"
                       >
-                        Enable 2FA
+                        {t('settings.totp_enable_btn')}
                       </button>
                     </div>
                   </form>
@@ -1055,36 +1078,36 @@ export const SettingsView: React.FC = () => {
                     type="password"
                     value={disableVerify}
                     onChange={(e) => setDisableVerify(e.target.value)}
-                    placeholder="Current password or TOTP code"
-                    className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+                    placeholder={t('settings.totp_disable_placeholder')}
+                    className="tyyoj-input flex-1 min-w-0 min-h-[38px] rounded-lg px-3 text-xs"
                   />
                   <button
                     type="button"
                     onClick={handleTotpDisable}
-                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                    className="px-4 min-h-[38px] rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer transition"
                   >
-                    Disable
+                    {t('settings.totp_disable_btn')}
                   </button>
                 </div>
               </div>
             )}
 
-            <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold">
-                  Backup Scratch Codes ({security.scratch_codes_count} active)
+            <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 tabular-nums-meta">
+                  {t('settings.scratch_label')} ({security.scratch_codes_count} {t('settings.scratch_active')})
                 </span>
                 <button
                   type="button"
                   onClick={handleGenerateScratchCodes}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer"
+                  className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  Regenerate
+                  {t('settings.scratch_regen_btn')}
                 </button>
               </div>
               {scratchCodes.length > 0 && (
-                <div className="grid grid-cols-2 gap-1.5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 font-mono text-xs">
+                <div className="grid grid-cols-2 gap-1.5 p-3 rounded-xl tyyoj-glass-subtle font-mono text-xs">
                   {scratchCodes.map((c) => (
                     <span key={c}>{c}</span>
                   ))}
@@ -1094,8 +1117,8 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {/* WebAuthn Security Keys */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Shield className="w-4 h-4 text-indigo-500" />
               {t('settings.webauthn_title')}
             </h2>
@@ -1105,33 +1128,37 @@ export const SettingsView: React.FC = () => {
                 required
                 value={keyLabel}
                 onChange={(e) => setKeyLabel(e.target.value)}
-                placeholder="Key name (e.g. YubiKey 5C)"
-                className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+                placeholder={t('settings.webauthn_placeholder')}
+                className="tyyoj-input flex-1 min-w-0 min-h-[38px] rounded-lg px-3 text-xs"
               />
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                className="tyyoj-btn-primary inline-flex items-center justify-center gap-1.5 px-4 min-h-[38px] rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Register Key
+                <Plus className="w-3.5 h-3.5" /> {t('settings.webauthn_register_btn')}
               </button>
             </form>
             <div className="space-y-2">
               {security.webauthn_credentials.length === 0 ? (
-                <div className="text-xs text-slate-400 italic">No security keys registered yet.</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 italic">
+                  {t('settings.webauthn_empty')}
+                </div>
               ) : (
                 security.webauthn_credentials.map((wk) => (
                   <div
                     key={wk.id}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl tyyoj-glass-subtle text-xs"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold truncate">{wk.label}</div>
-                      <div className="text-[10px] font-mono text-slate-400 truncate">{wk.credential_id}</div>
+                      <div className="font-bold text-slate-900 dark:text-white truncate">{wk.label}</div>
+                      <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                        {wk.credential_id}
+                      </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDeleteWebAuthnKey(wk.id)}
-                      className="text-rose-500 hover:text-rose-600 cursor-pointer shrink-0"
+                      className="text-rose-500 hover:text-rose-600 cursor-pointer shrink-0 p-1"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1142,8 +1169,8 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {/* API Bearer Tokens */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Key className="w-4 h-4 text-amber-500" />
               {t('settings.tokens_title')}
             </h2>
@@ -1153,24 +1180,24 @@ export const SettingsView: React.FC = () => {
                 required
                 value={tokenLabel}
                 onChange={(e) => setTokenLabel(e.target.value)}
-                placeholder="Token description (e.g. CLI Judge)"
-                className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs"
+                placeholder={t('settings.tokens_placeholder')}
+                className="tyyoj-input flex-1 min-w-0 min-h-[38px] rounded-lg px-3 text-xs"
               />
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                className="tyyoj-btn-primary inline-flex items-center justify-center gap-1.5 px-4 min-h-[38px] rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Generate
+                <Plus className="w-3.5 h-3.5" /> {t('settings.tokens_generate_btn')}
               </button>
             </form>
 
             {revealedToken && (
-              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs space-y-1.5">
+              <div className="p-3 rounded-xl border border-emerald-500/35 bg-emerald-500/12 text-xs space-y-1.5">
                 <div className="font-bold text-emerald-700 dark:text-emerald-300">
-                  Copy your new API token (shown once):
+                  {t('settings.tokens_copy_once')}
                 </div>
                 <div className="flex items-center gap-2 font-mono min-w-0">
-                  <code className="flex-1 min-w-0 break-all bg-white dark:bg-zinc-950 px-2 py-1 rounded border border-emerald-500/20">
+                  <code className="flex-1 min-w-0 break-all tyyoj-glass-subtle px-2.5 py-1.5 rounded-lg">
                     {revealedToken}
                   </code>
                   <button
@@ -1178,7 +1205,7 @@ export const SettingsView: React.FC = () => {
                     onClick={() => {
                       void copy(revealedToken, 'api-token');
                     }}
-                    className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
+                    className="p-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition shrink-0"
                   >
                     {copiedToken ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
@@ -1188,24 +1215,26 @@ export const SettingsView: React.FC = () => {
 
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {security.api_tokens.length === 0 ? (
-                <div className="text-xs text-slate-400 italic">No API tokens generated.</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 italic">
+                  {t('settings.tokens_empty')}
+                </div>
               ) : (
                 security.api_tokens.map((tk) => (
                   <div
                     key={tk.id}
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl tyyoj-glass-subtle text-xs"
                   >
-                    <div>
-                      <div className="font-bold">{tk.name}</div>
-                      <div className="text-[10px] font-mono text-slate-400">
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 dark:text-white truncate">{tk.name}</div>
+                      <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums-meta">
                         {tk.token_preview} • {new Date(tk.created_at).toLocaleDateString()}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleRevokeToken(tk.id)}
-                      className="text-rose-500 hover:text-rose-600 cursor-pointer"
-                      title="Revoke token"
+                      className="text-rose-500 hover:text-rose-600 cursor-pointer shrink-0 p-1"
+                      title={t('settings.tokens_revoke_title')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

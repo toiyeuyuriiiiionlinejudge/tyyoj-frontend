@@ -1,6 +1,5 @@
 /**
- * @file User-facing blog composer (/posts/new and /posts/:slug/edit) supporting
- * multi-author selection, organization targeting, scheduling, tags, and KaTeX Markdown.
+ * @file User-facing blog composer (/posts/new and /posts/:slug/edit) in Scenic Twilight Glass.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -20,9 +19,6 @@ function toLocalDateTimeInput(iso?: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/**
- * Editorial blog post composer for permitted authors, staff curators, and org admins.
- */
 export const BlogEditorView: React.FC = () => {
   const { slug } = useParams<{ slug?: string }>();
   const isEdit = Boolean(slug);
@@ -40,7 +36,9 @@ export const BlogEditorView: React.FC = () => {
   const [title, setTitle] = useState('');
   const [authors, setAuthors] = useState<string[]>([]);
   const [organizationId, setOrganizationId] = useState<number | null>(null);
-  const [publishAfter, setPublishAfter] = useState<string>(() => toLocalDateTimeInput(new Date().toISOString()));
+  const [publishAfter, setPublishAfter] = useState<string>(() =>
+    toLocalDateTimeInput(new Date().toISOString()),
+  );
   const [isPublic, setIsPublic] = useState(true);
   const [isGlobal, setIsGlobal] = useState(false);
   const [isSticky, setIsSticky] = useState(false);
@@ -113,7 +111,7 @@ export const BlogEditorView: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !title.trim()) {
-      setErrorMsg('Post title is required.');
+      setErrorMsg(t('blog.title_required'));
       return;
     }
 
@@ -156,10 +154,10 @@ export const BlogEditorView: React.FC = () => {
       if (res.ok && json?.data?.slug) {
         navigate(`/blog/${json.data.slug}`, { replace: true });
       } else {
-        setErrorMsg(json?.error || 'Could not save blog post.');
+        setErrorMsg(json?.error || t('blog.save_failed'));
       }
     } catch {
-      setErrorMsg('Network error while saving blog post.');
+      setErrorMsg(t('blog.save_network_error'));
     } finally {
       setSaving(false);
     }
@@ -167,8 +165,8 @@ export const BlogEditorView: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto py-12 text-center text-sm text-slate-500 dark:text-zinc-400">
-        Loading editor...
+      <div className="max-w-4xl mx-auto py-12 text-center text-sm text-slate-600 dark:text-slate-400">
+        {t('blog.loading_editor')}
       </div>
     );
   }
@@ -176,21 +174,23 @@ export const BlogEditorView: React.FC = () => {
   if ((!isEdit && meta && !meta.can_create) || (isEdit && !canEditTarget)) {
     return (
       <div className="max-w-2xl mx-auto py-16 px-4 text-center">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600 mb-6">
-          <ShieldAlert className="w-8 h-8" />
+        <div className="rounded-3xl tyyoj-glass p-8 space-y-5">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-500/12 text-pink-600 dark:text-pink-400">
+            <ShieldAlert className="w-8 h-8" />
+          </div>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            {t('auth.forbidden_title')}
+          </h1>
+          <p className="text-slate-600 dark:text-slate-300 max-w-md mx-auto text-sm">
+            {t('blog.create_forbidden')}
+          </p>
+          <div className="pt-2">
+            <Link to="/blog" className="tyyoj-btn-primary inline-flex">
+              <ArrowLeft className="w-4 h-4" />
+              <span>{t('blog.back_to_blog')}</span>
+            </Link>
+          </div>
         </div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-100 mb-3">
-          {t('auth.forbidden_title')}
-        </h1>
-        <p className="text-slate-600 dark:text-zinc-400 mb-8 max-w-md mx-auto">
-          {t('blog.create_forbidden')}
-        </p>
-        <Link
-          to="/blog"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium transition shadow-sm"
-        >
-          <ArrowLeft className="w-4 h-4" /> {t('blog.back_to_blog')}
-        </Link>
       </div>
     );
   }
@@ -200,38 +200,34 @@ export const BlogEditorView: React.FC = () => {
       !selectedTags.includes(tg.slug) &&
       (!tagDraft.trim() ||
         tg.name.toLowerCase().includes(tagDraft.toLowerCase()) ||
-        tg.slug.toLowerCase().includes(tagDraft.toLowerCase()))
+        tg.slug.toLowerCase().includes(tagDraft.toLowerCase())),
   );
 
   return (
-    <div className="max-w-4xl mx-auto py-6 space-y-6">
-      <div className="flex items-center justify-between gap-3">
+    <div className="max-w-4xl mx-auto py-4 sm:py-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to={isEdit && slug ? `/blog/${slug}` : '/blog'}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{t('blog.back_to_blog')}</span>
         </Link>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-100">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
           {isEdit ? t('blog.edit_title') : t('blog.create_title')}
         </h1>
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-600 dark:text-rose-400">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-700 dark:text-rose-300">
           {errorMsg}
         </div>
       )}
 
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 sm:p-8 space-y-6 shadow-sm"
-      >
-        {/* Title */}
+      <form onSubmit={handleSubmit} className="rounded-3xl tyyoj-glass p-6 sm:p-8 space-y-6">
         <div className="space-y-1.5">
-          <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">
-            {t('blog.post_title_label')} <span className="text-rose-500">*</span>
+          <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
+            {t('blog.post_title_label')} <span className="text-pink-500">*</span>
           </label>
           <input
             type="text"
@@ -239,11 +235,10 @@ export const BlogEditorView: React.FC = () => {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t('blog.post_title_label')}
-            className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+            className="w-full tyyoj-input"
           />
         </div>
 
-        {/* Multi-author Picker */}
         <div className="space-y-1.5">
           <SearchableUserMultiSelect
             label={t('blog.authors_label')}
@@ -259,20 +254,19 @@ export const BlogEditorView: React.FC = () => {
             placeholder={t('blog.authors_placeholder')}
             chipTone="blue"
           />
-          <p className="text-xs text-slate-500 dark:text-zinc-400">{t('blog.authors_hint')}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t('blog.authors_hint')}</p>
         </div>
 
-        {/* Organization & Publish After */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {meta && meta.admin_organizations.length > 0 && (
             <div className="space-y-1.5">
-              <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">
+              <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
                 {t('blog.organization_label')}
               </label>
               <select
                 value={organizationId ?? ''}
                 onChange={(e) => setOrganizationId(e.target.value ? Number(e.target.value) : null)}
-                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                className="w-full tyyoj-select"
               >
                 <option value="">{t('blog.organization_none')}</option>
                 {meta.admin_organizations.map((org) => (
@@ -285,79 +279,87 @@ export const BlogEditorView: React.FC = () => {
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">
+            <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
               {t('blog.publish_after_label')}
             </label>
             <input
               type="datetime-local"
               value={publishAfter}
               onChange={(e) => setPublishAfter(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              className="w-full tyyoj-input"
             />
           </div>
         </div>
 
-        {/* Visibility Flags */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-2xl tyyoj-glass-subtle p-4">
           <label className="flex items-start gap-2.5 cursor-pointer">
             <input
               type="checkbox"
               checked={isPublic}
               onChange={(e) => setIsPublic(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+              className="mt-0.5 rounded border-slate-300 text-pink-600 focus:ring-pink-500"
             />
-            <span className="text-sm font-medium text-slate-800 dark:text-zinc-200">
+            <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
               {t('blog.public_label')}
             </span>
           </label>
 
-          <label className={`flex items-start gap-2.5 ${meta?.can_set_global ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}>
+          <label
+            className={`flex items-start gap-2.5 ${
+              meta?.can_set_global ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+            }`}
+          >
             <input
               type="checkbox"
               checked={isGlobal}
               disabled={!meta?.can_set_global}
               onChange={(e) => setIsGlobal(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+              className="mt-0.5 rounded border-slate-300 text-pink-600 focus:ring-pink-500"
             />
             <div>
-              <span className="block text-sm font-medium text-slate-800 dark:text-zinc-200">
+              <span className="block text-sm font-medium text-slate-800 dark:text-slate-200">
                 {t('blog.global_label')}
               </span>
-              <span className="block text-[11px] text-slate-500 dark:text-zinc-400">{t('blog.global_hint')}</span>
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                {t('blog.global_hint')}
+              </span>
             </div>
           </label>
 
-          <label className={`flex items-start gap-2.5 ${meta?.can_set_sticky ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}>
+          <label
+            className={`flex items-start gap-2.5 ${
+              meta?.can_set_sticky ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+            }`}
+          >
             <input
               type="checkbox"
               checked={isSticky}
               disabled={!meta?.can_set_sticky}
               onChange={(e) => setIsSticky(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+              className="mt-0.5 rounded border-slate-300 text-pink-600 focus:ring-pink-500"
             />
-            <span className="text-sm font-medium text-slate-800 dark:text-zinc-200">
+            <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
               {t('blog.sticky_label')}
             </span>
           </label>
         </div>
 
-        {/* Tags Pill + Autocomplete Input */}
         <div className="space-y-2">
-          <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">
+          <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
             {t('blog.tags_label')}
           </label>
           <div className="flex flex-wrap gap-1.5">
             {selectedTags.map((tg) => (
               <span
                 key={tg}
-                className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 border border-rose-500/25 px-2.5 py-0.5 text-xs font-medium text-rose-600 dark:text-rose-300"
+                className="inline-flex items-center gap-1 rounded-full bg-pink-500/12 border border-pink-500/25 px-2.5 py-0.5 text-xs font-medium text-pink-700 dark:text-pink-300"
               >
                 <Tag className="w-3 h-3" />
                 <span>{tg}</span>
                 <button
                   type="button"
                   onClick={() => removeTag(tg)}
-                  className="hover:text-rose-800 dark:hover:text-white cursor-pointer"
+                  className="hover:text-pink-900 dark:hover:text-white cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -376,13 +378,13 @@ export const BlogEditorView: React.FC = () => {
                 }
               }}
               placeholder={t('blog.tags_placeholder')}
-              className="flex-1 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3.5 py-2 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              className="flex-1 tyyoj-input"
             />
             <button
               type="button"
               onClick={() => addTag(tagDraft)}
               disabled={!tagDraft.trim()}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:border-rose-500/50 disabled:opacity-50 cursor-pointer"
+              className="tyyoj-btn-secondary px-3"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -394,7 +396,7 @@ export const BlogEditorView: React.FC = () => {
                   key={tg.slug}
                   type="button"
                   onClick={() => addTag(tg.slug)}
-                  className="rounded-full border border-slate-200 dark:border-zinc-700 px-2 py-0.5 text-[11px] text-slate-600 dark:text-zinc-400 hover:border-rose-500/50 cursor-pointer"
+                  className="rounded-full tyyoj-glass-subtle px-2.5 py-0.5 text-[11px] text-slate-600 dark:text-slate-300 hover:border-pink-400/50 cursor-pointer"
                 >
                   + {lang === 'vi' && tg.name_vi ? tg.name_vi : tg.name}
                 </button>
@@ -403,29 +405,23 @@ export const BlogEditorView: React.FC = () => {
           )}
         </div>
 
-        {/* Post Content */}
         <div className="space-y-1.5">
-          <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">
+          <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
             {t('blog.post_content_label')}
           </label>
           <MartorMarkdownEditor value={content} onChange={setContent} rows={12} />
         </div>
 
-        {/* Post Summary */}
         <div className="space-y-1.5">
-          <label className="block text-sm font-semibold text-slate-800 dark:text-zinc-200">
+          <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200">
             {t('blog.post_summary_label')}
           </label>
-          <p className="text-xs text-slate-500 dark:text-zinc-400">{t('blog.summary_word_hint')}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t('blog.summary_word_hint')}</p>
           <MartorMarkdownEditor value={summary} onChange={setSummary} rows={5} />
         </div>
 
         <div className="flex justify-end pt-2">
-          <button
-            type="submit"
-            disabled={saving || !title.trim()}
-            className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-rose-500 disabled:opacity-50 transition cursor-pointer"
-          >
+          <button type="submit" disabled={saving || !title.trim()} className="tyyoj-btn-primary px-5">
             <Save className="w-4 h-4" />
             <span>{isEdit ? t('blog.save_changes_btn') : t('blog.create_btn')}</span>
           </button>

@@ -1,5 +1,5 @@
 /**
- * @file Bilingual Blog & Editorial Hub view with category cards, search, tag/org filters, and pagination.
+ * @file Bilingual Scenic Twilight Glass Blog & Editorial Hub view.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -34,31 +34,30 @@ const CATEGORY_CARDS = [
     titleKey: 'blog.cat_editorials',
     descKey: 'blog.cat_editorials_desc',
     icon: BookOpen,
-    accent: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
-    activeBorder: 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-500/5',
+    accentTop: 'border-t-2 border-t-pink-400',
+    accent: 'text-pink-700 dark:text-pink-300 bg-pink-500/12 border-pink-500/25',
+    activeBorder: 'ring-2 ring-pink-400/50 border-pink-400/60',
   },
   {
     slug: 'contest-recaps',
     titleKey: 'blog.cat_recaps',
     descKey: 'blog.cat_recaps_desc',
     icon: Award,
-    accent: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
-    activeBorder: 'border-amber-500 ring-2 ring-amber-500/20 bg-amber-500/5',
+    accentTop: 'border-t-2 border-t-amber-400',
+    accent: 'text-amber-700 dark:text-amber-300 bg-amber-500/12 border-amber-500/25',
+    activeBorder: 'ring-2 ring-amber-400/50 border-amber-400/60',
   },
   {
     slug: 'olympiad-announcements',
     titleKey: 'blog.cat_announcements',
     descKey: 'blog.cat_announcements_desc',
     icon: Megaphone,
-    accent: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-    activeBorder: 'border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-500/5',
+    accentTop: 'border-t-2 border-t-emerald-400',
+    accent: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 border-emerald-500/25',
+    activeBorder: 'ring-2 ring-emerald-400/50 border-emerald-400/60',
   },
 ] as const;
 
-/**
- * Interactive community blog feed supporting bilingual localization, sticky pinning,
- * tag/organization filtering, and permission-aware post creation links.
- */
 export const BlogView: React.FC = () => {
   const { token } = useAuth();
   const { t, lang } = useI18n();
@@ -81,7 +80,6 @@ export const BlogView: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
 
-  // Sync URL query params when tag or search updates cleanly
   const updateFilters = (nextTag: string, nextOrg: string, nextQ: string) => {
     setSelectedTag(nextTag);
     setSelectedOrg(nextOrg);
@@ -152,28 +150,24 @@ export const BlogView: React.FC = () => {
   const hasFilters = Boolean(selectedTag || selectedOrg || appliedQuery);
 
   return (
-    <div className="max-w-5xl mx-auto py-6 space-y-6 overflow-x-hidden">
-      {/* Header & Write Post CTA */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-zinc-800 pb-5">
+    <div className="max-w-5xl mx-auto py-4 sm:py-6 space-y-6 overflow-x-hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-100">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
             {t('blog.title')}
           </h1>
-          <p className="text-sm text-slate-600 dark:text-zinc-400">{t('blog.subtitle')}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{t('blog.subtitle')}</p>
         </div>
         {meta?.can_create && (
-          <Link
-            to="/posts/new"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-rose-500 transition shrink-0"
-          >
+          <Link to="/posts/new" className="tyyoj-btn-primary shrink-0">
             <PenSquare className="w-4 h-4" />
             <span>{t('blog.write_post')}</span>
           </Link>
         )}
       </div>
 
-      {/* Category Cards acting as one-click tag filters */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+      {/* Category Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {CATEGORY_CARDS.map((cat) => {
           const Icon = cat.icon;
           const isActive = selectedTag === cat.slug;
@@ -183,10 +177,8 @@ export const BlogView: React.FC = () => {
               type="button"
               onClick={() => updateFilters(isActive ? '' : cat.slug, selectedOrg, appliedQuery)}
               aria-pressed={isActive}
-              className={`text-left rounded-2xl border p-4 transition shadow-sm cursor-pointer ${
-                isActive
-                  ? cat.activeBorder
-                  : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 hover:border-slate-300 dark:hover:border-zinc-700'
+              className={`text-left rounded-2xl tyyoj-glass p-4 transition cursor-pointer ${cat.accentTop} ${
+                isActive ? cat.activeBorder : 'hover:border-pink-400/40'
               }`}
             >
               <div className="flex items-start gap-3">
@@ -194,8 +186,8 @@ export const BlogView: React.FC = () => {
                   <Icon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t(cat.titleKey)}</h2>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 line-clamp-2">{t(cat.descKey)}</p>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">{t(cat.titleKey)}</h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">{t(cat.descKey)}</p>
                 </div>
               </div>
             </button>
@@ -203,8 +195,8 @@ export const BlogView: React.FC = () => {
         })}
       </div>
 
-      {/* Search Bar & Tag/Org Filters */}
-      <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-4 space-y-3 shadow-sm">
+      {/* Search Bar & Filters */}
+      <div className="rounded-2xl tyyoj-glass p-4 space-y-3">
         <div className="flex flex-col sm:flex-row gap-3">
           <form
             onSubmit={(e) => {
@@ -214,19 +206,16 @@ export const BlogView: React.FC = () => {
             className="flex-1 flex gap-2"
           >
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={t('blog.search_placeholder')}
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                className="w-full tyyoj-input pl-9 pr-3"
               />
             </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90 transition cursor-pointer shrink-0"
-            >
+            <button type="submit" className="tyyoj-btn-primary text-xs shrink-0">
               {t('common.search')}
             </button>
           </form>
@@ -235,7 +224,7 @@ export const BlogView: React.FC = () => {
             <select
               value={selectedOrg}
               onChange={(e) => updateFilters(selectedTag, e.target.value, appliedQuery)}
-              className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              className="tyyoj-select"
             >
               <option value="">{t('blog.all_orgs')}</option>
               {meta.admin_organizations.map((org) => (
@@ -247,16 +236,15 @@ export const BlogView: React.FC = () => {
           )}
         </div>
 
-        {/* Tag filter pills */}
         {(tags.length > 0 || hasFilters) && (
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => updateFilters('', selectedOrg, appliedQuery)}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
                 !selectedTag
-                  ? 'bg-rose-600 text-white border-rose-600'
-                  : 'bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-300 dark:border-zinc-700 hover:border-rose-500/50'
+                  ? 'bg-pink-600 dark:bg-[#f472b6] text-white dark:text-[#070b14] border-pink-600 dark:border-[#f472b6]'
+                  : 'tyyoj-glass-subtle text-slate-700 dark:text-slate-300 hover:border-pink-400/50'
               }`}
             >
               {t('blog.all_posts')}
@@ -269,10 +257,10 @@ export const BlogView: React.FC = () => {
                   key={tg.slug}
                   type="button"
                   onClick={() => updateFilters(activeTag ? '' : tg.slug, selectedOrg, appliedQuery)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
                     activeTag
-                      ? 'bg-rose-600 text-white border-rose-600'
-                      : 'bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-300 dark:border-zinc-700 hover:border-rose-500/50'
+                      ? 'bg-pink-600 dark:bg-[#f472b6] text-white dark:text-[#070b14] border-pink-600 dark:border-[#f472b6]'
+                      : 'tyyoj-glass-subtle text-slate-700 dark:text-slate-300 hover:border-pink-400/50'
                   }`}
                 >
                   <Tag className="w-3 h-3" />
@@ -287,7 +275,7 @@ export const BlogView: React.FC = () => {
                   setSearchInput('');
                   updateFilters('', '', '');
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-pink-600 dark:text-pink-300 hover:bg-pink-500/10 transition cursor-pointer"
               >
                 <X className="w-3 h-3" />
                 <span>{t('blog.clear_filters')}</span>
@@ -301,15 +289,12 @@ export const BlogView: React.FC = () => {
       {loading ? (
         <div className="space-y-4">
           {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="h-36 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-900/50 animate-pulse"
-            />
+            <div key={i} className="h-36 rounded-2xl tyyoj-glass animate-pulse" />
           ))}
         </div>
       ) : blogs.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 p-10 text-center space-y-2 shadow-sm">
-          <p className="text-sm font-medium text-slate-700 dark:text-zinc-300">{t('blog.no_posts')}</p>
+        <div className="rounded-2xl tyyoj-glass p-10 text-center space-y-2">
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('blog.no_posts')}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -322,19 +307,18 @@ export const BlogView: React.FC = () => {
             return (
               <article
                 key={post.id}
-                className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-5 sm:p-6 space-y-4 shadow-sm hover:border-rose-500/30 transition overflow-x-hidden"
+                className="rounded-2xl tyyoj-glass p-5 sm:p-6 space-y-4 hover:border-pink-400/40 transition overflow-x-hidden"
               >
-                {/* Status Badges */}
                 {(post.is_sticky || post.is_global || post.organization || !post.is_public || isScheduled) && (
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     {post.is_sticky && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 font-medium">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-pink-500/12 text-pink-700 dark:text-pink-300 border border-pink-500/25 font-medium">
                         <Pin className="w-3 h-3" />
                         {t('blog.sticky_badge')}
                       </span>
                     )}
                     {post.is_global && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 font-medium">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-medium">
                         <Globe className="w-3 h-3" />
                         {t('blog.global_badge')}
                       </span>
@@ -342,20 +326,20 @@ export const BlogView: React.FC = () => {
                     {post.organization && (
                       <Link
                         to={`/organization/${post.organization.slug}`}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 font-medium hover:underline"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 font-medium hover:underline"
                       >
                         <Building2 className="w-3 h-3" />
                         {post.organization.name}
                       </Link>
                     )}
                     {!post.is_public && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-600 dark:text-zinc-400 border border-slate-500/25 font-medium">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full tyyoj-glass-subtle text-slate-600 dark:text-slate-300 font-medium">
                         <Lock className="w-3 h-3" />
                         {t('blog.private_badge')}
                       </span>
                     )}
                     {isScheduled && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 font-medium">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 font-medium">
                         <Calendar className="w-3 h-3" />
                         {t('blog.scheduled_badge')}
                       </span>
@@ -364,56 +348,53 @@ export const BlogView: React.FC = () => {
                 )}
 
                 <div className="space-y-2">
-                  <h2 className="text-xl font-bold text-slate-900 dark:text-zinc-100">
+                  <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
                     <Link
                       to={`/blog/${post.slug}`}
-                      className="hover:text-rose-600 dark:hover:text-rose-400 transition"
+                      className="hover:text-pink-600 dark:hover:text-pink-300 transition"
                     >
                       {post.title}
                     </Link>
                   </h2>
 
-                  {/* Authors, publish timestamp & comment count */}
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-zinc-400">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
                     <div className="flex flex-wrap items-center gap-2">
                       {post.authors.map((a) => (
                         <Link
                           key={a.id}
                           to={`/user/${a.username}`}
-                          className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-zinc-300 hover:underline"
+                          className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200 hover:underline"
                         >
                           <UserAvatar size="xs" username={a.username} avatarUrl={a.avatar_url} />
                           <span>{a.username}</span>
                         </Link>
                       ))}
                     </div>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 tabular-nums-meta">
                       <Calendar className="w-3.5 h-3.5" />
                       {formatDateTime(post.publish_after || post.created_at)}
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 tabular-nums-meta">
                       <MessageSquare className="w-3.5 h-3.5" />
                       {t('blog.comments_count', { count: post.comment_count })}
                     </span>
                   </div>
                 </div>
 
-                {/* Summary preview */}
                 {previewMarkdown && (
-                  <div className="prose prose-sm dark:prose-invert max-w-none text-slate-700 dark:text-zinc-300">
+                  <div className="prose prose-sm dark:prose-invert max-w-none text-slate-700 dark:text-slate-300">
                     <MathMarkdown content={previewMarkdown} />
                   </div>
                 )}
 
-                {/* Tags & Read more footer */}
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-zinc-800/80">
+                <div className="pt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-900/10 dark:border-white/10">
                   <div className="flex flex-wrap gap-1.5">
                     {post.tags.map((tg) => (
                       <button
                         key={tg.slug}
                         type="button"
                         onClick={() => updateFilters(tg.slug, selectedOrg, appliedQuery)}
-                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-2.5 py-0.5 text-xs text-slate-600 dark:text-zinc-300 hover:border-rose-500/50 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-full tyyoj-glass-subtle px-2.5 py-0.5 text-xs text-slate-700 dark:text-slate-300 hover:border-pink-400/50 cursor-pointer"
                       >
                         <Tag className="w-3 h-3" />
                         {lang === 'vi' && tg.name_vi ? tg.name_vi : tg.name}
@@ -422,7 +403,7 @@ export const BlogView: React.FC = () => {
                   </div>
                   <Link
                     to={`/blog/${post.slug}`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline shrink-0"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-pink-600 dark:text-pink-300 hover:underline shrink-0"
                   >
                     <span>{t('blog.read_more')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />

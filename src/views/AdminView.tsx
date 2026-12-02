@@ -28,7 +28,6 @@ import {
   CheckCircle,
   AlertTriangle,
   Globe,
-  X,
   Image as ImageIcon,
   Award,
   Copy,
@@ -37,9 +36,12 @@ import {
   RotateCcw,
   ExternalLink,
   Cloud,
+  PanelLeftClose,
+  PanelLeftOpen,
   type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
+import { ModalShell } from '../components/ModalShell';
 import { TranslationModal } from '../components/TranslationModal';
 import { VerdictBadge } from '../components/VerdictBadge';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
@@ -228,6 +230,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     ? selectedTab
     : (allowedTabKeys[0] ?? 'overview');
   const setActiveTab = (next: TabKey) => setSelectedTab(next);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toastMsg, setToastMsg] = useState<{ text: string; isError: boolean } | null>(null);
 
   // Stats data
@@ -481,10 +484,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     });
     const d = await res.json();
     if (res.ok) {
-      showToast(d.message || `Submission ${id} queued for rejudge`);
+      showToast(d.message || `${t('admin.rejudge_ok')} #${id}`);
       loadDataForTab('submissions');
     } else {
-      showToast(d.error || 'Failed to rejudge', true);
+      showToast(d.error || t('admin.rejudge_err'), true);
     }
   };
 
@@ -495,10 +498,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     });
     const d = await res.json();
     if (res.ok) {
-      showToast(d.message || `Submission ${id} aborted`);
+      showToast(d.message || `${t('admin.abort_ok')} #${id}`);
       loadDataForTab('submissions');
     } else {
-      showToast(d.error || 'Failed to abort submission', true);
+      showToast(d.error || t('admin.abort_err'), true);
     }
   };
 
@@ -512,9 +515,9 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     });
     const d = await res.json();
     if (res.ok) {
-      showToast(d.message || `Impersonating ${targetUser}`);
+      showToast(d.message || `${t('admin.impersonate_ok')} ${targetUser}`);
     } else {
-      showToast(d.error || 'Impersonation failed', true);
+      showToast(d.error || t('admin.impersonate_err'), true);
     }
   };
 
@@ -525,10 +528,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     });
     const d = await res.json();
     if (res.ok) {
-      showToast(d.message || 'Judge status toggled');
+      showToast(d.message || t('admin.judge_toggle_ok'));
       loadDataForTab('judges');
     } else {
-      showToast(d.error || 'Failed to toggle judge', true);
+      showToast(d.error || t('admin.judge_toggle_err'), true);
     }
   };
 
@@ -581,7 +584,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
   const handleSaveJudge = async (e: React.FormEvent) => {
     e.preventDefault();
     if (judgeForm.supported_languages.length === 0) {
-      showToast('Select at least one supported language', true);
+      showToast(t('admin.judge_lang_required'), true);
       return;
     }
     setJudgeSubmitting(true);
@@ -610,11 +613,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       });
       const d = await res.json();
       if (!res.ok) {
-        showToast(d.error || 'Failed to save judge server', true);
+        showToast(d.error || t('admin.judge_save_err'), true);
         return;
       }
       setIsJudgeModalOpen(false);
-      showToast(d.message || 'Judge saved');
+      showToast(d.message || t('admin.judge_save_ok'));
       if (!isEdit && d.auth_key) {
         const jName = d.judge?.name || judgeForm.name.trim();
         setCopiedJudgeField(null);
@@ -633,7 +636,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       }
       loadDataForTab('judges');
     } catch {
-      showToast('Network error saving judge', true);
+      showToast(t('admin.judge_network_err'), true);
     } finally {
       setJudgeSubmitting(false);
     }
@@ -661,10 +664,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         container_name: d.container_name || `tyyoj-judge-${jName}`,
         container_error: d.container_error || null,
       });
-      showToast(d.message || 'Judge key rotated');
+      showToast(d.message || t('admin.judge_regen_ok'));
       loadDataForTab('judges');
     } else {
-      showToast(d.error || 'Failed to rotate judge key', true);
+      showToast(d.error || t('admin.judge_regen_err'), true);
     }
   };
 
@@ -684,7 +687,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       });
       const d = await res.json();
       if (!res.ok) {
-        showToast(d.error || 'Failed to provision judge container', true);
+        showToast(d.error || t('admin.judge_provision_err'), true);
         return;
       }
       const resolvedKey = d.auth_key || existingAuthKey || '';
@@ -701,13 +704,13 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         container_error: d.container_error || null,
       }));
       if (d.container_provisioned) {
-        showToast(d.message || 'Judge container started');
+        showToast(d.message || t('admin.judge_provision_ok'));
       } else {
-        showToast(d.container_error || d.message || 'Manual start required', true);
+        showToast(d.container_error || d.message || t('admin.judge_manual_required'), true);
       }
       loadDataForTab('judges');
     } catch {
-      showToast('Network error provisioning judge container', true);
+      showToast(t('admin.judge_provision_net_err'), true);
     } finally {
       setRetryingJudgeProvision(false);
     }
@@ -721,10 +724,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     });
     const d = await res.json();
     if (res.ok) {
-      showToast(d.message || 'Judge deleted');
+      showToast(d.message || t('admin.judge_delete_ok'));
       loadDataForTab('judges');
     } else {
-      showToast(d.error || 'Failed to delete judge', true);
+      showToast(d.error || t('admin.judge_delete_err'), true);
     }
   };
 
@@ -734,7 +737,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       setCopiedJudgeField(field);
       setTimeout(() => setCopiedJudgeField(null), 2000);
     } catch {
-      showToast('Clipboard copy failed', true);
+      showToast(t('admin.clipboard_err'), true);
     }
   };
 
@@ -745,10 +748,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     });
     const d = await res.json();
     if (res.ok) {
-      showToast(d.message || 'Ticket closed');
+      showToast(d.message || t('admin.ticket_closed_ok'));
       loadDataForTab('tickets');
     } else {
-      showToast(d.error || 'Failed to close ticket', true);
+      showToast(d.error || t('admin.ticket_close_err'), true);
     }
   };
 
@@ -762,12 +765,12 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     });
     const d = await res.json();
     if (res.ok) {
-      showToast('Reply posted');
+      showToast(t('admin.ticket_reply_ok'));
       setIsTicketReplyOpen(false);
       setReplyMessage('');
       loadDataForTab('tickets');
     } else {
-      showToast(d.error || 'Failed to reply', true);
+      showToast(d.error || t('admin.ticket_reply_err'), true);
     }
   };
 
@@ -780,9 +783,9 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     });
     const d = await res.json();
     if (res.ok) {
-      showToast(d.message || 'Configuration saved');
+      showToast(d.message || t('admin.config_save_ok'));
     } else {
-      showToast(d.error || 'Failed to save configuration', true);
+      showToast(d.error || t('admin.config_save_err'), true);
     }
   };
 
@@ -803,7 +806,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
 
   return (
     <ProtectedRoute requireAdminAccess>
-      <div className="space-y-6">
+      <div className="space-y-6 py-4">
         {/* Toast */}
         {toastMsg && (
           <div
@@ -819,72 +822,107 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         )}
 
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-zinc-800 pb-5">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 shrink-0">
+        <div className="tyyoj-glass rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="p-2.5 rounded-xl bg-pink-500/12 text-pink-600 dark:text-pink-400 border border-pink-500/25 shrink-0">
               <Shield className="w-6 h-6" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-100">{t('admin.title')}</h1>
-              <p className="text-sm text-slate-500 dark:text-zinc-400">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                {t('admin.title')}
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
                 {t('admin.subtitle')}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex flex-wrap items-center gap-1.5 pb-3 border-b border-slate-200 dark:border-zinc-800">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.key;
-            return (
+        {/* Left Glass Sidebar + Main Studio Column */}
+        <div className="flex flex-col lg:flex-row gap-6 items-start">
+          <aside
+            data-admin-sidebar="true"
+            className={`w-full shrink-0 tyyoj-glass rounded-2xl p-2.5 lg:sticky lg:top-20 transition-all ${
+              sidebarCollapsed ? 'lg:w-[74px]' : 'lg:w-64'
+            }`}
+          >
+            <div className="hidden lg:flex items-center justify-between px-2 pb-2 mb-1 border-b border-slate-900/10 dark:border-white/10">
+              {!sidebarCollapsed && (
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {t('nav.admin')}
+                </span>
+              )}
               <button
-                key={tab.key}
                 type="button"
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
-                  active
-                    ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 shadow-sm'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/60'
-                }`}
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                title={sidebarCollapsed ? t('admin.sidebar_expand') : t('admin.sidebar_collapse')}
+                aria-label={sidebarCollapsed ? t('admin.sidebar_expand') : t('admin.sidebar_collapse')}
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-900/5 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white cursor-pointer transition ml-auto"
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{tab.label}</span>
+                {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
               </button>
-            );
-          })}
-        </div>
+            </div>
 
+            <div className="flex flex-wrap lg:flex-col gap-1">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    title={tab.label}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`flex items-center gap-2.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      sidebarCollapsed ? 'lg:justify-center lg:px-0' : 'lg:w-full text-left'
+                    } ${
+                      active
+                        ? 'bg-pink-600 text-white shadow-sm'
+                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className={`truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+
+          <div className="flex-1 min-w-0 w-full space-y-6">
         {/* TAB 1: OVERVIEW & ANALYTICS */}
         {activeTab === 'overview' && stats && (
           <div className="space-y-6">
             {/* 10 KPI Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
               {[
-                { label: t('admin.kpi_users'), value: stats.kpi.users_count, icon: Users, color: 'blue' },
-                { label: t('admin.kpi_active'), value: stats.kpi.active_users_24h, icon: Clock, color: 'emerald' },
-                { label: t('admin.kpi_banned'), value: stats.kpi.banned_count, icon: Ban, color: 'rose' },
-                { label: t('admin.kpi_muted'), value: stats.kpi.muted_count, icon: VolumeX, color: 'amber' },
-                { label: t('admin.kpi_problems'), value: stats.kpi.problems_count, icon: Code2, color: 'purple' },
-                { label: t('admin.kpi_contests'), value: stats.kpi.contests_count, icon: Trophy, color: 'amber' },
-                { label: t('admin.kpi_orgs'), value: stats.kpi.organizations_count, icon: Building2, color: 'indigo' },
-                { label: t('admin.kpi_blogs'), value: stats.kpi.blogs_count, icon: Newspaper, color: 'teal' },
-                { label: t('admin.kpi_tickets'), value: stats.kpi.tickets_count, icon: HelpCircle, color: 'rose' },
-                { label: t('admin.kpi_judges'), value: stats.kpi.judges_count, icon: Server, color: 'emerald' },
+                { label: t('admin.kpi_users'), value: stats.kpi.users_count, icon: Users },
+                { label: t('admin.kpi_active'), value: stats.kpi.active_users_24h, icon: Clock },
+                { label: t('admin.kpi_banned'), value: stats.kpi.banned_count, icon: Ban },
+                { label: t('admin.kpi_muted'), value: stats.kpi.muted_count, icon: VolumeX },
+                { label: t('admin.kpi_problems'), value: stats.kpi.problems_count, icon: Code2 },
+                { label: t('admin.kpi_contests'), value: stats.kpi.contests_count, icon: Trophy },
+                { label: t('admin.kpi_orgs'), value: stats.kpi.organizations_count, icon: Building2 },
+                { label: t('admin.kpi_blogs'), value: stats.kpi.blogs_count, icon: Newspaper },
+                { label: t('admin.kpi_tickets'), value: stats.kpi.tickets_count, icon: HelpCircle },
+                { label: t('admin.kpi_judges'), value: stats.kpi.judges_count, icon: Server },
               ].map((kpi, idx) => {
                 const Icon = kpi.icon;
                 return (
                   <div
                     key={idx}
-                    className="p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center gap-3 shadow-sm"
+                    className="tyyoj-glass p-4 rounded-2xl flex items-center gap-3"
                   >
-                    <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
+                    <div className="p-2.5 rounded-xl tyyoj-glass-subtle text-pink-600 dark:text-pink-400">
                       <Icon className="w-5 h-5" />
                     </div>
-                    <div>
-                      <div className="text-xl font-bold text-slate-900 dark:text-zinc-100">{kpi.value}</div>
-                      <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">{kpi.label}</div>
+                    <div className="min-w-0">
+                      <div className="text-xl font-bold text-slate-900 dark:text-white tabular-nums-meta">
+                        {kpi.value}
+                      </div>
+                      <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                        {kpi.label}
+                      </div>
                     </div>
                   </div>
                 );
@@ -892,32 +930,31 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             </div>
 
             {/* 14-Day Activity Chart (Pure Local SVG, Zero External CDN) */}
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
+            <div className="tyyoj-glass p-5 rounded-2xl space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.activity_14d')}</h3>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400">{t('admin.activity_desc')}</p>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('admin.activity_14d')}</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{t('admin.activity_desc')}</p>
                 </div>
               </div>
 
               {stats.activity && stats.activity.length > 0 && (
                 <div className="pt-2 overflow-x-auto">
-                  <div className="h-44 min-w-[420px] flex items-end gap-2 sm:gap-3 px-2 border-b border-slate-200 dark:border-zinc-800">
+                  <div className="h-44 min-w-[420px] flex items-end gap-2 sm:gap-3 px-2 border-b border-slate-900/10 dark:border-white/10">
                     {(() => {
                       const maxVal = Math.max(...stats.activity.map((a) => a.count), 5);
                       return stats.activity.map((item, i) => {
                         const heightPct = Math.max((item.count / maxVal) * 100, 4);
                         return (
                           <div key={i} className="flex-1 min-w-0 flex flex-col items-center gap-1 group relative">
-                            {/* Tooltip */}
                             <div className="absolute -top-7 opacity-0 group-hover:opacity-100 transition px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-mono pointer-events-none whitespace-nowrap z-10">
                               {item.date}: {item.count}
                             </div>
                             <div
                               style={{ height: `${heightPct}%` }}
-                              className="w-full rounded-t-md bg-rose-500/80 hover:bg-rose-500 transition-all cursor-pointer"
+                              className="w-full rounded-t-md bg-pink-500/80 hover:bg-pink-500 transition-all cursor-pointer"
                             />
-                            <span className="text-[9px] font-mono text-slate-400 rotate-45 sm:rotate-0 mt-1 truncate">
+                            <span className="text-[9px] font-mono text-slate-500 dark:text-slate-400 rotate-45 sm:rotate-0 mt-1 truncate">
                               {item.date.slice(5)}
                             </span>
                           </div>
@@ -931,19 +968,19 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
 
             {/* Verdict Distribution Map */}
             {stats.verdicts && (
-              <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.verdict_distribution')}</h3>
+              <div className="tyyoj-glass p-5 rounded-2xl space-y-4">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('admin.verdict_distribution')}</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   {Object.entries(stats.verdicts).map(([verdict, count]) => (
-                    <div key={verdict} className="min-w-0 p-3 rounded-xl border border-slate-100 dark:border-zinc-800/80 bg-slate-50 dark:bg-zinc-950">
+                    <div key={verdict} className="min-w-0 p-3 rounded-xl tyyoj-glass-subtle">
                       <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="font-bold text-slate-700 dark:text-zinc-300">{verdict}</span>
-                        <span className="font-mono text-slate-500">{count}</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-200">{verdict}</span>
+                        <span className="font-mono text-slate-500 dark:text-slate-400 tabular-nums-meta">{count}</span>
                       </div>
-                      <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-zinc-800 overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
                         <div
                           style={{ width: `${Math.min((count / Math.max(stats.kpi.users_count * 2, 1)) * 100, 100)}%` }}
-                          className="h-full bg-rose-500 rounded-full"
+                          className="h-full bg-pink-500 rounded-full"
                         />
                       </div>
                     </div>
@@ -952,21 +989,21 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               </div>
             )}
 
-            {/* Quick Impersonation Form (Global Admin / impersonate_user only) */}
+            {/* Quick Impersonation Form */}
             {canImpersonateUsers && (
-              <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.impersonate')}</h3>
+              <div className="tyyoj-glass p-5 rounded-2xl space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('admin.impersonate')}</h3>
                 <form onSubmit={handleImpersonate} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-md">
                   <input
                     type="text"
                     value={targetUser}
                     onChange={(e) => setTargetUser(e.target.value)}
                     placeholder={t('admin.target_username_placeholder')}
-                    className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    className="tyyoj-input flex-1 min-w-0 min-h-[38px] rounded-lg px-3 text-xs"
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs whitespace-nowrap transition cursor-pointer"
+                    className="tyyoj-btn-primary px-4 min-h-[38px] rounded-lg font-semibold text-xs whitespace-nowrap transition cursor-pointer"
                   >
                     {t('admin.impersonate')}
                   </button>
@@ -995,11 +1032,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             ) : (
               <>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.problems')}</h2>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('admin.problems')}</h2>
                   {canCreateAdminProblemFlag && (
                     <button
                       onClick={() => setProblemEditorState({ open: true, editCode: null })}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+                      className="tyyoj-btn-primary flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold transition cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>{t('admin.add_problem')}</span>
@@ -1007,10 +1044,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                <div className="tyyoj-glass rounded-2xl overflow-hidden">
                   <div className="w-full overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+                      <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
                         <tr>
                           <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_code')}</th>
                           <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
@@ -1021,30 +1058,32 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                      <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                         {problems.map((p) => (
-                          <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                            <td className="py-3 px-4 font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">{p.code}</td>
-                            <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">
+                          <tr key={p.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                            <td className="py-3 px-4 font-mono font-bold text-pink-600 dark:text-pink-400 whitespace-nowrap">{p.code}</td>
+                            <td className="py-3 px-4 font-medium text-slate-900 dark:text-white">
                               <div>{p.name}</div>
                               {p.problem_group && (
-                                <span className="text-[10px] font-mono text-slate-400">{p.problem_group}</span>
+                                <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">{p.problem_group}</span>
                               )}
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap">
                               <DifficultyRatingBadge rating={p.difficulty_rating ?? 800} size="sm" />
                             </td>
-                            <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{p.time_limit ?? 0}s / {Math.ceil((p.memory_limit ?? 0) / 1024)}MB</td>
-                            <td className="py-3 px-4 font-mono whitespace-nowrap">{p.points}</td>
+                            <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums-meta">
+                              {p.time_limit ?? 0}s / {Math.ceil((p.memory_limit ?? 0) / 1024)}MB
+                            </td>
+                            <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">{p.points}</td>
                             <td className="py-3 px-4 whitespace-nowrap">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.is_public ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}`}>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.is_public ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'}`}>
                                 {p.is_public ? t('admin.status_public') : t('admin.status_private')}
                               </span>
                             </td>
                           <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                             <Link
                               to={`/admin/problems/${p.code}/data`}
-                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] align-middle transition"
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] align-middle transition"
                               title={t('admin.edit_data')}
                             >
                               <Database className="w-3.5 h-3.5" />
@@ -1052,33 +1091,33 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                             </Link>
                             <button
                               onClick={() => setProblemEditorState({ open: true, editCode: p.code })}
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
-                              title="Edit Problem (wpadmin)"
+                              className="tyyoj-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                              title={t('admin.title_edit_problem')}
                             >
                               <Edit className="w-3.5 h-3.5 text-amber-500" />
                             </button>
                             <button
                               onClick={() => setTranslationEntity({ type: 'problem', id: p.code })}
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 cursor-pointer"
-                              title="Manage Translations"
+                              className="tyyoj-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                              title={t('admin.title_translations')}
                             >
-                              <Globe className="w-3.5 h-3.5 text-blue-500" />
+                              <Globe className="w-3.5 h-3.5 text-sky-500" />
                             </button>
                             {canDeleteAdminProblemFlag && (
                               <button
                                 onClick={async () => {
-                                  if (!confirm(`Delete problem ${p.code}?`)) return;
+                                  if (!confirm(`${t('admin.confirm_delete_problem')} ${p.code}?`)) return;
                                   const res = await fetch(`/api/v2/admin/problem/${p.code}`, {
                                     method: 'DELETE',
                                     headers: getHeaders(),
                                   });
                                   if (res.ok) {
-                                    showToast(`Problem ${p.code} deleted`);
+                                    showToast(`${t('admin.deleted_problem_ok')} ${p.code}`);
                                     loadDataForTab('problems');
                                   }
                                 }}
-                                className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 cursor-pointer"
-                                title="Delete Problem"
+                                className="p-1.5 rounded-lg border border-rose-500/30 hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                title={t('admin.title_delete_problem')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1117,7 +1156,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   }
                 }}
                 onDeleted={(deletedKey) => {
-                  showToast(`Contest ${deletedKey} moved to deleted`);
+                  showToast(`${t('admin.moved_contest_deleted')}: ${deletedKey}`);
                   setContestEditorState({ open: false, editKey: null });
                   loadDataForTab('contests');
                 }}
@@ -1126,7 +1165,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.contests')}</h2>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('admin.contests')}</h2>
                   <div className="flex flex-wrap items-center gap-2">
                     {canCreateAdminContestFlag && (
                       <button
@@ -1138,13 +1177,13 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           });
                           const d = await res.json();
                           if (res.ok) {
-                            showToast(`Recovered ${d.recovered_count ?? 0} deleted contest(s)`);
+                            showToast(`${t('admin.recovered_contests_ok')}: ${d.recovered_count ?? 0}`);
                             loadDataForTab('contests');
                           } else {
-                            showToast(d.error || 'Failed to recover deleted contests', true);
+                            showToast(d.error || t('admin.recover_contests_err'), true);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                        className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-emerald-500" />
                         <span>{t('admin.recover_contests')}</span>
@@ -1159,12 +1198,12 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           });
                           const d = await res.json();
                           if (res.ok) {
-                            showToast(d.message || 'Recalculated ratings for all ratable contests');
+                            showToast(d.message || t('admin.rate_all_ok'));
                           } else {
-                            showToast(d.error || 'Failed to rate contests', true);
+                            showToast(d.error || t('admin.rate_all_err'), true);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg border border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300 text-xs font-bold cursor-pointer whitespace-nowrap"
                       >
                         <Award className="w-3.5 h-3.5" />
                         <span>{t('admin.rate_all_contests')}</span>
@@ -1173,7 +1212,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     {canCreateAdminContestFlag && (
                       <button
                         onClick={() => setContestEditorState({ open: true, editKey: null })}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer whitespace-nowrap"
+                        className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>{t('admin.add_contest')}</span>
@@ -1183,32 +1222,32 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 </div>
 
                 {/* Filters Bar */}
-                <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                <div className="tyyoj-glass flex flex-wrap items-center gap-2 p-3 rounded-2xl">
                   <input
                     type="text"
                     value={contestSearch}
                     onChange={(e) => setContestSearch(e.target.value)}
-                    placeholder="Filter by key or title..."
-                    className="flex-1 min-w-[180px] rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                    placeholder={t('admin.contest_search_ph')}
+                    className="tyyoj-input flex-1 min-w-[180px] min-h-[38px] rounded-lg px-3 text-xs"
                   />
                   <select
                     value={contestMonth}
                     onChange={(e) => setContestMonth(e.target.value)}
-                    className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs"
+                    className="tyyoj-select min-h-[38px] rounded-lg px-2.5 text-xs"
                   >
-                    <option value="">All months</option>
+                    <option value="">{t('admin.all_months')}</option>
                     {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                       <option key={m} value={String(m)}>
-                        Month {m}
+                        {t('admin.month_prefix')} {m}
                       </option>
                     ))}
                   </select>
                   <select
                     value={contestYear}
                     onChange={(e) => setContestYear(e.target.value)}
-                    className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs"
+                    className="tyyoj-select min-h-[38px] rounded-lg px-2.5 text-xs"
                   >
-                    <option value="">All years</option>
+                    <option value="">{t('admin.all_years')}</option>
                     {['2024', '2025', '2026', '2027'].map((y) => (
                       <option key={y} value={y}>
                         {y}
@@ -1220,15 +1259,16 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       type="checkbox"
                       checked={showDeletedContests}
                       onChange={(e) => setShowDeletedContests(e.target.checked)}
+                      className="accent-pink-600"
                     />
                     <span>{t('admin.show_deleted')}</span>
                   </label>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                <div className="tyyoj-glass rounded-2xl overflow-hidden">
                   <div className="w-full overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+                      <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
                         <tr>
                           <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_key')}</th>
                           <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
@@ -1238,11 +1278,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                      <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                         {contests.map((c) => (
                           <tr
                             key={c.id}
-                            className={`hover:bg-slate-50 dark:hover:bg-zinc-800/40 ${c.deleted_at ? 'opacity-60' : ''}`}
+                            className={`hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03] ${c.deleted_at ? 'opacity-60' : ''}`}
                           >
                             <td className="py-3 px-4 font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                               <Link to={`/contest/${c.key}`} className="hover:underline inline-flex items-center gap-1">
@@ -1250,13 +1290,13 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                                 <ExternalLink className="w-3 h-3 opacity-60" />
                               </Link>
                             </td>
-                            <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">
+                            <td className="py-3 px-4 font-medium text-slate-900 dark:text-white">
                               {c.name}
-                              <div className="text-[10px] font-mono text-slate-400">
-                                {c.problem_count ?? 0} probs • {c.participant_count ?? 0} users
+                              <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums-meta">
+                                {c.problem_count ?? 0} {t('admin.probs_short')} • {c.participant_count ?? 0} {t('admin.users_short')}
                               </div>
                             </td>
-                            <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
+                            <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums-meta">
                               {(c.start_time || '').slice(0, 10)} → {(c.end_time || '').slice(0, 10)}
                             </td>
                             <td className="py-3 px-4 font-mono uppercase whitespace-nowrap">
@@ -1264,26 +1304,26 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                             </td>
                             <td className="py-3 px-4 space-x-1 whitespace-nowrap">
                               {c.is_public ? (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-600 font-semibold">
-                                  Public
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-semibold">
+                                  {t('admin.flag_public')}
                                 </span>
                               ) : (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-200 dark:bg-zinc-800 text-slate-500 font-semibold">
-                                  Hidden
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-semibold">
+                                  {t('admin.flag_hidden')}
                                 </span>
                               )}
                               {c.is_rated && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-600 font-semibold">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-sky-500/12 text-sky-700 dark:text-sky-300 font-semibold">
                                   {t('admin.flag_rated')}
                                 </span>
                               )}
                               {c.is_frozen && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/10 text-indigo-600 font-semibold">
-                                  Frozen
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 font-semibold">
+                                  {t('admin.flag_frozen')}
                                 </span>
                               )}
                               {c.deleted_at && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/10 text-rose-600 font-semibold">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/12 text-rose-600 dark:text-rose-400 font-semibold">
                                   {t('admin.deleted_badge')}
                                 </span>
                               )}
@@ -1293,8 +1333,8 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                                 <>
                                   <button
                                     onClick={() => setContestEditorState({ open: true, editKey: c.key })}
-                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
-                                    title="Edit Contest"
+                                    className="tyyoj-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                                    title={t('admin.title_edit_contest')}
                                   >
                                     <Edit className="w-3.5 h-3.5 text-amber-500" />
                                   </button>
@@ -1307,14 +1347,14 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                                       });
                                       const d = await res.json();
                                       if (res.ok) {
-                                        showToast(d.message || `Cloned ${c.key}`);
+                                        showToast(d.message || `${t('admin.cloned_ok')} ${c.key}`);
                                         loadDataForTab('contests');
                                       } else {
-                                        showToast(d.error || 'Clone failed', true);
+                                        showToast(d.error || t('admin.clone_err'), true);
                                       }
                                     }}
-                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
-                                    title="Clone Contest"
+                                    className="tyyoj-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                                    title={t('admin.title_clone_contest')}
                                   >
                                     <Copy className="w-3.5 h-3.5" />
                                   </button>
@@ -1327,38 +1367,38 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                                         });
                                         const d = await res.json();
                                         if (res.ok) {
-                                          showToast(d.message || `Rated ${c.key}`);
+                                          showToast(d.message || `${t('admin.rated_ok')} ${c.key}`);
                                         } else {
-                                          showToast(d.error || 'Rating failed', true);
+                                          showToast(d.error || t('admin.rate_err'), true);
                                         }
                                       }}
-                                      className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-blue-500 cursor-pointer"
-                                      title="Recalculate Rating"
+                                      className="tyyoj-btn-secondary p-1.5 rounded-lg text-sky-500 cursor-pointer"
+                                      title={t('admin.title_rate_contest')}
                                     >
                                       <Award className="w-3.5 h-3.5" />
                                     </button>
                                   )}
                                   <button
                                     onClick={() => setTranslationEntity({ type: 'contest', id: c.key })}
-                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 cursor-pointer"
-                                    title="Manage Translations"
+                                    className="tyyoj-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                                    title={t('admin.title_translations')}
                                   >
-                                    <Globe className="w-3.5 h-3.5 text-blue-500" />
+                                    <Globe className="w-3.5 h-3.5 text-sky-500" />
                                   </button>
                                   <button
                                     onClick={async () => {
-                                      if (!confirm(`Delete contest ${c.key}?`)) return;
+                                      if (!confirm(`${t('admin.confirm_delete_contest')} ${c.key}?`)) return;
                                       const res = await fetch(`/api/v2/admin/contests/${c.key}`, {
                                         method: 'DELETE',
                                         headers: getHeaders(),
                                       });
                                       if (res.ok) {
-                                        showToast(`Contest ${c.key} deleted`);
+                                        showToast(`${t('admin.deleted_contest_ok')} ${c.key}`);
                                         loadDataForTab('contests');
                                       }
                                     }}
-                                    className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 cursor-pointer"
-                                    title="Delete Contest"
+                                    className="p-1.5 rounded-lg border border-rose-500/30 hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                    title={t('admin.title_delete_contest')}
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1372,13 +1412,13 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                                       body: JSON.stringify({ ids: [c.id] }),
                                     });
                                     if (res.ok) {
-                                      showToast(`Recovered ${c.key}`);
+                                      showToast(`${t('admin.recovered_single_ok')} ${c.key}`);
                                       loadDataForTab('contests');
                                     }
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer"
                                 >
-                                  Recover
+                                  {t('admin.recover_btn')}
                                 </button>
                               )}
                             </td>
@@ -1414,7 +1454,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   }
                 }}
                 onDeleted={(deletedSlug) => {
-                  showToast(`Organization ${deletedSlug} deleted`);
+                  showToast(`${t('admin.deleted_org_ok')} ${deletedSlug}`);
                   setOrgEditorState({ open: false, editSlug: null });
                   loadDataForTab('organizations');
                 }}
@@ -1425,20 +1465,20 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             ) : (
               <>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.organizations')}</h2>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('admin.organizations')}</h2>
                   <button
                     onClick={() => setOrgEditorState({ open: true, editSlug: null })}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+                    className="tyyoj-btn-primary flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t('admin.add_org')}</span>
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                <div className="tyyoj-glass rounded-2xl overflow-hidden">
                   <div className="w-full overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+                    <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
                       <tr>
                         <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_slug')}</th>
                         <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
@@ -1447,31 +1487,31 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                         <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                    <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                       {organizations.map((o) => (
-                        <tr key={o.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                        <tr key={o.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
                           <td className="py-3 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
                             <Link to={`/organization/${o.slug}`} className="hover:underline">
                               {o.slug}
                             </Link>
                             {o.short_name && (
-                              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-500/10 text-[10px]">
+                              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-500/12 text-[10px]">
                                 {o.short_name}
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">{o.name}</td>
-                          <td className="py-3 px-4 font-mono whitespace-nowrap">
+                          <td className="py-3 px-4 font-medium text-slate-900 dark:text-white">{o.name}</td>
+                          <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">
                             {o.member_count}
                             {o.max_size ? ` / ${o.max_size}` : ''}
                           </td>
-                          <td className="py-3 px-4 font-mono text-slate-500 space-x-1.5 whitespace-nowrap">
+                          <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 space-x-1.5 whitespace-nowrap tabular-nums-meta">
                             <span>{Number(o.paid_credit ?? 0) - Number(o.current_consumed_credit ?? 0)} cr</span>
-                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${o.is_open ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}`}>
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${o.is_open ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'}`}>
                               {o.is_open ? t('orgs.open_badge') : t('orgs.approval_badge')}
                             </span>
                             {o.is_unlisted && (
-                              <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 text-[10px] font-bold">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-900/5 dark:bg-white/10 text-[10px] font-bold">
                                 {t('orgs.unlisted_badge')}
                               </span>
                             )}
@@ -1479,31 +1519,31 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                             <button
                               onClick={() => setOrgEditorState({ open: true, editSlug: o.slug })}
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
-                              title="Edit Organization"
+                              className="tyyoj-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                              title={t('admin.title_edit_org')}
                             >
                               <Edit className="w-3.5 h-3.5 text-amber-500" />
                             </button>
                             <button
                               onClick={() => setTranslationEntity({ type: 'organization', id: o.slug })}
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 cursor-pointer"
-                              title="Manage Translations"
+                              className="tyyoj-btn-secondary p-1.5 rounded-lg cursor-pointer"
+                              title={t('admin.title_translations')}
                             >
-                              <Globe className="w-3.5 h-3.5 text-blue-500" />
+                              <Globe className="w-3.5 h-3.5 text-sky-500" />
                             </button>
                             <button
                               onClick={async () => {
-                                if (!confirm(`Delete org ${o.slug}?`)) return;
+                                if (!confirm(`${t('admin.confirm_delete_org')} ${o.slug}?`)) return;
                                 const res = await fetch(`/api/v2/admin/organizations/${o.slug}`, {
                                   method: 'DELETE',
                                   headers: getHeaders(),
                                 });
                                 if (res.ok) {
-                                  showToast(`Organization ${o.slug} deleted`);
+                                  showToast(`${t('admin.deleted_org_ok')} ${o.slug}`);
                                   loadDataForTab('organizations');
                                 }
                               }}
-                              className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 cursor-pointer"
+                              className="p-1.5 rounded-lg border border-rose-500/30 hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1522,7 +1562,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* TAB 5: BLOGS CRUD */}
         {activeTab === 'blogs' && (
           <div className="space-y-4">
-            <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500 dark:text-zinc-400">Loading…</div>}>
+            <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t('common.loading')}</div>}>
               <AdminBlogPanel
                 token={token}
                 currentUsername={user?.username}
@@ -1535,11 +1575,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* TAB 6: SUBMISSIONS MODERATION */}
         {activeTab === 'submissions' && (
           <div className="space-y-4">
-            <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.submissions')}</h2>
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('admin.submissions')}</h2>
+            <div className="tyyoj-glass rounded-2xl overflow-hidden">
               <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+                <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
                   <tr>
                     <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_id')}</th>
                     <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_user')}</th>
@@ -1551,23 +1591,23 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                <tbody className="divide-y divide-slate-900/10 dark:divide-white/10 tabular-nums-meta">
                   {submissions.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-500 whitespace-nowrap">#{s.id}</td>
-                      <td className="py-3 px-4 font-semibold text-slate-800 dark:text-zinc-200 whitespace-nowrap">{s.username}</td>
-                      <td className="py-3 px-4 font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">{s.problem_code}</td>
+                    <tr key={s.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                      <td className="py-3 px-4 font-mono font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">#{s.id}</td>
+                      <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">{s.username}</td>
+                      <td className="py-3 px-4 font-mono text-pink-600 dark:text-pink-400 whitespace-nowrap">{s.problem_code}</td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{s.language}</td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <VerdictBadge verdict={s.verdict} variant="rounded" />
                       </td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{s.points}</td>
-                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{(s.time_taken ?? 0).toFixed(2)}s | {s.memory_taken ?? 0}KB</td>
+                      <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{(s.time_taken ?? 0).toFixed(2)}s | {s.memory_taken ?? 0}KB</td>
                       <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                         {canRejudgeSubFlag && (
                           <button
                             onClick={() => handleRejudge(s.id)}
-                            className="px-2 py-1 rounded bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-[11px] font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
+                            className="tyyoj-btn-secondary px-2.5 py-1 rounded text-[11px] font-semibold transition cursor-pointer"
                           >
                             {t('admin.rejudge')}
                           </button>
@@ -1575,7 +1615,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                         {canAbortSubFlag && (
                           <button
                             onClick={() => handleAbort(s.id)}
-                            className="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-600 transition cursor-pointer"
+                            className="px-2.5 py-1 rounded bg-rose-500/12 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-600 dark:text-rose-400 transition cursor-pointer"
                           >
                             {t('admin.abort')}
                           </button>
@@ -1609,21 +1649,21 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {activeTab === 'judges' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.judges')}</h2>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('admin.judges')}</h2>
               <button
                 type="button"
                 onClick={openCreateJudgeModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-xs transition whitespace-nowrap shrink-0 cursor-pointer"
+                className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t('admin.create_judge_btn')}</span>
               </button>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+            <div className="tyyoj-glass rounded-2xl overflow-hidden">
               <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+                <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
                   <tr>
                     <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
                     <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_status')}</th>
@@ -1634,24 +1674,24 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                   {judges.map((j) => (
-                    <tr key={j.id || j.name} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                    <tr key={j.id || j.name} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-mono font-bold text-slate-900 dark:text-zinc-100">{j.name}</div>
+                        <div className="font-mono font-bold text-slate-900 dark:text-white">{j.name}</div>
                         {j.description && (
-                          <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[220px]">
+                          <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate max-w-[220px]">
                             {j.description}
                           </div>
                         )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${j.online ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-slate-500'}`}>
-                            {j.online ? 'Online' : 'Offline'}
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${j.online ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300'}`}>
+                            {j.online ? t('admin.online') : t('admin.offline')}
                           </span>
                           {j.is_blocked && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/12 text-rose-600 dark:text-rose-400">
                               {t('admin.blocked_badge')}
                             </span>
                           )}
@@ -1662,16 +1702,16 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           {(j.languages || []).map((lang) => (
                             <span
                               key={lang}
-                              className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 font-mono text-[10px] font-semibold"
+                              className="px-1.5 py-0.5 rounded tyyoj-glass-subtle font-mono text-[10px] font-semibold"
                             >
                               {lang}
                             </span>
                           ))}
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap">{j.load}</td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap">{j.ping_ms}ms</td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap">{j.grading_slots}</td>
+                      <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">{j.load}</td>
+                      <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">{j.ping_ms}ms</td>
+                      <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">{j.grading_slots}</td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           {j.id && (
@@ -1679,7 +1719,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                               type="button"
                               onClick={() => openEditJudgeModal(j)}
                               title={t('admin.judge_edit_btn')}
-                              className="p-1.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+                              className="tyyoj-btn-secondary p-1.5 rounded transition cursor-pointer"
                             >
                               <Edit className="w-3.5 h-3.5" />
                             </button>
@@ -1688,7 +1728,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                             type="button"
                             onClick={() => handleToggleBlockJudge(j.name)}
                             className={`px-2 py-1 rounded text-[11px] font-semibold transition cursor-pointer ${
-                              j.is_blocked ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'
+                              j.is_blocked ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
                             }`}
                           >
                             {j.is_blocked ? t('admin.unblock_judge') : t('admin.block_judge')}
@@ -1699,7 +1739,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                               onClick={() => handleProvisionJudgeContainer(j.id, j.name)}
                               disabled={retryingJudgeProvision}
                               title={t('admin.judge_provision_btn')}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50 transition cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 transition cursor-pointer"
                             >
                               <RotateCcw className="w-3 h-3" />
                               <span className="hidden xl:inline">{t('admin.judge_provision_btn')}</span>
@@ -1710,7 +1750,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                               type="button"
                               onClick={() => handleRegenerateJudgeKey(j)}
                               title={t('admin.judge_regen_key')}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 transition cursor-pointer"
                             >
                               <KeyRound className="w-3 h-3" />
                               <span className="hidden xl:inline">{t('admin.judge_regen_key')}</span>
@@ -1721,7 +1761,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                               type="button"
                               onClick={() => handleDeleteJudge(j)}
                               title={t('admin.judge_delete')}
-                              className="p-1.5 rounded bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition cursor-pointer"
+                              className="p-1.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1737,11 +1777,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
 
             {/* Languages Table */}
             <div className="pt-4 space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.runtimes_title')}</h3>
-              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('admin.runtimes_title')}</h3>
+              <div className="tyyoj-glass rounded-2xl overflow-hidden">
                 <div className="w-full overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+                  <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
                     <tr>
                       <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_key')}</th>
                       <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
@@ -1750,14 +1790,14 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_ace_mode')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                     {languages.map((l) => (
-                      <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                        <td className="py-2.5 px-4 font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">{l.key}</td>
-                        <td className="py-2.5 px-4 font-medium text-slate-800 dark:text-zinc-200 whitespace-nowrap">{l.name}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-500 whitespace-nowrap">{l.short_name}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-500 whitespace-nowrap">{l.common_name}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-400 whitespace-nowrap">{l.ace_mode}</td>
+                      <tr key={l.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                        <td className="py-2.5 px-4 font-mono font-bold text-pink-600 dark:text-pink-400 whitespace-nowrap">{l.key}</td>
+                        <td className="py-2.5 px-4 font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">{l.name}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">{l.short_name}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">{l.common_name}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{l.ace_mode}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1773,11 +1813,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
           <div className="space-y-6">
             {/* Tickets */}
             <div className="space-y-4">
-              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.support_tickets')}</h2>
-              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('admin.support_tickets')}</h2>
+              <div className="tyyoj-glass rounded-2xl overflow-hidden">
                 <div className="w-full overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+                  <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
                     <tr>
                       <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_id')}</th>
                       <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_user')}</th>
@@ -1787,18 +1827,18 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                     {tickets.map((tItem) => (
-                      <tr key={tItem.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                        <td className="py-3 px-4 font-mono font-bold text-slate-500 whitespace-nowrap">#{tItem.id}</td>
-                        <td className="py-3 px-4 font-semibold text-slate-800 dark:text-zinc-200 whitespace-nowrap">{tItem.username}</td>
-                        <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">{tItem.title}</td>
+                      <tr key={tItem.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                        <td className="py-3 px-4 font-mono font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">#{tItem.id}</td>
+                        <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">{tItem.username}</td>
+                        <td className="py-3 px-4 font-medium text-slate-900 dark:text-white">{tItem.title}</td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${tItem.status === 'open' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-slate-500'}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${tItem.status === 'open' ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-slate-900/5 dark:bg-white/10 text-slate-500 dark:text-slate-400'}`}>
                             {tItem.status}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono whitespace-nowrap">{tItem.message_count}</td>
+                        <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">{tItem.message_count}</td>
                         <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                           <button
                             onClick={() => {
@@ -1806,14 +1846,14 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                               setReplyMessage('');
                               setIsTicketReplyOpen(true);
                             }}
-                            className="px-2 py-1 rounded bg-blue-500/10 text-blue-600 text-[11px] font-semibold hover:bg-blue-500/20 transition cursor-pointer"
+                            className="px-2.5 py-1 rounded bg-sky-500/12 text-sky-700 dark:text-sky-300 text-[11px] font-semibold hover:bg-sky-500/20 transition cursor-pointer"
                           >
                             {t('admin.reply_ticket')}
                           </button>
                           {tItem.status === 'open' && (
                             <button
                               onClick={() => handleCloseTicket(tItem.id)}
-                              className="px-2 py-1 rounded bg-slate-100 dark:bg-zinc-800 text-[11px] font-semibold hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 transition cursor-pointer"
+                              className="tyyoj-btn-secondary px-2.5 py-1 rounded text-[11px] font-semibold transition cursor-pointer"
                             >
                               {t('admin.close_ticket')}
                             </button>
@@ -1829,63 +1869,63 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
 
             {/* Site Configuration (Global Admin only) */}
             {isAdminGlobal && (
-              <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('admin.site_config')}</h3>
+              <div className="tyyoj-glass p-5 rounded-2xl space-y-4">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('admin.site_config')}</h3>
               <form onSubmit={handleSaveConfig} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">{t('admin.site_title_label')}</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admin.site_title_label')}</label>
                   <input
                     type="text"
                     value={siteConfig.site_name}
                     onChange={(e) => setSiteConfig({ ...siteConfig, site_name: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">{t('admin.site_code_label')}</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admin.site_code_label')}</label>
                   <input
                     type="text"
                     value={siteConfig.site_code}
                     onChange={(e) => setSiteConfig({ ...siteConfig, site_code: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">{t('admin.default_tl_label')}</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admin.default_tl_label')}</label>
                   <input
                     type="number"
                     step="0.1"
                     value={siteConfig.default_time_limit}
                     onChange={(e) => setSiteConfig({ ...siteConfig, default_time_limit: parseFloat(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">{t('admin.default_ml_label')}</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admin.default_ml_label')}</label>
                   <input
                     type="number"
                     value={siteConfig.default_memory_limit}
                     onChange={(e) => setSiteConfig({ ...siteConfig, default_memory_limit: parseInt(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-6 md:col-span-2 pt-2">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={siteConfig.registration_open}
                       onChange={(e) => setSiteConfig({ ...siteConfig, registration_open: e.target.checked })}
-                      className="rounded accent-rose-600"
+                      className="rounded accent-pink-600"
                     />
                     <span>{t('admin.allow_registration')}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={siteConfig.submissions_open}
                       onChange={(e) => setSiteConfig({ ...siteConfig, submissions_open: e.target.checked })}
-                      className="rounded accent-rose-600"
+                      className="rounded accent-pink-600"
                     />
                     <span>{t('admin.allow_submissions')}</span>
                   </label>
@@ -1894,7 +1934,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 <div className="md:col-span-2 pt-2">
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md shadow-rose-600/20 transition cursor-pointer"
+                    className="tyyoj-btn-primary px-5 min-h-[38px] rounded-lg font-semibold text-xs transition cursor-pointer"
                   >
                     {t('admin.save_config')}
                   </button>
@@ -1911,230 +1951,212 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {activeTab === 'cloudflared' && user?.admin_tier === 'owner' && (
           <AdminCloudflaredPanel token={token || ''} onToast={showToast} />
         )}
+          </div>
+        </div>
 
         {/* MODAL: REPLY TICKET */}
-        {isTicketReplyOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-md max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.reply_modal_title')} #{selectedTicketId}</h3>
-                <button onClick={() => setIsTicketReplyOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <form onSubmit={handleReplyTicket} className="space-y-3">
-                <textarea
-                  rows={4}
-                  required
-                  value={replyMessage}
-                  onChange={(e) => setReplyMessage(e.target.value)}
-                  placeholder={t('admin.reply_placeholder')}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-xs"
-                />
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsTicketReplyOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
-                  >
-                    {t('admin.cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    {t('admin.send_reply')}
-                  </button>
-                </div>
-              </form>
+        <ModalShell
+          isOpen={isTicketReplyOpen}
+          onClose={() => setIsTicketReplyOpen(false)}
+          icon={<HelpCircle className="w-4 h-4 text-sky-500" />}
+          title={`${t('admin.reply_modal_title')} #${selectedTicketId ?? ''}`}
+          maxWidthClass="max-w-md"
+        >
+          <form onSubmit={handleReplyTicket} className="p-6 space-y-4">
+            <textarea
+              rows={4}
+              required
+              value={replyMessage}
+              onChange={(e) => setReplyMessage(e.target.value)}
+              placeholder={t('admin.reply_placeholder')}
+              className="tyyoj-textarea w-full rounded-lg p-3 text-xs"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsTicketReplyOpen(false)}
+                className="tyyoj-btn-secondary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {t('admin.cancel')}
+              </button>
+              <button
+                type="submit"
+                className="tyyoj-btn-primary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {t('admin.send_reply')}
+              </button>
             </div>
-          </div>
-        )}
+          </form>
+        </ModalShell>
 
         {/* Judge Create / Edit Modal */}
-        {isJudgeModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-xl space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-3">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                  <Server className="w-4 h-4 text-rose-500" />
-                  <span>{editingJudge ? t('admin.edit_judge_title') : t('admin.create_judge_btn')}</span>
-                </h3>
+        <ModalShell
+          isOpen={isJudgeModalOpen}
+          onClose={() => setIsJudgeModalOpen(false)}
+          icon={<Server className="w-4 h-4 text-pink-500" />}
+          title={editingJudge ? t('admin.edit_judge_title') : t('admin.create_judge_btn')}
+          maxWidthClass="max-w-lg"
+        >
+          <form onSubmit={handleSaveJudge} className="p-6 max-h-[82vh] overflow-y-auto space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                {t('admin.judge_name_label')}
+              </label>
+              <input
+                type="text"
+                required
+                disabled={Boolean(editingJudge)}
+                pattern="[A-Za-z0-9_-]{3,64}"
+                value={judgeForm.name}
+                onChange={(e) => setJudgeForm({ ...judgeForm, name: e.target.value })}
+                placeholder="tyyoj-judge-2"
+                className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono disabled:opacity-60"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                {t('admin.judge_desc_label')}
+              </label>
+              <input
+                type="text"
+                value={judgeForm.description}
+                onChange={(e) => setJudgeForm({ ...judgeForm, description: e.target.value })}
+                placeholder={t('admin.judge_desc_label')}
+                className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('admin.judge_slots_label')}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={64}
+                  value={judgeForm.grading_slots}
+                  onChange={(e) => setJudgeForm({ ...judgeForm, grading_slots: Number(e.target.value) || 2 })}
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+                />
+              </div>
+              <div className="flex items-end pb-1.5">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={judgeForm.start_enabled}
+                    onChange={(e) => setJudgeForm({ ...judgeForm, start_enabled: e.target.checked })}
+                    className="rounded accent-pink-600"
+                  />
+                  <span>{t('admin.judge_start_enabled')}</span>
+                </label>
+              </div>
+            </div>
+
+            {!editingJudge && (
+              <div className="tyyoj-glass-subtle rounded-xl px-3.5 py-2.5">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={judgeForm.auto_start_container}
+                    onChange={(e) =>
+                      setJudgeForm({ ...judgeForm, auto_start_container: e.target.checked })
+                    }
+                    className="rounded accent-pink-600"
+                  />
+                  <span>{t('admin.judge_auto_start_container')}</span>
+                </label>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {t('admin.judge_langs_label')}
+                </label>
                 <button
                   type="button"
-                  onClick={() => setIsJudgeModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+                  onClick={() =>
+                    setJudgeForm({ ...judgeForm, supported_languages: [...JUDGE_LANGUAGE_OPTIONS] })
+                  }
+                  className="text-[11px] font-semibold text-pink-600 dark:text-pink-400 hover:underline cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  {t('admin.judge_select_all')}
                 </button>
               </div>
-
-              <form onSubmit={handleSaveJudge} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-                    {t('admin.judge_name_label')}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    disabled={Boolean(editingJudge)}
-                    pattern="[A-Za-z0-9_-]{3,64}"
-                    value={judgeForm.name}
-                    onChange={(e) => setJudgeForm({ ...judgeForm, name: e.target.value })}
-                    placeholder="tyyoj-judge-2"
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100 disabled:opacity-60"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-                    {t('admin.judge_desc_label')}
-                  </label>
-                  <input
-                    type="text"
-                    value={judgeForm.description}
-                    onChange={(e) => setJudgeForm({ ...judgeForm, description: e.target.value })}
-                    placeholder="Worker node description..."
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
-                      {t('admin.judge_slots_label')}
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={64}
-                      value={judgeForm.grading_slots}
-                      onChange={(e) => setJudgeForm({ ...judgeForm, grading_slots: Number(e.target.value) || 2 })}
-                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
-                    />
-                  </div>
-                  <div className="flex items-end pb-1.5">
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={judgeForm.start_enabled}
-                        onChange={(e) => setJudgeForm({ ...judgeForm, start_enabled: e.target.checked })}
-                        className="rounded accent-rose-600"
-                      />
-                      <span>{t('admin.judge_start_enabled')}</span>
-                    </label>
-                  </div>
-                </div>
-
-                {!editingJudge && (
-                  <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5">
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={judgeForm.auto_start_container}
-                        onChange={(e) =>
-                          setJudgeForm({ ...judgeForm, auto_start_container: e.target.checked })
-                        }
-                        className="rounded accent-rose-600"
-                      />
-                      <span>{t('admin.judge_auto_start_container')}</span>
-                    </label>
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                      {t('admin.judge_langs_label')}
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setJudgeForm({ ...judgeForm, supported_languages: [...JUDGE_LANGUAGE_OPTIONS] })
-                      }
-                      className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+              <div className="grid grid-cols-3 gap-2">
+                {JUDGE_LANGUAGE_OPTIONS.map((lk) => {
+                  const checked = judgeForm.supported_languages.includes(lk);
+                  return (
+                    <label
+                      key={lk}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-mono cursor-pointer transition ${
+                        checked
+                          ? 'border-pink-500/50 bg-pink-500/12 text-pink-600 dark:text-pink-300 font-bold'
+                          : 'border-slate-900/10 dark:border-white/10 text-slate-600 dark:text-slate-300'
+                      }`}
                     >
-                      {t('admin.judge_select_all')}
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {JUDGE_LANGUAGE_OPTIONS.map((lk) => {
-                      const checked = judgeForm.supported_languages.includes(lk);
-                      return (
-                        <label
-                          key={lk}
-                          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-mono cursor-pointer transition ${
-                            checked
-                              ? 'border-rose-500/50 bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold'
-                              : 'border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleJudgeLang(lk)}
-                            className="rounded accent-rose-600"
-                          />
-                          <span>{lk}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-zinc-800">
-                  <button
-                    type="button"
-                    disabled={judgeSubmitting}
-                    onClick={() => setIsJudgeModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
-                  >
-                    {t('admin.cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={judgeSubmitting}
-                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
-                  >
-                    {t('admin.judge_save_btn')}
-                  </button>
-                </div>
-              </form>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleJudgeLang(lk)}
+                        className="rounded accent-pink-600"
+                      />
+                      <span>{lk}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-900/10 dark:border-white/10">
+              <button
+                type="button"
+                disabled={judgeSubmitting}
+                onClick={() => setIsJudgeModalOpen(false)}
+                className="tyyoj-btn-secondary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {t('admin.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={judgeSubmitting}
+                className="tyyoj-btn-primary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {t('admin.judge_save_btn')}
+              </button>
+            </div>
+          </form>
+        </ModalShell>
 
         {/* One-Time Judge Auth Key & Provisioning Snippets Modal */}
-        {judgeCredsModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-            <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-xl space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-3">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                  <KeyRound className="w-4 h-4 text-emerald-500" />
-                  <span>
-                    {judgeCredsModal.isRotation
-                      ? t('admin.judge_rotated_title')
-                      : t('admin.judge_creds_title')}
-                    {' — '}
-                    <span className="font-mono text-rose-600 dark:text-rose-400">
-                      {judgeCredsModal.name}
-                    </span>
-                  </span>
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setJudgeCredsModal(null)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
+        <ModalShell
+          isOpen={Boolean(judgeCredsModal)}
+          onClose={() => setJudgeCredsModal(null)}
+          icon={<KeyRound className="w-4 h-4 text-emerald-500" />}
+          title={
+            judgeCredsModal ? (
+              <span>
+                {judgeCredsModal.isRotation
+                  ? t('admin.judge_rotated_title')
+                  : t('admin.judge_creds_title')}
+                {' — '}
+                <span className="font-mono text-pink-600 dark:text-pink-400">
+                  {judgeCredsModal.name}
+                </span>
+              </span>
+            ) : ''
+          }
+          maxWidthClass="max-w-2xl"
+        >
+          {judgeCredsModal && (
+            <div className="p-6 max-h-[82vh] overflow-y-auto space-y-4">
               <div
                 className={`p-3.5 rounded-xl border space-y-2 ${
                   judgeCredsModal.container_provisioned
-                    ? 'border-emerald-500/30 bg-emerald-500/10'
-                    : 'border-amber-500/30 bg-amber-500/10'
+                    ? 'border-emerald-500/30 bg-emerald-500/12'
+                    : 'border-amber-500/30 bg-amber-500/12'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2155,7 +2177,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                         ? t('admin.judge_container_running')
                         : t('admin.judge_manual_required')}
                     </span>
-                    <span className="text-xs font-mono text-slate-700 dark:text-zinc-300">
+                    <span className="text-xs font-mono text-slate-700 dark:text-slate-300">
                       {judgeCredsModal.container_name}
                     </span>
                   </div>
@@ -2170,7 +2192,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           judgeCredsModal.auth_key,
                         )
                       }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-[11px] font-bold transition cursor-pointer"
+                      className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>
@@ -2192,13 +2214,13 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 )}
               </div>
 
-              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-200 font-medium">
+              <div className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/12 text-xs text-amber-800 dark:text-amber-200 font-medium">
                 {t('admin.judge_creds_warning')}
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     {t('admin.judge_auth_key_label')}
                   </span>
                   <button
@@ -2210,26 +2232,26 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     <span>{copiedJudgeField === 'key' ? t('admin.judge_copied') : t('admin.judge_copy')}</span>
                   </button>
                 </div>
-                <pre className="p-3 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono text-emerald-700 dark:text-emerald-300 break-all whitespace-pre-wrap">
+                <pre className="p-3 rounded-xl tyyoj-glass-subtle text-xs font-mono text-emerald-700 dark:text-emerald-300 break-all whitespace-pre-wrap">
                   {judgeCredsModal.auth_key}
                 </pre>
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     {t('admin.judge_yml_label')}
                   </span>
                   <button
                     type="button"
                     onClick={() => copyJudgeSnippet('yml', judgeCredsModal.judge_yml)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 text-[11px] font-semibold cursor-pointer"
+                    className="tyyoj-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
                   >
                     {copiedJudgeField === 'yml' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                     <span>{copiedJudgeField === 'yml' ? t('admin.judge_copied') : t('admin.judge_copy')}</span>
                   </button>
                 </div>
-                <pre className="p-3 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-[11px] font-mono text-slate-800 dark:text-zinc-200 overflow-x-auto">
+                <pre className="p-3 rounded-xl tyyoj-glass-subtle text-[11px] font-mono text-slate-800 dark:text-slate-200 overflow-x-auto">
                   {judgeCredsModal.judge_yml}
                 </pre>
               </div>
@@ -2237,39 +2259,39 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-bold text-slate-700 dark:text-zinc-300 block">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                       {t('admin.judge_podman_label')}
                     </span>
-                    <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       {t('admin.judge_podman_hint')}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => copyJudgeSnippet('podman', judgeCredsModal.podman_command)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 text-[11px] font-semibold cursor-pointer"
+                    className="tyyoj-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
                   >
                     {copiedJudgeField === 'podman' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                     <span>{copiedJudgeField === 'podman' ? t('admin.judge_copied') : t('admin.judge_copy')}</span>
                   </button>
                 </div>
-                <pre className="p-3 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-[11px] font-mono text-slate-800 dark:text-zinc-200 overflow-x-auto">
+                <pre className="p-3 rounded-xl tyyoj-glass-subtle text-[11px] font-mono text-slate-800 dark:text-slate-200 overflow-x-auto">
                   {judgeCredsModal.podman_command}
                 </pre>
               </div>
 
-              <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-zinc-800">
+              <div className="flex justify-end pt-2 border-t border-slate-900/10 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setJudgeCredsModal(null)}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                  className="tyyoj-btn-primary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                 >
                   {t('admin.judge_close')}
                 </button>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </ModalShell>
 
         {/* Translation Management Modal */}
         {translationEntity && (
@@ -2280,7 +2302,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             entityId={translationEntity.id}
             initialLang={globalLang}
             onSuccess={() => {
-              showToast('Translation updated successfully');
+              showToast(t('admin.translation_ok'));
               setTranslationEntity(null);
             }}
           />

@@ -203,21 +203,21 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-5xl max-w-[calc(100vw-2rem)] max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="tyyoj-glass-modal rounded-2xl w-full max-w-5xl max-w-[calc(100vw-2rem)] max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Modal Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/30">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03]">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
               <Globe className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>{t('translations.manage')}</span>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
+                <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-slate-300">
                   {entityId}
                 </span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t('translations.select_lang')}: {activeLang === 'vi' ? 'Tiếng Việt' : 'English'}
               </p>
             </div>
@@ -232,7 +232,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                 className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                   activeLang === 'vi'
                     ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-zinc-200'
                 }`}
               >
                 🇻🇳 Tiếng Việt
@@ -243,7 +243,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                 className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                   activeLang === 'en'
                     ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-zinc-200'
                 }`}
               >
                 🇬🇧 English
@@ -259,7 +259,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                 className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
                   viewMode === 'edit'
                     ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400'
+                    : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -271,7 +271,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                 className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
                   viewMode === 'split'
                     ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400'
+                    : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 <Columns className="w-3.5 h-3.5" />
@@ -283,7 +283,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                 className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
                   viewMode === 'preview'
                     ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400'
+                    : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -292,7 +292,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
 
             <button
               onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-900/5 dark:hover:bg-white/10 transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -318,7 +318,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
           <form id="translation-form" onSubmit={handleSave} className="space-y-4">
             {/* Title / Name Field */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 {t('translations.name')} ({activeLang.toUpperCase()})
               </label>
               <input
@@ -326,14 +326,14 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter localized title..."
-                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
               />
             </div>
 
             {/* Entity-specific Fields & Markdown Editors */}
             {entityType === 'blog' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   {t('translations.summary')}
                 </label>
                 <input
@@ -341,14 +341,14 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   placeholder="Short post summary..."
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                 />
               </div>
             )}
 
             {/* Main Description / Statement Field with Split Preview */}
             <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {entityType === 'problem'
                   ? t('translations.description')
                   : entityType === 'organization'
@@ -372,13 +372,13 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Enter statement / description in Markdown..."
-                    className="w-full font-mono text-xs rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500 resize-y"
+                    className="w-full font-mono text-xs rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-3 text-slate-900 dark:text-white focus:outline-none focus:border-pink-500 resize-y"
                   />
                 )}
 
                 {(viewMode === 'preview' || viewMode === 'split') && (
-                  <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-4 overflow-y-auto max-h-[300px]">
-                    <div className="text-xs text-slate-400 dark:text-zinc-500 mb-2 font-mono uppercase tracking-wider">
+                  <div className="rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] p-4 overflow-y-auto max-h-[300px]">
+                    <div className="text-xs text-slate-400 dark:text-slate-400 mb-2 font-mono uppercase tracking-wider">
                       {t('translations.preview')}
                     </div>
                     {description.trim() ? (
@@ -395,7 +395,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
             {entityType === 'problem' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('translations.input_format')}
                   </label>
                   <textarea
@@ -403,11 +403,11 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                     value={inputFormat}
                     onChange={(e) => setInputFormat(e.target.value)}
                     placeholder="Input format description..."
-                    className="w-full font-mono text-xs rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    className="w-full font-mono text-xs rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-3 text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('translations.output_format')}
                   </label>
                   <textarea
@@ -415,11 +415,11 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                     value={outputFormat}
                     onChange={(e) => setOutputFormat(e.target.value)}
                     placeholder="Output format description..."
-                    className="w-full font-mono text-xs rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    className="w-full font-mono text-xs rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-3 text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('translations.constraints')}
                   </label>
                   <textarea
@@ -427,11 +427,11 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                     value={constraints}
                     onChange={(e) => setConstraints(e.target.value)}
                     placeholder="Constraints (e.g. $1 \le N \le 10^5$)..."
-                    className="w-full font-mono text-xs rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    className="w-full font-mono text-xs rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-3 text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('translations.notes')}
                   </label>
                   <textarea
@@ -439,11 +439,11 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Notes or explanations..."
-                    className="w-full font-mono text-xs rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    className="w-full font-mono text-xs rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-3 text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('translations.editorial')}
                   </label>
                   <textarea
@@ -451,7 +451,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                     value={editorial}
                     onChange={(e) => setEditorial(e.target.value)}
                     placeholder="Editorial walkthrough or solution approach..."
-                    className="w-full font-mono text-xs rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    className="w-full font-mono text-xs rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-3 text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                   />
                 </div>
               </div>
@@ -460,7 +460,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
             {/* Contest Specific Section */}
             {entityType === 'contest' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   {t('translations.rules')}
                 </label>
                 <textarea
@@ -468,7 +468,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                   value={rules}
                   onChange={(e) => setRules(e.target.value)}
                   placeholder="Contest rules and scoring penalty details..."
-                  className="w-full font-mono text-xs rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                  className="w-full font-mono text-xs rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-3 text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                 />
               </div>
             )}
@@ -476,7 +476,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
             {/* Organization Specific Section */}
             {entityType === 'organization' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   {t('translations.notice')}
                 </label>
                 <textarea
@@ -484,7 +484,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                   value={notice}
                   onChange={(e) => setNotice(e.target.value)}
                   placeholder="Notice or announcement for organization members..."
-                  className="w-full font-mono text-xs rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-3 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                  className="w-full font-mono text-xs rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-3 text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                 />
               </div>
             )}
@@ -492,7 +492,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/30">
+        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03]">
           <button
             type="button"
             onClick={handleDelete}
@@ -508,7 +508,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 transition cursor-pointer"
             >
               {t('translations.close')}
             </button>
@@ -516,7 +516,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
               type="submit"
               form="translation-form"
               disabled={loading}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-semibold text-white shadow-md shadow-rose-600/20 transition cursor-pointer"
+              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 disabled:opacity-50 text-xs font-semibold text-white shadow-md shadow-pink-500/20 transition cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               {loading ? t('translations.saving') : t('translations.save')}

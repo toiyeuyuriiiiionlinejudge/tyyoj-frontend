@@ -1,5 +1,5 @@
 /**
- * @file Organization directory (/organizations) supporting search, open join, and private codes.
+ * @file Organization directory (/organizations) in Scenic Twilight Glass with search and open join.
  */
 
 import React, { useEffect, useState, useCallback } from 'react';
@@ -63,7 +63,7 @@ export const OrganizationsView: React.FC = () => {
           org.can_manage ||
           org.is_org_admin ||
           isGlobalAdmin(user) ||
-          hasAnyEffectivePermission(user, ['edit_all_organization', 'manage_organization']))
+          hasAnyEffectivePermission(user, ['edit_all_organization', 'manage_organization'])),
     );
 
   const refreshOrgs = useCallback(
@@ -83,7 +83,7 @@ export const OrganizationsView: React.FC = () => {
         setLoading(false);
       }
     },
-    [token]
+    [token],
   );
 
   useEffect(() => {
@@ -122,11 +122,11 @@ export const OrganizationsView: React.FC = () => {
       });
       const d = await res.json();
       if (res.ok) {
-        setToastMsg(d.message || 'Success');
+        setToastMsg(d.message || t('orgs.join_success'));
         setTimeout(() => setToastMsg(null), 3000);
         await refreshOrgs(globalLang, search);
       } else {
-        setToastMsg(d.error || 'Failed to join');
+        setToastMsg(d.error || t('orgs.join_failed'));
         setTimeout(() => setToastMsg(null), 3500);
       }
     } finally {
@@ -135,27 +135,25 @@ export const OrganizationsView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 py-6">
+    <div className="space-y-6 py-4 sm:py-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-            <Building2 className="w-6 h-6 text-rose-500" />
-            {t('orgs.title')}
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Building2 className="w-7 h-7 text-pink-500 dark:text-pink-400 shrink-0" />
+            <span>{t('orgs.title')}</span>
           </h1>
-          <p className="text-sm text-slate-500 dark:text-zinc-400">
-            {t('orgs.subtitle')}
-          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{t('orgs.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search organizations..."
-              className="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              placeholder={t('orgs.search_placeholder')}
+              className="tyyoj-input pl-9 pr-3 w-56 max-w-full text-xs"
             />
           </div>
         </div>
@@ -167,36 +165,35 @@ export const OrganizationsView: React.FC = () => {
         </div>
       )}
 
-      {/* Purpose Guide for Organizations */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 shadow-sm space-y-1">
-          <strong className="text-rose-600 dark:text-rose-400 font-semibold block">Team &amp; Classroom Training</strong>
-          <p className="text-slate-600 dark:text-zinc-400 leading-relaxed">
-            Organizations enable schools and clubs to curate tailored problem collections, organize group training, and track student solving progress.
-          </p>
+        <div className="p-4 rounded-2xl tyyoj-glass border-t-2 border-t-pink-400 space-y-1.5">
+          <strong className="text-pink-700 dark:text-pink-300 font-semibold block">
+            {t('orgs.guide_1_title')}
+          </strong>
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{t('orgs.guide_1_desc')}</p>
         </div>
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 shadow-sm space-y-1">
-          <strong className="text-amber-600 dark:text-amber-400 font-semibold block">Private Group Contests</strong>
-          <p className="text-slate-600 dark:text-zinc-400 leading-relaxed">
-            Host closed selection rounds and team practice competitions with custom leaderboards, frozen scoreboards, and short organization tags.
-          </p>
+        <div className="p-4 rounded-2xl tyyoj-glass border-t-2 border-t-amber-400 space-y-1.5">
+          <strong className="text-amber-700 dark:text-amber-300 font-semibold block">
+            {t('orgs.guide_2_title')}
+          </strong>
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{t('orgs.guide_2_desc')}</p>
         </div>
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 shadow-sm space-y-1">
-          <strong className="text-emerald-600 dark:text-emerald-400 font-semibold block">Shared Problem Banks</strong>
-          <p className="text-slate-600 dark:text-zinc-400 leading-relaxed">
-            Curators can create organization-private challenges with custom tags and testcases before problems enter the public archive.
-          </p>
+        <div className="p-4 rounded-2xl tyyoj-glass border-t-2 border-t-emerald-400 space-y-1.5">
+          <strong className="text-emerald-700 dark:text-emerald-300 font-semibold block">
+            {t('orgs.guide_3_title')}
+          </strong>
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{t('orgs.guide_3_desc')}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {loading ? (
-          <div className="md:col-span-2 py-12 text-center text-slate-400 dark:text-zinc-500 text-sm">
-            Loading organizations...
+          <div className="md:col-span-2 py-12 text-center text-slate-500 dark:text-slate-400 text-sm">
+            {t('orgs.loading')}
           </div>
         ) : orgs.length === 0 ? (
-          <div className="md:col-span-2 py-12 text-center text-slate-400 dark:text-zinc-500 text-sm">
-            No organizations registered yet.
+          <div className="md:col-span-2 py-12 text-center rounded-2xl tyyoj-glass text-slate-500 dark:text-slate-400 text-sm">
+            {t('orgs.empty')}
           </div>
         ) : (
           orgs.map((org) => {
@@ -204,7 +201,7 @@ export const OrganizationsView: React.FC = () => {
             return (
               <div
                 key={org.slug}
-                className="min-w-0 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 flex flex-col justify-between gap-4 shadow-sm hover:border-rose-500/40 transition"
+                className="min-w-0 rounded-2xl tyyoj-glass p-6 flex flex-col justify-between gap-4 hover:border-pink-400/45 transition"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
@@ -212,40 +209,36 @@ export const OrganizationsView: React.FC = () => {
                       <img
                         src={logoSrc}
                         alt={org.name}
-                        className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-zinc-700 shrink-0"
+                        className="w-12 h-12 rounded-xl object-cover border border-slate-900/10 dark:border-white/15 shrink-0"
                       />
                       <div className="min-w-0">
                         <Link
                           to={`/organization/${org.slug}`}
-                          className="text-base font-bold text-slate-900 dark:text-zinc-100 hover:text-rose-600 dark:hover:text-rose-400 transition block truncate"
+                          className="text-base font-bold text-slate-900 dark:text-white hover:text-pink-600 dark:hover:text-pink-300 transition block truncate"
                         >
-                          <span className="font-mono text-rose-600 dark:text-rose-400">
+                          <span className="font-mono text-pink-600 dark:text-pink-300">
                             [{org.slug}]
                           </span>{' '}
                           - {org.name}
                         </Link>
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
                           {org.short_name && (
-                            <span className="px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-mono text-[10px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 font-mono text-[10px] font-bold">
                               {org.short_name}
                             </span>
                           )}
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                               org.is_open
-                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                                : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
+                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                                : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
                             }`}
                           >
-                            {org.is_open ? (
-                              <Unlock className="w-2.5 h-2.5" />
-                            ) : (
-                              <Lock className="w-2.5 h-2.5" />
-                            )}
+                            {org.is_open ? <Unlock className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
                             {org.is_open ? t('orgs.open_badge') : t('orgs.approval_badge')}
                           </span>
                           {org.is_unlisted && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold tyyoj-glass-subtle text-slate-600 dark:text-slate-300">
                               <EyeOff className="w-2.5 h-2.5" />
                               {t('orgs.unlisted_badge')}
                             </span>
@@ -256,32 +249,29 @@ export const OrganizationsView: React.FC = () => {
 
                     {canTranslateOrg(org) && (
                       <button
+                        type="button"
                         onClick={() => setEditingOrgSlug(org.slug)}
-                        className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer shrink-0"
+                        className="p-1.5 rounded-lg tyyoj-glass-subtle text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer shrink-0"
                         title={t('translations.manage')}
                       >
-                        <Globe className="w-3.5 h-3.5 text-rose-500" />
+                        <Globe className="w-3.5 h-3.5 text-pink-500" />
                       </button>
                     )}
                   </div>
 
-                  <div className="text-xs text-slate-600 dark:text-zinc-400 line-clamp-3 prose dark:prose-invert max-w-none">
-                    <MathMarkdown
-                      content={
-                        org.about || 'Academic and competitive programming organization.'
-                      }
-                    />
+                  <div className="text-xs text-slate-600 dark:text-slate-300 line-clamp-3 prose dark:prose-invert max-w-none">
+                    <MathMarkdown content={org.about || t('orgs.default_about')} />
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-200 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-3 text-slate-500 dark:text-zinc-400">
-                    <span className="inline-flex items-center gap-1 font-mono">
+                <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums-meta">
                       <Users className="w-3.5 h-3.5 text-indigo-500" />
                       {org.member_count}
                       {org.max_size ? `/${org.max_size}` : ''} {t('orgs.members')}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-mono">
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums-meta">
                       <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
                       {org.problem_count} {t('orgs.problems_count')}
                     </span>
@@ -289,12 +279,12 @@ export const OrganizationsView: React.FC = () => {
 
                   <div className="flex items-center gap-2">
                     {org.is_member ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-semibold">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-semibold">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {t('orgs.member_badge')}
                       </span>
                     ) : org.has_pending_request ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-semibold">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 font-semibold">
                         <Clock className="w-3.5 h-3.5" />
                         {t('orgs.pending_badge')}
                       </span>
@@ -303,7 +293,7 @@ export const OrganizationsView: React.FC = () => {
                         type="button"
                         disabled={!token || joiningSlug === org.slug}
                         onClick={() => handleQuickJoin(org)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold transition disabled:opacity-40 cursor-pointer"
+                        className="tyyoj-btn-secondary px-3 py-1.5 min-h-[32px] text-xs font-semibold"
                       >
                         {token
                           ? org.is_open
@@ -315,7 +305,7 @@ export const OrganizationsView: React.FC = () => {
 
                     <Link
                       to={`/organization/${org.slug}`}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold transition"
+                      className="tyyoj-btn-primary px-3 py-1.5 min-h-[32px] text-xs"
                     >
                       <span>{t('orgs.view_workspace')}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -328,7 +318,6 @@ export const OrganizationsView: React.FC = () => {
         )}
       </div>
 
-      {/* Translation Modal */}
       {editingOrgSlug && (
         <TranslationModal
           isOpen={!!editingOrgSlug}

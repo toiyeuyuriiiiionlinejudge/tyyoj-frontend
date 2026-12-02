@@ -165,7 +165,7 @@ const AvatarCropSession: React.FC<AvatarCropSessionProps> = ({
 
   return (
     <div className="p-6 space-y-5">
-      <p className="text-xs text-slate-600 dark:text-zinc-400">
+      <p className="text-xs text-slate-600 dark:text-slate-400">
         {t('settings.avatar_crop_hint')}
       </p>
 
@@ -216,16 +216,16 @@ const AvatarCropSession: React.FC<AvatarCropSessionProps> = ({
 
         {/* Live Output Preview */}
         <div className="flex flex-col items-center gap-3 text-center">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t('settings.avatar_preview')}
           </span>
           <canvas
             ref={previewCanvasRef}
             width={PREVIEW_SIZE}
             height={PREVIEW_SIZE}
-            className="w-24 h-24 rounded-full border-2 border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-950 object-cover shadow-sm"
+            className="w-24 h-24 rounded-full border-2 border-slate-900/15 dark:border-white/15 bg-slate-100 dark:bg-zinc-950 object-cover shadow-sm"
           />
-          <span className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">
+          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
             {cropRect.outSize} × {cropRect.outSize} px
           </span>
         </div>
@@ -233,7 +233,7 @@ const AvatarCropSession: React.FC<AvatarCropSessionProps> = ({
 
       {/* Zoom Slider */}
       <div className="flex items-center gap-3 px-2">
-        <ZoomIn className="w-4 h-4 text-slate-500 dark:text-zinc-400 shrink-0" />
+        <ZoomIn className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
         <input
           type="range"
           min={1}
@@ -246,9 +246,9 @@ const AvatarCropSession: React.FC<AvatarCropSessionProps> = ({
             setZoom(nextZoom);
             setOffset((prev) => clampOffset(prev.x, prev.y, nextScale));
           }}
-          className="w-full accent-rose-600 cursor-pointer"
+          className="w-full accent-pink-600 cursor-pointer"
         />
-        <span className="text-xs font-mono text-slate-500 dark:text-zinc-400 w-12 text-right">
+        <span className="text-xs font-mono text-slate-500 dark:text-slate-400 w-12 text-right">
           {zoom.toFixed(1)}×
         </span>
       </div>
@@ -259,12 +259,12 @@ const AvatarCropSession: React.FC<AvatarCropSessionProps> = ({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200 dark:border-zinc-800">
+      <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-900/10 dark:border-white/10">
         <button
           type="button"
           disabled={submitting}
           onClick={onClose}
-          className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+          className="px-4 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 transition cursor-pointer"
         >
           {t('settings.avatar_cancel')}
         </button>
@@ -272,7 +272,7 @@ const AvatarCropSession: React.FC<AvatarCropSessionProps> = ({
           type="button"
           disabled={submitting || !naturalSize}
           onClick={handleConfirm}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition cursor-pointer"
         >
           {submitting ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />

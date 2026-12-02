@@ -1,5 +1,5 @@
 /**
- * @file Authorized contest creation route (/contests/create) wrapping the contest editor.
+ * @file Authorized contest creation route (/contests/create) in Scenic Twilight Glass.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -21,7 +21,7 @@ export const CreateContestView: React.FC = () => {
     token &&
       user &&
       (isGlobalAdmin(user) ||
-        hasAnyEffectivePermission(user, ['edit_all_contest', 'edit_own_contest']))
+        hasAnyEffectivePermission(user, ['edit_all_contest', 'edit_own_contest'])),
   );
   const checkingOrg = Boolean(token && user && !canCreateSitewide && checkedToken !== token);
 
@@ -39,8 +39,8 @@ export const CreateContestView: React.FC = () => {
         const list = Array.isArray(d?.data) ? d.data : [];
         setHasAdminOrg(
           list.some((o: { is_org_admin?: boolean; can_create_contest?: boolean }) =>
-            Boolean(o?.is_org_admin || o?.can_create_contest)
-          )
+            Boolean(o?.is_org_admin || o?.can_create_contest),
+          ),
         );
       })
       .catch(() => {})
@@ -54,12 +54,14 @@ export const CreateContestView: React.FC = () => {
 
   if (!token || !user) {
     return (
-      <div className="max-w-xl mx-auto py-16 text-center space-y-3">
-        <Trophy className="w-10 h-10 text-amber-500 mx-auto" />
-        <h1 className="text-xl font-bold">{t('contests.create_btn')}</h1>
-        <p className="text-sm text-slate-500 dark:text-zinc-400">
-          {t('auth.forbidden_desc')}
-        </p>
+      <div className="max-w-xl mx-auto py-16 text-center">
+        <div className="rounded-3xl tyyoj-glass p-8 space-y-3">
+          <Trophy className="w-10 h-10 text-amber-500 mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            {t('contests.create_btn')}
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{t('auth.forbidden_desc')}</p>
+        </div>
       </div>
     );
   }
@@ -67,7 +69,7 @@ export const CreateContestView: React.FC = () => {
   if (checkingOrg) {
     return (
       <div className="flex items-center justify-center min-h-[40vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-pink-500" />
       </div>
     );
   }
@@ -75,29 +77,31 @@ export const CreateContestView: React.FC = () => {
   if (!canCreateSitewide && !hasAdminOrg) {
     return (
       <div className="max-w-2xl mx-auto py-16 px-4 text-center">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600 mb-6">
-          <ShieldAlert className="w-8 h-8" />
+        <div className="rounded-3xl tyyoj-glass p-8 space-y-5">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-500/12 text-pink-600 dark:text-pink-400">
+            <ShieldAlert className="w-8 h-8" />
+          </div>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            {t('auth.forbidden_title')}
+          </h1>
+          <p className="text-slate-600 dark:text-slate-300 max-w-md mx-auto text-sm">
+            {t('contest.create_forbidden')}
+          </p>
+          <div className="pt-2">
+            <Link to="/contests" className="tyyoj-btn-primary inline-flex">
+              <ArrowLeft className="w-4 h-4" />
+              <span>{t('contests.title')}</span>
+            </Link>
+          </div>
         </div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-100 mb-3">
-          {t('auth.forbidden_title')}
-        </h1>
-        <p className="text-slate-600 dark:text-zinc-400 mb-8 max-w-md mx-auto">
-          {t('contest.create_forbidden')}
-        </p>
-        <Link
-          to="/contests"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium transition shadow-sm"
-        >
-          <ArrowLeft className="w-4 h-4" /> {t('contests.title')}
-        </Link>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 py-6">
+    <div className="space-y-4 py-4 sm:py-6">
       {!canCreateSitewide && (
-        <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300">
+        <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300">
           {t('contest.create_forbidden')}
         </div>
       )}

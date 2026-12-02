@@ -1,6 +1,5 @@
 /**
- * @file Full blog post reading view (/blog/:slug) with metadata, translations,
- * author edit/delete actions, and interactive rate-limited comment thread.
+ * @file Full blog post reading view (/blog/:slug) in Scenic Twilight Glass with comments.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -27,9 +26,6 @@ import { UserAvatar } from '../components/UserAvatar';
 import { TranslationModal } from '../components/TranslationModal';
 import { formatDateTime } from '../utils/format';
 
-/**
- * Displays a complete blog article with rendered KaTeX/Markdown body and threaded comments.
- */
 export const BlogPostDetailView: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { user, token } = useAuth();
@@ -68,11 +64,11 @@ export const BlogPostDetailView: React.FC = () => {
         setNotFound(true);
       }
     } catch {
-      setErrorMsg('Failed to load article.');
+      setErrorMsg(t('blog.load_failed'));
     } finally {
       setLoading(false);
     }
-  }, [slug, lang, token]);
+  }, [slug, lang, token, t]);
 
   useEffect(() => {
     let active = true;
@@ -100,7 +96,7 @@ export const BlogPostDetailView: React.FC = () => {
         }
       })
       .catch(() => {
-        if (active) setErrorMsg('Failed to load article.');
+        if (active) setErrorMsg(t('blog.load_failed'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -109,7 +105,7 @@ export const BlogPostDetailView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [slug, lang, token]);
+  }, [slug, lang, token, t]);
 
   const handleDeletePost = async () => {
     if (!post || !token || !window.confirm(t('blog.delete_confirm'))) return;
@@ -123,10 +119,10 @@ export const BlogPostDetailView: React.FC = () => {
         navigate('/blog', { replace: true });
       } else {
         const data = await res.json().catch(() => null);
-        setErrorMsg(data?.error || 'Failed to delete post.');
+        setErrorMsg(data?.error || t('blog.delete_failed'));
       }
     } catch {
-      setErrorMsg('Failed to delete post.');
+      setErrorMsg(t('blog.delete_failed'));
     }
   };
 
@@ -149,10 +145,10 @@ export const BlogPostDetailView: React.FC = () => {
         setComments((prev) => [...prev, json.data as BlogCommentItem]);
         setNewComment('');
       } else {
-        setErrorMsg(json?.error || 'Could not post comment.');
+        setErrorMsg(json?.error || t('blog.comment_failed'));
       }
     } catch {
-      setErrorMsg('Network error while posting comment.');
+      setErrorMsg(t('blog.comment_network_error'));
     } finally {
       setSubmittingComment(false);
     }
@@ -167,23 +163,23 @@ export const BlogPostDetailView: React.FC = () => {
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${token}` },
-        }
+        },
       );
       if (res.ok) {
         setComments((prev) => prev.filter((c) => c.id !== commentId));
       } else {
         const json = await res.json().catch(() => null);
-        setErrorMsg(json?.error || 'Failed to delete comment.');
+        setErrorMsg(json?.error || t('blog.comment_delete_failed'));
       }
     } catch {
-      setErrorMsg('Network error while deleting comment.');
+      setErrorMsg(t('blog.comment_delete_network_error'));
     }
   };
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto py-12 text-center text-sm text-slate-500 dark:text-zinc-400">
-        Loading article...
+      <div className="max-w-4xl mx-auto py-12 text-center text-sm text-slate-600 dark:text-slate-400">
+        {t('blog.loading_article')}
       </div>
     );
   }
@@ -191,14 +187,13 @@ export const BlogPostDetailView: React.FC = () => {
   if (notFound || !post) {
     return (
       <div className="max-w-3xl mx-auto py-12 space-y-4 text-center">
-        <p className="text-base font-semibold text-slate-700 dark:text-zinc-300">{t('blog.no_posts')}</p>
-        <Link
-          to="/blog"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-600 dark:text-rose-400 hover:underline"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>{t('blog.back_to_blog')}</span>
-        </Link>
+        <div className="rounded-3xl tyyoj-glass p-8 space-y-4">
+          <p className="text-base font-semibold text-slate-700 dark:text-slate-200">{t('blog.no_posts')}</p>
+          <Link to="/blog" className="tyyoj-btn-secondary inline-flex">
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('blog.back_to_blog')}</span>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -206,11 +201,11 @@ export const BlogPostDetailView: React.FC = () => {
   const isScheduled = Boolean(post.publish_after && new Date(post.publish_after) > new Date());
 
   return (
-    <div className="max-w-4xl mx-auto py-6 space-y-8 overflow-x-hidden">
+    <div className="max-w-4xl mx-auto py-4 sm:py-6 space-y-8 overflow-x-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/blog"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 transition"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300 transition"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{t('blog.back_to_blog')}</span>
@@ -218,25 +213,22 @@ export const BlogPostDetailView: React.FC = () => {
 
         {post.can_edit && user && (
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to={`/posts/${post.slug}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:border-rose-500/50 transition"
-            >
+            <Link to={`/posts/${post.slug}/edit`} className="tyyoj-btn-secondary text-xs min-h-[34px] py-1.5">
               <Edit3 className="w-3.5 h-3.5" />
               <span>{t('blog.edit_post')}</span>
             </Link>
             <button
               type="button"
               onClick={() => setIsTransOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:border-rose-500/50 transition cursor-pointer"
+              className="tyyoj-btn-secondary text-xs min-h-[34px] py-1.5"
             >
-              <Languages className="w-3.5 h-3.5 text-rose-500" />
+              <Languages className="w-3.5 h-3.5 text-pink-500" />
               <span>{t('blog.translate')}</span>
             </button>
             <button
               type="button"
               onClick={handleDeletePost}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-rose-500/12 px-3.5 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>{t('blog.delete_post')}</span>
@@ -246,25 +238,25 @@ export const BlogPostDetailView: React.FC = () => {
       </div>
 
       {/* Article Container */}
-      <article className="rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 sm:p-10 shadow-sm space-y-6">
+      <article className="rounded-3xl tyyoj-glass p-6 sm:p-10 space-y-6">
         {post.og_image && (
           <img
             src={post.og_image}
             alt={post.title}
-            className="w-full max-h-80 object-cover rounded-2xl border border-slate-200 dark:border-zinc-800"
+            className="w-full max-h-80 object-cover rounded-2xl border border-slate-900/10 dark:border-white/10"
           />
         )}
 
-        <header className="space-y-4 border-b border-slate-200 dark:border-zinc-800 pb-6">
+        <header className="space-y-4 border-b border-slate-900/10 dark:border-white/10 pb-6">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {post.is_sticky && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 font-medium">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-pink-500/12 text-pink-700 dark:text-pink-300 border border-pink-500/25 font-medium">
                 <Pin className="w-3 h-3" />
                 {t('blog.sticky_badge')}
               </span>
             )}
             {post.is_global && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 font-medium">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-medium">
                 <Globe className="w-3 h-3" />
                 {t('blog.global_badge')}
               </span>
@@ -272,44 +264,44 @@ export const BlogPostDetailView: React.FC = () => {
             {post.organization && (
               <Link
                 to={`/organization/${post.organization.slug}`}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 font-medium hover:underline"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 font-medium hover:underline"
               >
                 <Building2 className="w-3 h-3" />
                 {post.organization.name}
               </Link>
             )}
             {!post.is_public && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-500/10 text-slate-600 dark:text-zinc-400 border border-slate-500/25 font-medium">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full tyyoj-glass-subtle text-slate-600 dark:text-slate-300 font-medium">
                 <Lock className="w-3 h-3" />
                 {t('blog.private_badge')}
               </span>
             )}
             {isScheduled && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 font-medium">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 font-medium">
                 <Calendar className="w-3 h-3" />
                 {t('blog.scheduled_badge')}
               </span>
             )}
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-100 leading-tight">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
             {post.title}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-zinc-400">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
             <div className="flex flex-wrap items-center gap-2.5">
               {post.authors.map((a) => (
                 <Link
                   key={a.id}
                   to={`/user/${a.username}`}
-                  className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-zinc-200 hover:underline"
+                  className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200 hover:underline"
                 >
                   <UserAvatar size="sm" username={a.username} avatarUrl={a.avatar_url} />
                   <span>{a.username}</span>
                 </Link>
               ))}
             </div>
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 tabular-nums-meta">
               <Calendar className="w-3.5 h-3.5" />
               {formatDateTime(post.publish_after || post.created_at)}
             </span>
@@ -321,7 +313,7 @@ export const BlogPostDetailView: React.FC = () => {
                 <Link
                   key={tg.slug}
                   to={`/blog?tag=${encodeURIComponent(tg.slug)}`}
-                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-2.5 py-0.5 text-xs text-slate-600 dark:text-zinc-300 hover:border-rose-500/50"
+                  className="inline-flex items-center gap-1 rounded-full tyyoj-glass-subtle px-2.5 py-0.5 text-xs text-slate-700 dark:text-slate-300 hover:border-pink-400/50"
                 >
                   <Tag className="w-3 h-3" />
                   {lang === 'vi' && tg.name_vi ? tg.name_vi : tg.name}
@@ -331,44 +323,40 @@ export const BlogPostDetailView: React.FC = () => {
           )}
         </header>
 
-        {/* Post Body */}
-        <div className="prose dark:prose-invert max-w-none text-slate-800 dark:text-zinc-200">
+        <div className="prose dark:prose-invert max-w-none text-slate-800 dark:text-slate-200">
           <MathMarkdown content={post.content} />
         </div>
       </article>
 
       {/* Comments Section */}
-      <section className="rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-6 sm:p-8 shadow-sm space-y-5">
-        <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-          <MessageSquare className="w-5 h-5 text-rose-500" />
+      <section className="rounded-3xl tyyoj-glass p-6 sm:p-8 space-y-5">
+        <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <MessageSquare className="w-5 h-5 text-pink-500" />
           <span>{t('blog.comments_title', { count: comments.length })}</span>
         </h2>
 
         {errorMsg && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-600 dark:text-rose-400">
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300">
             {errorMsg}
           </div>
         )}
 
         {comments.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-zinc-400">{t('blog.comment_empty')}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('blog.comment_empty')}</p>
         ) : (
           <div className="space-y-3">
             {comments.map((c) => (
-              <div
-                key={c.id}
-                className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 p-4 space-y-2.5"
-              >
+              <div key={c.id} className="rounded-2xl tyyoj-glass-subtle p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <UserAvatar size="xs" username={c.author} avatarUrl={c.author_avatar} />
                     <Link
                       to={`/user/${c.author}`}
-                      className="text-xs font-semibold text-slate-800 dark:text-zinc-200 hover:underline truncate"
+                      className="text-xs font-semibold text-slate-900 dark:text-slate-100 hover:underline truncate"
                     >
                       {c.author}
                     </Link>
-                    <span className="text-[11px] text-slate-400 dark:text-zinc-500 shrink-0">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums-meta">
                       {formatDateTime(c.created_at)}
                     </span>
                   </div>
@@ -383,7 +371,7 @@ export const BlogPostDetailView: React.FC = () => {
                     </button>
                   )}
                 </div>
-                <div className="prose prose-sm dark:prose-invert max-w-none text-slate-700 dark:text-zinc-300">
+                <div className="prose prose-sm dark:prose-invert max-w-none text-slate-700 dark:text-slate-300">
                   <MathMarkdown content={c.body} />
                 </div>
               </div>
@@ -392,19 +380,19 @@ export const BlogPostDetailView: React.FC = () => {
         )}
 
         {user && token ? (
-          <form onSubmit={handleAddComment} className="space-y-3 pt-2 border-t border-slate-200 dark:border-zinc-800">
+          <form onSubmit={handleAddComment} className="space-y-3 pt-2 border-t border-slate-900/10 dark:border-white/10">
             <textarea
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               rows={3}
               placeholder={t('blog.comment_placeholder')}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500 resize-y"
+              className="w-full tyyoj-textarea resize-y"
             />
             <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={submittingComment || !newComment.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50 transition cursor-pointer"
+                className="tyyoj-btn-primary text-xs"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{t('blog.comment_submit')}</span>
@@ -412,8 +400,8 @@ export const BlogPostDetailView: React.FC = () => {
             </div>
           </form>
         ) : (
-          <div className="pt-2 border-t border-slate-200 dark:border-zinc-800 text-xs text-slate-500 dark:text-zinc-400">
-            <Link to="/login" className="text-rose-600 dark:text-rose-400 font-semibold hover:underline">
+          <div className="pt-2 border-t border-slate-900/10 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400">
+            <Link to="/login" className="text-pink-600 dark:text-pink-300 font-semibold hover:underline">
               {t('blog.comment_signin_hint')}
             </Link>
           </div>

@@ -207,7 +207,7 @@ function flagCell(value: boolean) {
   return value ? (
     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">✓</span>
   ) : (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500">✕</span>
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-zinc-800 text-slate-400 dark:text-slate-400">✕</span>
   );
 }
 
@@ -656,7 +656,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
       );
     }
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400">
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-slate-400">
         {t('admin.blog_sitewide', 'Site-wide', 'Toàn trang')}
       </span>
     );
@@ -669,17 +669,17 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
     return (
       <div className="w-full min-w-0 max-w-full space-y-5">
         {/* Studio header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-zinc-800 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/10 dark:border-white/10 pb-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={backToList}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t('admin.blog_back_to_list', 'Back', 'Quay lại')}</span>
             </button>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-zinc-100 truncate">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
               {isEditing
                 ? t('admin.blog_change_post', 'Change blog post', 'Sửa bài viết')
                 : t('admin.blog_add_post', 'Add blog post', 'Thêm bài viết')}
@@ -712,9 +712,9 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
           className="space-y-5"
         >
           {/* Title + Slug */}
-          <section className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
+          <section className="p-4 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 {t('admin.blog_post_title', 'Post title', 'Tiêu đề bài viết')}
               </label>
               <input
@@ -722,13 +722,13 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                 required
                 value={form.title}
                 onChange={(e) => onTitleChange(e.target.value)}
-                className="w-full min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                className="w-full min-w-0 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
               />
             </div>
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   {t('admin.blog_slug', 'Slug', 'Slug')}
                 </label>
                 <button
@@ -738,7 +738,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
                     autoSlug
                       ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
-                      : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-zinc-700'
+                      : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-slate-400 border-slate-900/15 dark:border-white/15'
                   }`}
                 >
                   {autoSlug && <Check className="w-3 h-3" />}
@@ -753,14 +753,14 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
-                className="w-full min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                className="w-full min-w-0 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
               />
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-zinc-500 font-mono">[a-z0-9-_]</p>
+              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-400 font-mono">[a-z0-9-_]</p>
             </div>
           </section>
 
           {/* Authors + Organization */}
-          <section className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
+          <section className="p-4 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
             <div className="min-w-0">
               <SearchableUserMultiSelect
                 label={t('admin.blog_authors', 'Authors', 'Tác giả')}
@@ -772,13 +772,13 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
             </div>
 
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 {t('admin.blog_organization', 'Organization', 'Tổ chức')}
               </label>
               <select
                 value={form.organization_id ?? ''}
                 onChange={(e) => updateForm({ organization_id: e.target.value === '' ? null : Number(e.target.value) })}
-                className="w-full min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2.5 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                className="w-full min-w-0 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
               >
                 <option value="">{t('admin.blog_org_sitewide', 'Site-wide (no organization)', 'Toàn trang (không tổ chức)')}</option>
                 {organizations.map((o) => (
@@ -791,74 +791,74 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
 
             {/* Flags */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40 transition">
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40 transition">
                 <input
                   type="checkbox"
                   checked={form.is_global}
                   onChange={(e) => updateForm({ is_global: e.target.checked })}
-                  className="rounded accent-rose-600 w-4 h-4"
+                  className="rounded accent-pink-600 w-4 h-4"
                 />
-                <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">{t('admin.blog_global', 'Global post', 'Bài viết toàn cục')}</span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admin.blog_global', 'Global post', 'Bài viết toàn cục')}</span>
               </label>
-              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40 transition">
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40 transition">
                 <input
                   type="checkbox"
                   checked={form.is_public}
                   onChange={(e) => updateForm({ is_public: e.target.checked })}
-                  className="rounded accent-rose-600 w-4 h-4"
+                  className="rounded accent-pink-600 w-4 h-4"
                 />
-                <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">{t('admin.blog_public', 'Public visibility', 'Hiển thị công khai')}</span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admin.blog_public', 'Public visibility', 'Hiển thị công khai')}</span>
               </label>
-              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40 transition">
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40 transition">
                 <input
                   type="checkbox"
                   checked={form.is_sticky}
                   onChange={(e) => updateForm({ is_sticky: e.target.checked })}
-                  className="rounded accent-rose-600 w-4 h-4"
+                  className="rounded accent-pink-600 w-4 h-4"
                 />
-                <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">{t('admin.blog_sticky', 'Sticky', 'Ghim')}</span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admin.blog_sticky', 'Sticky', 'Ghim')}</span>
               </label>
             </div>
           </section>
 
           {/* Publish after */}
-          <section className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 shadow-xs">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          <section className="p-4 sm:p-6 rounded-2xl tyyoj-glass space-y-3 shadow-xs">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               {t('admin.blog_publish_after', 'Publish after', 'Xuất bản sau')}
             </label>
             <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">{t('admin.blog_date', 'Date', 'Ngày')}</span>
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t('admin.blog_date', 'Date', 'Ngày')}</span>
                 <input
                   type="date"
                   value={form.publish_after_date}
                   onChange={(e) => updateForm({ publish_after_date: e.target.value })}
-                  className="bg-transparent text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none"
+                  className="bg-transparent text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
                 />
               </div>
               <button
                 type="button"
                 onClick={onTodayClick}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
               >
                 {t('admin.blog_today')}
               </button>
 
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75">
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">{t('admin.blog_time', 'Time', 'Giờ')}</span>
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t('admin.blog_time', 'Time', 'Giờ')}</span>
                 <input
                   type="time"
                   value={form.publish_after_time}
                   onChange={(e) => updateForm({ publish_after_time: e.target.value })}
-                  className="bg-transparent text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none"
+                  className="bg-transparent text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
                 />
               </div>
               <button
                 type="button"
                 onClick={onNowClick}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
               >
                 {t('admin.blog_now')}
               </button>
@@ -866,9 +866,9 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
           </section>
 
           {/* Tags dual-pane */}
-          <section className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 shadow-xs">
+          <section className="p-4 sm:p-6 rounded-2xl tyyoj-glass space-y-3 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5" />
                 {t('admin.blog_tags', 'Tags', 'Thẻ')}
               </label>
@@ -884,9 +884,9 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
               {/* Available tags */}
-              <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 min-w-0 flex flex-col">
-                <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-zinc-800">
-                  <span className="text-xs font-bold text-slate-700 dark:text-zinc-300 truncate">
+              <div className="rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 min-w-0 flex flex-col">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-900/10 dark:border-white/10">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">
                     {t('admin.blog_available_tags')}
                   </span>
                   <button
@@ -897,28 +897,28 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                     {t('admin.blog_choose_all')}
                   </button>
                 </div>
-                <div className="p-2 border-b border-slate-200 dark:border-zinc-800">
-                  <div className="inline-flex items-center gap-1.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950">
+                <div className="p-2 border-b border-slate-900/10 dark:border-white/10">
+                  <div className="inline-flex items-center gap-1.5 w-full px-2 py-1.5 rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75">
                     <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <input
                       type="text"
                       value={availableQuery}
                       onChange={(e) => setAvailableQuery(e.target.value)}
                       placeholder={t('admin.blog_filter_tags', 'Filter tags...', 'Lọc thẻ...')}
-                      className="w-full min-w-0 bg-transparent text-xs text-slate-900 dark:text-zinc-100 focus:outline-none"
+                      className="w-full min-w-0 bg-transparent text-xs text-slate-900 dark:text-white focus:outline-none"
                     />
                   </div>
                 </div>
                 <div className="max-h-56 overflow-y-auto p-1.5 space-y-0.5">
                   {availableTags.length === 0 ? (
-                    <p className="px-2 py-3 text-[11px] text-slate-400 dark:text-zinc-500 italic">{t('admin.blog_no_tags', 'No tags', 'Không có thẻ')}</p>
+                    <p className="px-2 py-3 text-[11px] text-slate-400 dark:text-slate-400 italic">{t('admin.blog_no_tags', 'No tags', 'Không có thẻ')}</p>
                   ) : (
                     availableTags.map((tg) => (
                       <button
                         key={tg.id}
                         type="button"
                         onClick={() => addTag(tg.id)}
-                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-rose-500/10 text-slate-700 dark:text-zinc-300 transition cursor-pointer min-w-0"
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-rose-500/10 text-slate-700 dark:text-slate-300 transition cursor-pointer min-w-0"
                       >
                         <span className="truncate min-w-0">{tg.name_vi && lang === 'vi' ? tg.name_vi : tg.name}</span>
                         <span className="text-[10px] font-mono text-slate-400 truncate shrink-0">{tg.slug}</span>
@@ -929,9 +929,9 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
               </div>
 
               {/* Chosen tags */}
-              <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 min-w-0 flex flex-col">
-                <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-zinc-800">
-                  <span className="text-xs font-bold text-slate-700 dark:text-zinc-300 truncate">
+              <div className="rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 min-w-0 flex flex-col">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-900/10 dark:border-white/10">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">
                     {t('admin.blog_chosen_tags')}
                   </span>
                   <button
@@ -942,28 +942,28 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                     {t('admin.blog_remove_all')}
                   </button>
                 </div>
-                <div className="p-2 border-b border-slate-200 dark:border-zinc-800">
-                  <div className="inline-flex items-center gap-1.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950">
+                <div className="p-2 border-b border-slate-900/10 dark:border-white/10">
+                  <div className="inline-flex items-center gap-1.5 w-full px-2 py-1.5 rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75">
                     <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <input
                       type="text"
                       value={chosenQuery}
                       onChange={(e) => setChosenQuery(e.target.value)}
                       placeholder={t('admin.blog_filter_tags', 'Filter tags...', 'Lọc thẻ...')}
-                      className="w-full min-w-0 bg-transparent text-xs text-slate-900 dark:text-zinc-100 focus:outline-none"
+                      className="w-full min-w-0 bg-transparent text-xs text-slate-900 dark:text-white focus:outline-none"
                     />
                   </div>
                 </div>
                 <div className="max-h-56 overflow-y-auto p-1.5 space-y-0.5">
                   {filteredChosenTags.length === 0 ? (
-                    <p className="px-2 py-3 text-[11px] text-slate-400 dark:text-zinc-500 italic">{t('admin.blog_no_chosen', 'No tags chosen', 'Chưa chọn thẻ')}</p>
+                    <p className="px-2 py-3 text-[11px] text-slate-400 dark:text-slate-400 italic">{t('admin.blog_no_chosen', 'No tags chosen', 'Chưa chọn thẻ')}</p>
                   ) : (
                     filteredChosenTags.map((tg) => (
                       <button
                         key={tg.id}
                         type="button"
                         onClick={() => removeTag(tg.id)}
-                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-rose-500/10 text-slate-700 dark:text-zinc-300 transition cursor-pointer min-w-0"
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-rose-500/10 text-slate-700 dark:text-slate-300 transition cursor-pointer min-w-0"
                       >
                         <span className="truncate min-w-0">{tg.name_vi && lang === 'vi' ? tg.name_vi : tg.name}</span>
                         <span className="text-[10px] font-mono text-slate-400 truncate shrink-0">{tg.slug}</span>
@@ -976,8 +976,8 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
           </section>
 
           {/* Post content */}
-          <section className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 shadow-xs min-w-0">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          <section className="p-4 sm:p-6 rounded-2xl tyyoj-glass space-y-3 shadow-xs min-w-0">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               {t('admin.blog_post_content', 'Post content', 'Nội dung bài viết')}
             </label>
             <div className="min-w-0">
@@ -991,8 +991,8 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
           </section>
 
           {/* OpenGraph image */}
-          <section className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 shadow-xs min-w-0">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+          <section className="p-4 sm:p-6 rounded-2xl tyyoj-glass space-y-3 shadow-xs min-w-0">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               {t('admin.blog_og_image', 'OpenGraph image', 'Ảnh OpenGraph')}
             </label>
             <div className="flex flex-col sm:flex-row gap-3 min-w-0">
@@ -1004,10 +1004,10 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
-                className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                className="flex-1 min-w-0 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
               />
               {form.og_image.trim() && (
-                <div className="shrink-0 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 overflow-hidden w-24 h-24">
+                <div className="shrink-0 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] overflow-hidden w-24 h-24">
                   <img
                     src={form.og_image.trim()}
                     alt={t('admin.blog_og_preview', 'OpenGraph preview', 'Xem trước OpenGraph')}
@@ -1020,16 +1020,16 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
           </section>
 
           {/* Collapsible Summary */}
-          <section className="p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 shadow-xs min-w-0">
+          <section className="p-4 sm:p-6 rounded-2xl tyyoj-glass space-y-3 shadow-xs min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {t('admin.blog_summary', 'Summary', 'Tóm tắt')}
               </label>
               <button
                 type="button"
                 onClick={() => setSummaryOpen((v) => !v)}
                 aria-expanded={summaryOpen}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-slate-300 cursor-pointer"
               >
                 {summaryOpen ? t('admin.blog_hide') : t('admin.blog_show')}
               </button>
@@ -1051,7 +1051,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
             <button
               type="button"
               onClick={backToList}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-slate-900/15 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
             >
               {t('admin.cancel')}
             </button>
@@ -1067,14 +1067,14 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
               type="button"
               disabled={saving}
               onClick={() => void savePost('continue')}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="px-4 py-2.5 rounded-xl border border-slate-900/15 dark:border-white/15 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {t('admin.blog_save_continue')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-md shadow-rose-600/20 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold shadow-md shadow-pink-500/20 cursor-pointer disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
               {saving ? t('admin.blog_saving', 'Saving...', 'Đang lưu...') : t('admin.blog_save')}
@@ -1100,9 +1100,9 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
         {/* Inline tag creation modal */}
         {tagModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-md max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-xl">
+            <div className="w-full max-w-md max-w-[calc(100vw-2rem)] rounded-2xl tyyoj-glass p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Tag className="w-4 h-4 text-rose-500" />
                   {t('admin.blog_add_tag')}
                 </h3>
@@ -1112,7 +1112,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
               </div>
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admin.blog_tag_name', 'Name', 'Tên')}
                   </label>
                   <input
@@ -1120,22 +1120,22 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                     required
                     value={tagDraft.name}
                     onChange={(e) => setTagDraft((d) => ({ ...d, name: e.target.value }))}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admin.blog_tag_name_vi', 'Name (VI)', 'Tên (VI)')} <span className="text-slate-400">{t('admin.optional', 'optional', 'tuỳ chọn')}</span>
                   </label>
                   <input
                     type="text"
                     value={tagDraft.name_vi}
                     onChange={(e) => setTagDraft((d) => ({ ...d, name_vi: e.target.value }))}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admin.blog_tag_slug', 'Slug', 'Slug')} <span className="text-slate-400">{t('admin.optional', 'optional', 'tuỳ chọn')}</span>
                   </label>
                   <input
@@ -1145,7 +1145,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                     spellCheck={false}
                     autoCapitalize="off"
                     autoCorrect="off"
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                   />
                 </div>
               </div>
@@ -1153,7 +1153,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setTagModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 text-xs font-semibold cursor-pointer"
                 >
                   {t('admin.cancel')}
                 </button>
@@ -1161,7 +1161,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                   type="button"
                   disabled={tagSaving || !tagDraft.name.trim()}
                   onClick={() => void createTag()}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {tagSaving ? t('admin.blog_saving', 'Saving...', 'Đang lưu...') : t('admin.blog_add_tag')}
                 </button>
@@ -1178,11 +1178,11 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
     <div className="w-full min-w-0 max-w-full space-y-4">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('admin.blogs')}</h2>
+        <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('admin.blogs')}</h2>
         <button
           type="button"
           onClick={openAddStudio}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{t('admin.blog_add_post', 'Add blog post', 'Thêm bài viết')}</span>
@@ -1190,8 +1190,8 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-2 sm:items-center p-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-        <div className="inline-flex items-center gap-1.5 flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950">
+      <div className="flex flex-col sm:flex-row gap-2 sm:items-center p-3 rounded-2xl tyyoj-glass">
+        <div className="inline-flex items-center gap-1.5 flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75">
           <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <input
             type="text"
@@ -1201,7 +1201,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
               setPage(1);
             }}
             placeholder={t('admin.blog_search', 'Search posts...', 'Tìm bài viết...')}
-            className="w-full min-w-0 bg-transparent text-xs text-slate-900 dark:text-zinc-100 focus:outline-none"
+            className="w-full min-w-0 bg-transparent text-xs text-slate-900 dark:text-white focus:outline-none"
           />
         </div>
         <select
@@ -1210,7 +1210,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
             setVisibility(e.target.value as BlogVisibilityFilter);
             setPage(1);
           }}
-          className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+          className="rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
         >
           {VISIBILITY_OPTIONS.map((v) => (
             <option key={v} value={v}>
@@ -1221,10 +1221,10 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
       </div>
 
       {/* Table */}
-      <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+      <div className="rounded-2xl tyyoj-glass overflow-hidden">
         <div className="w-full overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+            <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
               <tr>
                 <th className="py-3 px-4 whitespace-nowrap">{t('admin.blog_col_title', 'Title', 'Tiêu đề')}</th>
                 <th className="py-3 px-4 whitespace-nowrap">{t('admin.blog_col_authors', 'Authors', 'Tác giả')}</th>
@@ -1236,7 +1236,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                 <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
               {listError ? (
                 <tr>
                   <td colSpan={8} className="py-8 px-4 text-center text-rose-600 dark:text-rose-400">
@@ -1245,18 +1245,18 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                 </tr>
               ) : posts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 px-4 text-center text-slate-400 dark:text-zinc-500">
+                  <td colSpan={8} className="py-8 px-4 text-center text-slate-400 dark:text-slate-400">
                     {t('admin.blog_empty', 'No blog posts found.', 'Không tìm thấy bài viết.')}
                   </td>
                 </tr>
               ) : (
                 posts.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                  <tr key={p.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
                     <td className="py-3 px-4 min-w-0 max-w-[280px]">
-                      <div className="font-medium text-slate-900 dark:text-zinc-100 truncate" title={p.title}>
+                      <div className="font-medium text-slate-900 dark:text-white truncate" title={p.title}>
                         {p.title}
                       </div>
-                      <div className="font-mono text-[10px] text-slate-400 dark:text-zinc-500 truncate" title={p.slug}>
+                      <div className="font-mono text-[10px] text-slate-400 dark:text-slate-400 truncate" title={p.slug}>
                         {p.slug}
                       </div>
                     </td>
@@ -1265,13 +1265,13 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                         {(p.authors ?? []).map((a) => (
                           <span key={a.id} className="inline-flex items-center gap-1 min-w-0" title={a.username}>
                             <UserAvatar username={a.username} avatarUrl={a.avatar_url} size="xs" />
-                            <span className="text-[11px] text-slate-600 dark:text-zinc-400 truncate max-w-[90px]">{a.username}</span>
+                            <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[90px]">{a.username}</span>
                           </span>
                         ))}
                         {(!p.authors || p.authors.length === 0) && p.author && (
                           <span className="inline-flex items-center gap-1 min-w-0" title={p.author}>
                             <UserAvatar username={p.author} avatarUrl={p.author_avatar} size="xs" />
-                            <span className="text-[11px] text-slate-600 dark:text-zinc-400 truncate max-w-[90px]">{p.author}</span>
+                            <span className="text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[90px]">{p.author}</span>
                           </span>
                         )}
                       </div>
@@ -1280,19 +1280,19 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                     <td className="py-3 px-4 whitespace-nowrap">{flagCell(p.is_global)}</td>
                     <td className="py-3 px-4 whitespace-nowrap">{flagCell(p.is_public)}</td>
                     <td className="py-3 px-4 whitespace-nowrap">{flagCell(p.is_sticky)}</td>
-                    <td className="py-3 px-4 whitespace-nowrap font-mono text-slate-500 dark:text-zinc-400">{formatDateTime(p.publish_after)}</td>
+                    <td className="py-3 px-4 whitespace-nowrap font-mono text-slate-500 dark:text-slate-400">{formatDateTime(p.publish_after)}</td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
                         <button
                           type="button"
                           onClick={() => void openEditStudio(p.id)}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[11px] font-semibold cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 text-[11px] font-semibold cursor-pointer"
                         >
                           {t('admin.edit', 'Edit', 'Sửa')}
                         </button>
                         <Link
                           to={`/blog/${p.slug}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[11px] font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 text-[11px] font-semibold"
                         >
                           <Eye className="w-3 h-3" />
                           {t('admin.view', 'View', 'Xem')}

@@ -4,16 +4,63 @@
 
 @layer base {
   body {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Be Vietnam Pro", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  code, pre {
-    font-family: "JetBrains Mono", monospace;
+
+  code, pre, .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 }
 
-/* Emil Kowalski UI Polish - Instant responsive tactile feedback */
+@layer components {
+  .font-display {
+    font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  }
+
+  .tabular-nums-meta {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tyyoj-glass {
+    @apply bg-white/80 dark:bg-[#0f172a]/70 backdrop-blur-md border border-slate-900/10 dark:border-white/10 shadow-sm dark:shadow-[0_14px_40px_-14px_rgba(2,6,23,0.72)];
+  }
+
+  .tyyoj-glass-subtle {
+    @apply bg-white/60 dark:bg-[#0b1222]/55 backdrop-blur-sm border border-slate-900/8 dark:border-white/8;
+  }
+
+  .tyyoj-glass-header {
+    @apply bg-white/82 dark:bg-[#090e1a]/78 backdrop-blur-xl border-slate-900/10 dark:border-white/10;
+  }
+
+  .tyyoj-glass-modal {
+    @apply bg-white/95 dark:bg-[#0f172a]/92 backdrop-blur-xl border border-slate-900/12 dark:border-white/12 shadow-xl dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)];
+  }
+
+  .tyyoj-input {
+    @apply h-[38px] px-3 rounded-lg text-sm bg-white/85 dark:bg-[#070b14]/70 border border-slate-300/80 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400/75 focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-colors;
+  }
+
+  .tyyoj-select {
+    @apply h-[38px] px-3 rounded-lg text-sm bg-white/85 dark:bg-[#070b14]/75 border border-slate-300/80 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-colors;
+  }
+
+  .tyyoj-textarea {
+    @apply px-3 py-2 rounded-lg text-sm bg-white/85 dark:bg-[#070b14]/70 border border-slate-300/80 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400/75 focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-colors;
+  }
+
+  .tyyoj-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[38px] rounded-lg text-sm font-semibold bg-pink-600 hover:bg-pink-500 text-white dark:bg-[#f472b6] dark:hover:bg-[#f9a8d4] dark:text-[#070b14] shadow-sm dark:shadow-[0_4px_20px_-4px_rgba(244,114,182,0.45)] transition cursor-pointer disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .tyyoj-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[38px] rounded-lg text-sm font-medium bg-white/75 hover:bg-white/95 dark:bg-white/8 dark:hover:bg-white/14 text-slate-700 dark:text-slate-200 border border-slate-300/80 dark:border-white/12 transition cursor-pointer disabled:opacity-50 disabled:pointer-events-none;
+  }
+}
+
+/* Crisp responsive tactile micro-interaction */
 button, .btn {
-  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, border-color 160ms ease;
 }
 
 button:active, .btn:active {
@@ -32,40 +79,4 @@ button:active, .btn:active {
 pre {
   max-width: 100%;
   overflow-x: auto;
-}
-
-/* Print protection for problem statements */
-.tyyoj-print-notice {
-  display: none;
-}
-
-@media print {
-  .tyyoj-protected-statement-content {
-    display: none !important;
-  }
-
-  .tyyoj-print-notice {
-    display: block !important;
-  }
-
-  body.tyyoj-contest-shielded * {
-    display: none !important;
-    visibility: hidden !important;
-  }
-}
-
-/* Full-page contest shield selective text selection (preserves sample I/O & code editor) */
-.tyyoj-contest-shield-root {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.tyyoj-contest-shield-root [data-sample-io="true"],
-.tyyoj-contest-shield-root [data-sample-io="true"] *,
-.tyyoj-contest-shield-root .cm-editor,
-.tyyoj-contest-shield-root .cm-editor *,
-.tyyoj-contest-shield-root textarea,
-.tyyoj-contest-shield-root input {
-  -webkit-user-select: text;
-  user-select: text;
 }

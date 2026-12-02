@@ -61,12 +61,12 @@ export const SearchableUserMultiSelect: React.FC<SearchableUserMultiSelectProps>
 
   return (
     <div className="space-y-1.5 relative">
-      <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
         {label}
       </label>
 
       {/* Selected User Chips */}
-      <div className="min-h-[38px] p-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 flex flex-wrap items-center gap-1.5">
+      <div className="min-h-[38px] p-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 flex flex-wrap items-center gap-1.5">
         {selected.map((uname) => (
           <span
             key={uname}
@@ -106,14 +106,14 @@ export const SearchableUserMultiSelect: React.FC<SearchableUserMultiSelectProps>
               }
             }}
             placeholder={placeholder}
-            className="w-full bg-transparent text-xs text-slate-900 dark:text-zinc-100 focus:outline-none py-1"
+            className="w-full bg-transparent text-xs text-slate-900 dark:text-white focus:outline-none py-1"
           />
         </div>
       </div>
 
       {/* Dropdown Options */}
       {isOpen && filtered.length > 0 && (
-        <div className="absolute left-0 right-0 z-40 mt-1 max-h-44 overflow-y-auto rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl divide-y divide-slate-100 dark:divide-zinc-800">
+        <div className="absolute left-0 right-0 z-40 mt-1 max-h-44 overflow-y-auto rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass shadow-xl divide-y divide-slate-900/10 dark:divide-white/10">
           {filtered.slice(0, 12).map((u) => (
             <button
               key={u.id}
@@ -124,7 +124,7 @@ export const SearchableUserMultiSelect: React.FC<SearchableUserMultiSelectProps>
               }}
               className="w-full flex items-center justify-between px-3 py-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-zinc-800 transition cursor-pointer"
             >
-              <span className="font-mono font-semibold text-slate-800 dark:text-zinc-200">
+              <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
                 {u.username}
               </span>
               <span className="flex items-center gap-1 text-[11px] text-slate-400">

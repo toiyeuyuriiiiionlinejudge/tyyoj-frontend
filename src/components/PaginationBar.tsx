@@ -1,9 +1,10 @@
 /**
- * @file Shared pagination bar for directory and scoreboard tables.
+ * @file Shared Scenic Twilight Glass pagination bar for directory and scoreboard tables.
  */
 
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useI18n } from '../context/useI18n';
 
 export interface PaginationBarProps {
   /** Current 1-based page number. */
@@ -25,9 +26,10 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
   page,
   hasNext,
   onPageChange,
-  prevLabel = 'Previous',
-  nextLabel = 'Next',
+  prevLabel,
+  nextLabel,
 }) => {
+  const { t } = useI18n();
   if (page <= 1 && !hasNext) return null;
 
   return (
@@ -36,19 +38,21 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
         type="button"
         disabled={page <= 1}
         onClick={() => onPageChange(Math.max(1, page - 1))}
-        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 font-semibold text-slate-700 dark:text-zinc-300 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+        className="tyyoj-btn-secondary px-3 py-1.5 min-h-[34px] text-xs disabled:cursor-not-allowed"
       >
         <ChevronLeft className="w-3.5 h-3.5" />
-        {prevLabel}
+        {prevLabel || t('contests.prev')}
       </button>
-      <span className="font-mono text-slate-500 dark:text-zinc-400">Page {page}</span>
+      <span className="font-mono tabular-nums-meta text-slate-600 dark:text-slate-300 px-3 py-1 rounded-full tyyoj-glass-subtle">
+        {t('common.page')} {page}
+      </span>
       <button
         type="button"
         disabled={!hasNext}
         onClick={() => onPageChange(page + 1)}
-        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 font-semibold text-slate-700 dark:text-zinc-300 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+        className="tyyoj-btn-secondary px-3 py-1.5 min-h-[34px] text-xs disabled:cursor-not-allowed"
       >
-        {nextLabel}
+        {nextLabel || t('contests.next')}
         <ChevronRight className="w-3.5 h-3.5" />
       </button>
     </div>

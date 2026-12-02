@@ -1,5 +1,5 @@
 /**
- * @file Contest hub (/contests) displaying live/upcoming/past contests, virtual join, and cloning.
+ * @file Contest hub (/contests) in Scenic Twilight Glass displaying live/upcoming/past rounds.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -179,7 +179,7 @@ export const ContestsView: React.FC = () => {
         }
       },
     },
-    [['contests-list', globalLang]]
+    [['contests-list', globalLang]],
   );
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -196,10 +196,10 @@ export const ContestsView: React.FC = () => {
     });
     const d = await res.json();
     if (res.ok) {
-      setRegMsg({ text: d.message || 'Registered!', isError: false });
+      setRegMsg({ text: d.message || t('contests.reg_success'), isError: false });
       loadContests();
     } else {
-      setRegMsg({ text: d.error || 'Registration failed', isError: true });
+      setRegMsg({ text: d.error || t('contests.reg_failed'), isError: true });
     }
   };
 
@@ -212,9 +212,9 @@ export const ContestsView: React.FC = () => {
     });
     const d = await res.json();
     if (res.ok) {
-      setRatingMsg(d.message || `Successfully rated ${key}!`);
+      setRatingMsg(d.message || t('contests.rate_success'));
     } else {
-      setRatingMsg(d.error || 'Failed to rate contest.');
+      setRatingMsg(d.error || t('contests.rate_failed'));
     }
   };
 
@@ -235,8 +235,8 @@ export const ContestsView: React.FC = () => {
         if (!active || !Array.isArray(d?.data)) return;
         setHasAdminOrg(
           d.data.some((o: { is_org_admin?: boolean; can_create_contest?: boolean }) =>
-            Boolean(o?.is_org_admin || o?.can_create_contest)
-          )
+            Boolean(o?.is_org_admin || o?.can_create_contest),
+          ),
         );
       })
       .catch(() => {});
@@ -267,7 +267,13 @@ export const ContestsView: React.FC = () => {
     return (
       <div
         key={c.key}
-        className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 hover:border-rose-500/40 transition shadow-sm flex flex-col justify-between gap-4"
+        className={`rounded-2xl tyyoj-glass p-5 sm:p-6 hover:border-pink-400/45 transition flex flex-col justify-between gap-4 border-t-2 ${
+          state === 'active'
+            ? 'border-t-emerald-400'
+            : state === 'upcoming'
+              ? 'border-t-amber-400'
+              : 'border-t-slate-400/50'
+        }`}
       >
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-3">
@@ -275,64 +281,64 @@ export const ContestsView: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to={`/contest/${c.key}`}
-                  className="text-lg font-extrabold text-slate-900 dark:text-zinc-100 hover:text-rose-600 dark:hover:text-rose-400 transition"
+                  className="font-display text-xl font-bold text-slate-900 dark:text-white hover:text-pink-600 dark:hover:text-pink-300 transition"
                 >
                   {c.name}
                 </Link>
                 {c.org_short_name && (
-                  <span className="px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[10px] font-mono font-bold">
+                  <span className="px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 text-[10px] font-mono font-bold">
                     [{c.org_short_name}]
                   </span>
                 )}
               </div>
-              <p className="text-xs font-mono text-slate-400 mt-0.5">{c.key}</p>
+              <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">{c.key}</p>
             </div>
             <Trophy className="w-5 h-5 text-amber-500 shrink-0" />
           </div>
 
-          <p className="text-xs text-slate-600 dark:text-zinc-400 line-clamp-2">
+          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
             {c.summary || c.description}
           </p>
 
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
-            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 uppercase font-semibold">
+            <span className="px-2 py-0.5 rounded tyyoj-glass-subtle text-slate-700 dark:text-slate-200 uppercase font-semibold">
               {c.format_name || c.format}
             </span>
             <span
               className={`px-2 py-0.5 rounded font-semibold ${
                 c.is_rated
-                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                  : 'bg-slate-100 dark:bg-zinc-800 text-slate-500'
+                  ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                  : 'tyyoj-glass-subtle text-slate-500 dark:text-slate-400'
               }`}
             >
               {c.is_rated ? t('contests.rated_badge') : t('contests.unrated_badge')}
             </span>
             {(c.is_frozen || isNowFrozen) && (
-              <span className="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold">
-                FROZEN
+              <span className="px-2 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 font-semibold">
+                {t('contests.frozen_badge')}
               </span>
             )}
             {c.pinned && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 font-semibold">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 font-semibold">
                 <Pin className="w-3 h-3" />
                 {t('contests.pinned_badge')}
               </span>
             )}
             {c.access_code_required && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded tyyoj-glass-subtle text-slate-700 dark:text-slate-200">
                 <Lock className="w-3 h-3" />
-                Code
+                {t('contests.code_badge')}
               </span>
             )}
             {c.is_registered && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-semibold">
                 <CheckCircle2 className="w-3 h-3" />
                 {t('contests.registered')}
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 pt-1 tabular-nums-meta">
             <span className="inline-flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-amber-500" />
               {state === 'upcoming'
@@ -341,56 +347,57 @@ export const ContestsView: React.FC = () => {
                   ? `${t('contests.ends_in')}: ${formatCountdown(endMs - nowMs)}`
                   : `${t('contests.ended')} • ${new Date(c.end_time).toLocaleDateString()}`}
             </span>
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 font-mono">
               <Users className="w-3.5 h-3.5" />
               {c.participant_count ?? 0}
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-zinc-800/70">
-          <Link
-            to={`/contest/${c.key}`}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition"
-          >
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-900/10 dark:border-white/10">
+          <Link to={`/contest/${c.key}`} className="tyyoj-btn-primary px-3.5 py-1.5 min-h-[32px] text-xs">
             <span>{t('contests.enter_contest')}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
           <button
+            type="button"
             onClick={() => {
               setSelectedContest(c.key);
               setActiveEngine('');
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-xs font-semibold transition cursor-pointer"
+            className="tyyoj-btn-secondary px-3 py-1.5 min-h-[32px] text-xs font-semibold"
           >
             <Award className="w-3.5 h-3.5 text-amber-500" />
-            {t('contests.scoreboard')}
+            <span>{t('contests.scoreboard')}</span>
           </button>
           {token && !c.is_registered && (
             <button
+              type="button"
               onClick={() => {
                 setRegisteringKey(c.key);
                 setRegMsg(null);
                 setIsVirtual(state === 'past' && !c.disallow_virtual);
               }}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
+              className="tyyoj-btn-secondary px-3 py-1.5 min-h-[32px] text-xs font-semibold"
             >
               {t('contests.register')}
             </button>
           )}
           {Boolean(token && user && (c.can_manage_translations ?? c.can_edit ?? canManageContestsGlobal)) && (
             <button
+              type="button"
               onClick={() => setTranslatingKey(c.key)}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+              className="p-1.5 rounded-lg tyyoj-glass-subtle text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 cursor-pointer"
               title={t('translations.manage')}
             >
-              <Globe className="w-3.5 h-3.5 text-blue-500" />
+              <Globe className="w-3.5 h-3.5 text-sky-500" />
             </button>
           )}
           {Boolean(token && user && (c.can_rate ?? canRateContestGlobal) && c.is_rated) && (
             <button
+              type="button"
               onClick={() => handleRateContest(c.key)}
-              className="px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-semibold cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-sky-500/12 border border-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer"
             >
               {t('contest.btn_rate')}
             </button>
@@ -401,21 +408,18 @@ export const ContestsView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-zinc-800 pb-4">
+    <div className="space-y-6 py-4 sm:py-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-            <Trophy className="w-6 h-6 text-amber-500" />
-            {t('contests.title')}
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Trophy className="w-7 h-7 text-amber-500 shrink-0" />
+            <span>{t('contests.title')}</span>
           </h1>
-          <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">{t('contests.subtitle')}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{t('contests.subtitle')}</p>
         </div>
 
         {canShowCreateButton && (
-          <Link
-            to="/contests/create"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition whitespace-nowrap"
-          >
+          <Link to="/contests/create" className="tyyoj-btn-primary text-xs whitespace-nowrap">
             <Plus className="w-4 h-4" />
             <span>{t('contests.create_btn')}</span>
           </Link>
@@ -423,43 +427,43 @@ export const ContestsView: React.FC = () => {
       </div>
 
       {ratingMsg && (
-        <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-700 dark:text-blue-300 text-sm flex items-center justify-between">
+        <div className="p-4 rounded-xl bg-sky-500/12 border border-sky-500/30 text-sky-800 dark:text-sky-200 text-sm flex items-center justify-between">
           <span>{ratingMsg}</span>
-          <button onClick={() => setRatingMsg(null)} className="text-xs underline cursor-pointer">
-            Dismiss
+          <button type="button" onClick={() => setRatingMsg(null)} className="text-xs underline cursor-pointer">
+            {t('contests.dismiss')}
           </button>
         </div>
       )}
 
       {/* Bilingual Feature Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 space-y-1.5 shadow-xs">
-          <div className="flex items-center gap-2 text-rose-500 dark:text-rose-400 font-semibold text-sm">
+        <div className="rounded-2xl tyyoj-glass border-t-2 border-t-pink-400 p-4 space-y-1.5">
+          <div className="flex items-center gap-2 text-pink-600 dark:text-pink-300 font-semibold text-sm">
             <Award className="w-4 h-4" />
-            {t('contests.feat_formats_title')}
+            <span>{t('contests.feat_formats_title')}</span>
           </div>
-          <p className="text-xs text-slate-600 dark:text-zinc-400">{t('contests.feat_formats_desc')}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_formats_desc')}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 space-y-1.5 shadow-xs">
-          <div className="flex items-center gap-2 text-amber-500 dark:text-amber-400 font-semibold text-sm">
+        <div className="rounded-2xl tyyoj-glass border-t-2 border-t-amber-400 p-4 space-y-1.5">
+          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-300 font-semibold text-sm">
             <Clock className="w-4 h-4" />
-            {t('contests.feat_frozen_title')}
+            <span>{t('contests.feat_frozen_title')}</span>
           </div>
-          <p className="text-xs text-slate-600 dark:text-zinc-400">{t('contests.feat_frozen_desc')}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_frozen_desc')}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 space-y-1.5 shadow-xs">
-          <div className="flex items-center gap-2 text-blue-500 dark:text-blue-400 font-semibold text-sm">
+        <div className="rounded-2xl tyyoj-glass border-t-2 border-t-sky-400 p-4 space-y-1.5">
+          <div className="flex items-center gap-2 text-sky-600 dark:text-sky-300 font-semibold text-sm">
             <Shield className="w-4 h-4" />
-            {t('contests.feat_elo_title')}
+            <span>{t('contests.feat_elo_title')}</span>
           </div>
-          <p className="text-xs text-slate-600 dark:text-zinc-400">{t('contests.feat_elo_desc')}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_elo_desc')}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 space-y-1.5 shadow-xs">
-          <div className="flex items-center gap-2 text-emerald-500 dark:text-emerald-400 font-semibold text-sm">
+        <div className="rounded-2xl tyyoj-glass border-t-2 border-t-emerald-400 p-4 space-y-1.5">
+          <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-300 font-semibold text-sm">
             <Users className="w-4 h-4" />
-            {t('contests.feat_virtual_title')}
+            <span>{t('contests.feat_virtual_title')}</span>
           </div>
-          <p className="text-xs text-slate-600 dark:text-zinc-400">{t('contests.feat_virtual_desc')}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_virtual_desc')}</p>
         </div>
       </div>
 
@@ -476,11 +480,12 @@ export const ContestsView: React.FC = () => {
           ).map((tab) => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setCategory(tab.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition border ${
                 category === tab.id
-                  ? 'bg-rose-600 text-white shadow-sm'
-                  : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300'
+                  ? 'bg-pink-600 dark:bg-[#f472b6] text-white dark:text-[#070b14] border-pink-600 dark:border-[#f472b6]'
+                  : 'tyyoj-glass-subtle text-slate-700 dark:text-slate-300 hover:border-pink-400/50'
               }`}
             >
               {tab.label}
@@ -489,13 +494,13 @@ export const ContestsView: React.FC = () => {
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('contests.search_placeholder')}
-            className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-9 pr-3 py-2 text-xs"
+            className="w-full tyyoj-input pl-9 pr-3 text-xs"
           />
         </div>
       </div>
@@ -525,7 +530,7 @@ export const ContestsView: React.FC = () => {
           )}
           {categorized.past.length > 0 && (
             <div className="space-y-3">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {t('contests.tab_past')}
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -534,13 +539,13 @@ export const ContestsView: React.FC = () => {
             </div>
           )}
           {contests.length === 0 && (
-            <div className="p-12 text-center rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-500">
+            <div className="p-12 text-center rounded-2xl tyyoj-glass text-slate-500 dark:text-slate-400">
               {t('contests.empty')}
             </div>
           )}
         </div>
       ) : contests.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-500">
+        <div className="p-12 text-center rounded-2xl tyyoj-glass text-slate-500 dark:text-slate-400">
           {t('contests.empty')}
         </div>
       ) : (
@@ -549,39 +554,41 @@ export const ContestsView: React.FC = () => {
 
       {/* Quick Scoreboard Modal */}
       {selectedContest && scoreboardData && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-4xl max-w-[calc(100vw-2rem)] max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
-              <div>
-                <h3 className="font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                  <Trophy className="w-5 h-5 text-amber-500" />
+        <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="tyyoj-glass-modal rounded-2xl w-full max-w-4xl max-w-[calc(100vw-2rem)] max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/10 dark:border-white/10">
+              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-amber-500" />
+                <span>
                   {t('contests.scoreboard')}: {selectedContest}
-                </h3>
-              </div>
+                </span>
+              </h3>
               <button
+                type="button"
                 onClick={() => setSelectedContest(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-zinc-100 cursor-pointer"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {scoreboardData.is_currently_frozen && (
-              <div className="px-6 py-2.5 bg-blue-500/10 border-b border-blue-500/20 text-xs text-blue-700 dark:text-blue-300 flex items-center gap-2 font-medium">
+              <div className="px-6 py-2.5 bg-sky-500/12 border-b border-sky-500/20 text-xs text-sky-800 dark:text-sky-300 flex items-center gap-2 font-medium">
                 <AlertCircle className="w-4 h-4 shrink-0" />
-                {t('contests.freeze_notice')}
+                <span>{t('contests.freeze_notice')}</span>
               </div>
             )}
 
-            <div className="px-6 py-3 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 flex items-center gap-2 overflow-x-auto text-xs">
+            <div className="px-6 py-3 border-b border-slate-900/10 dark:border-white/10 flex items-center gap-2 overflow-x-auto text-xs">
               {['tyyoj', 'icpc', 'ioi', 'legacy_ioi', 'atcoder', 'ecoo'].map((eng) => (
                 <button
                   key={eng}
+                  type="button"
                   onClick={() => setActiveEngine(eng)}
                   className={`px-3 py-1 rounded-lg font-mono font-medium uppercase cursor-pointer ${
                     (activeEngine || scoreboardData.format) === eng
-                      ? 'bg-rose-600 text-white'
-                      : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-200 dark:hover:bg-zinc-800'
+                      ? 'bg-pink-600 dark:bg-[#f472b6] text-white dark:text-[#070b14]'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10'
                   }`}
                 >
                   {eng}
@@ -591,37 +598,42 @@ export const ContestsView: React.FC = () => {
 
             <div className="p-6 flex-1 min-h-0 overflow-y-auto">
               <div className="w-full overflow-x-auto">
-                <table className="w-full text-left text-xs font-mono">
-                  <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+                <table className="w-full text-left text-xs font-mono tabular-nums-meta">
+                  <thead className="border-b border-slate-900/10 dark:border-white/10 text-slate-500 dark:text-slate-400 uppercase">
                     <tr>
                       <th className="px-3 py-2.5">#</th>
                       <th className="px-4 py-2.5">{t('rankings.user')}</th>
                       <th className="px-4 py-2.5 text-right">{t('rankings.points')}</th>
-                      <th className="px-4 py-2.5 text-right">Penalty</th>
+                      <th className="px-4 py-2.5 text-right">{t('contests.penalty_col')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60">
+                  <tbody className="divide-y divide-slate-900/8 dark:divide-white/8">
                     {scoreboardData.standings.map((s, idx) => (
                       <tr key={idx}>
                         <td className="px-3 py-2.5 text-slate-400">{s.rank ?? idx + 1}</td>
                         <td className="px-4 py-2.5 font-sans font-semibold">
-                          <Link to={`/user/${s.username || s.user}`} className="hover:text-rose-500">
+                          <Link
+                            to={`/user/${s.username || s.user}`}
+                            className="hover:text-pink-500 dark:hover:text-pink-300"
+                          >
                             {s.username || s.user}
                           </Link>
                           {s.org_short_name && (
-                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 text-[10px] font-mono">
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 text-[10px] font-mono">
                               [{s.org_short_name}]
                             </span>
                           )}
                         </td>
                         <td className="px-4 py-2.5 text-right font-bold">{s.total_points ?? s.points ?? 0}</td>
-                        <td className="px-4 py-2.5 text-right text-slate-400">{s.penalty ?? 0}m</td>
+                        <td className="px-4 py-2.5 text-right text-slate-500 dark:text-slate-400">
+                          {s.penalty ?? 0}m
+                        </td>
                       </tr>
                     ))}
                     {scoreboardData.standings.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="py-8 text-center text-slate-400">
-                          No participants yet.
+                        <td colSpan={4} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                          {t('contests.no_participants')}
                         </td>
                       </tr>
                     )}
@@ -635,11 +647,15 @@ export const ContestsView: React.FC = () => {
 
       {/* Registration Modal */}
       {registeringKey && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-md max-w-[calc(100vw-2rem)] shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
-              <h3 className="font-bold text-slate-900 dark:text-zinc-100">{registeringKey}</h3>
-              <button onClick={() => setRegisteringKey(null)} className="text-slate-400 cursor-pointer">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="tyyoj-glass-modal rounded-2xl w-full max-w-md max-w-[calc(100vw-2rem)] overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/10 dark:border-white/10">
+              <h3 className="font-bold text-slate-900 dark:text-white">{registeringKey}</h3>
+              <button
+                type="button"
+                onClick={() => setRegisteringKey(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -647,15 +663,13 @@ export const ContestsView: React.FC = () => {
               {regMsg && (
                 <div
                   className={`p-3 rounded-xl text-xs ${
-                    regMsg.isError
-                      ? 'bg-rose-500/10 text-rose-600'
-                      : 'bg-emerald-500/10 text-emerald-600'
+                    regMsg.isError ? 'bg-rose-500/10 text-rose-600' : 'bg-emerald-500/10 text-emerald-600'
                   }`}
                 >
                   {regMsg.text}
                 </div>
               )}
-              <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-zinc-800 text-xs">
+              <div className="flex items-center justify-between p-3 rounded-xl tyyoj-glass-subtle text-xs">
                 <label htmlFor="virtual-mode" className="font-semibold">
                   {t('contests.virtual')}
                 </label>
@@ -667,19 +681,18 @@ export const ContestsView: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Access Code</label>
+                <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                  {t('contests.access_code_label')}
+                </label>
                 <input
                   type="text"
                   value={accessCode}
                   onChange={(e) => setAccessCode(e.target.value)}
-                  placeholder="Optional unless required"
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+                  placeholder={t('contests.access_code_optional')}
+                  className="w-full tyyoj-input font-mono text-xs"
                 />
               </div>
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-rose-600 hover:bg-rose-500 py-2.5 text-xs font-bold text-white cursor-pointer"
-              >
+              <button type="submit" className="w-full tyyoj-btn-primary text-xs">
                 {t('contests.register')}
               </button>
             </form>

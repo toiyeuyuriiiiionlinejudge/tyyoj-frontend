@@ -36,7 +36,9 @@ import {
   QUICK_RATING_VALUES,
   getRatingTier,
 } from '../components/DifficultyRatingBadge';
+import { ModalShell } from '../components/ModalShell';
 import { UserAvatar } from '../components/UserAvatar';
+import { VerdictBadge } from '../components/VerdictBadge';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { isGlobalAdmin } from '../utils/permissions';
@@ -239,10 +241,10 @@ export const OrganizationDetailView: React.FC = () => {
       : selectedTab;
   const setActiveTab = (tab: OrgTab) => setSelectedTab(tab);
 
-  const notify = (msg: string, err = false) => {
+  const notify = useCallback((msg: string, err = false) => {
     setToast({ msg, err });
     setTimeout(() => setToast(null), 3500);
-  };
+  }, []);
 
   const getHeaders = useCallback(
     (json = true) => {
@@ -264,7 +266,7 @@ export const OrganizationDetailView: React.FC = () => {
       });
       const json = await res.json();
       if (!res.ok) {
-        setErrorMsg(json.error || 'Organization not found');
+        setErrorMsg(json.error || t('orgs.not_found'));
       } else if (json.data) {
         const d = json.data;
         setOrg({
@@ -286,11 +288,11 @@ export const OrganizationDetailView: React.FC = () => {
         });
       }
     } catch {
-      setErrorMsg('Failed to load organization workspace');
+      setErrorMsg(t('orgs.load_failed'));
     } finally {
       setLoading(false);
     }
-  }, [slug, globalLang, getHeaders]);
+  }, [slug, globalLang, getHeaders, t]);
 
   const loadTabData = useCallback(
     async (tab: OrgTab) => {
@@ -356,7 +358,7 @@ export const OrganizationDetailView: React.FC = () => {
         if (!active) return;
         setErrorMsg(null);
         if (!ok) {
-          setErrorMsg(json.error || 'Organization not found');
+          setErrorMsg(json.error || t('orgs.not_found'));
         } else if (json.data) {
           const d = json.data;
           setOrg({
@@ -379,7 +381,7 @@ export const OrganizationDetailView: React.FC = () => {
         }
       })
       .catch(() => {
-        if (active) setErrorMsg('Failed to load organization workspace');
+        if (active) setErrorMsg(t('orgs.load_failed'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -387,7 +389,7 @@ export const OrganizationDetailView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [slug, globalLang, getHeaders]);
+  }, [slug, globalLang, getHeaders, t]);
 
   useEffect(() => {
     if (!slug) return;
@@ -443,12 +445,12 @@ export const OrganizationDetailView: React.FC = () => {
     });
     const d = await res.json();
     if (res.ok) {
-      notify(d.message || 'Success');
+      notify(d.message || t('orgs.join_success'));
       setJoinCode('');
       setJoinMsg('');
       loadOrganization();
     } else {
-      notify(d.error || 'Failed to join', true);
+      notify(d.error || t('orgs.join_failed'), true);
     }
   };
 
@@ -460,7 +462,7 @@ export const OrganizationDetailView: React.FC = () => {
     });
     const d = await res.json();
     if (res.ok) {
-      notify(d.message || 'Left organization');
+      notify(d.message || t('orgs.leave_ok'));
       setMembers([]);
       setProblems([]);
       setContests([]);
@@ -468,14 +470,14 @@ export const OrganizationDetailView: React.FC = () => {
       setActiveTab('home');
       loadOrganization();
     } else {
-      notify(d.error || 'Cannot leave organization', true);
+      notify(d.error || t('orgs.leave_err'), true);
     }
   };
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-sm text-slate-500 dark:text-zinc-400">
-        Loading organization <span className="font-mono font-bold">@{slug}</span>...
+      <div className="py-16 text-center text-sm text-slate-600 dark:text-slate-300">
+        {t('orgs.loading_detail')} <span className="font-mono font-bold">@{slug}</span>...
       </div>
     );
   }
@@ -483,17 +485,19 @@ export const OrganizationDetailView: React.FC = () => {
   if (errorMsg || !org) {
     return (
       <div className="max-w-xl mx-auto py-16 text-center space-y-4">
-        <Building2 className="w-12 h-12 mx-auto text-rose-500 opacity-70" />
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-zinc-100">
-          Organization Not Found
-        </h1>
-        <p className="text-sm text-slate-500">{errorMsg}</p>
-        <Link
-          to="/organizations"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold"
-        >
-          <ArrowLeft className="w-4 h-4" /> {t('orgs.title')}
-        </Link>
+        <div className="tyyoj-glass rounded-2xl p-8 space-y-4">
+          <Building2 className="w-12 h-12 mx-auto text-pink-500 opacity-80" />
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            {t('orgs.not_found')}
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{errorMsg}</p>
+          <Link
+            to="/organizations"
+            className="tyyoj-btn-primary inline-flex items-center gap-2 px-4 min-h-[38px] rounded-lg text-xs font-semibold"
+          >
+            <ArrowLeft className="w-4 h-4" /> {t('orgs.title')}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -505,7 +509,7 @@ export const OrganizationDetailView: React.FC = () => {
       : null;
 
   return (
-    <div className="space-y-6 py-6">
+    <div className="space-y-6 py-8">
       {toast && (
         <div
           className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-xs font-bold shadow-lg border ${
@@ -519,40 +523,40 @@ export const OrganizationDetailView: React.FC = () => {
       )}
 
       {/* Top Header Bar */}
-      <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-6 shadow-sm space-y-5">
+      <div className="tyyoj-glass rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 min-w-0">
             <img
               src={logoSrc}
               alt={org.name}
-              className="w-16 h-16 rounded-2xl object-cover border border-slate-200 dark:border-zinc-700 shadow-xs shrink-0"
+              className="w-16 h-16 rounded-2xl object-cover border border-slate-900/10 dark:border-white/15 shadow-xs shrink-0"
             />
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-zinc-100 flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-rose-600 dark:text-rose-400">
+            <div className="min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                <span className="font-mono text-pink-600 dark:text-pink-400">
                   [{org.slug}]
                 </span>
-                <span>- {org.name}</span>
+                <span>{org.name}</span>
                 {org.short_name && (
-                  <span className="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-xs font-mono font-bold">
+                  <span className="px-2 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 text-xs font-mono font-bold">
                     {org.short_name}
                   </span>
                 )}
               </h1>
-              <div className="text-xs text-slate-500 dark:text-zinc-400 mt-1 flex items-center gap-2 flex-wrap">
+              <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 flex items-center gap-2 flex-wrap">
                 <span className="font-mono">{org.slug}</span>
                 <span>•</span>
-                <span>Organization</span>
+                <span>{t('orgs.org_label')}</span>
                 <span>•</span>
-                <span className="font-mono">
+                <span className="font-mono tabular-nums-meta">
                   {org.member_count}
                   {org.max_size ? `/${org.max_size}` : ''} {t('orgs.members')}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
                     org.is_open
-                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                      : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                      : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
                   }`}
                 >
                   {org.is_open ? <Unlock className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
@@ -563,36 +567,32 @@ export const OrganizationDetailView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(canCreateOrgProblem || canCreateOrgContest) && (
-              <>
-                {canCreateOrgProblem && (
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateProblemOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{t('orgs.create_problem')}</span>
-                  </button>
-                )}
-                {canCreateOrgContest && (
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateContestOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{t('orgs.create_contest')}</span>
-                  </button>
-                )}
-              </>
+            {canCreateOrgProblem && (
+              <button
+                type="button"
+                onClick={() => setIsCreateProblemOpen(true)}
+                className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('orgs.create_problem')}</span>
+              </button>
+            )}
+            {canCreateOrgContest && (
+              <button
+                type="button"
+                onClick={() => setIsCreateContestOpen(true)}
+                className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 text-pink-500" />
+                <span>{t('orgs.create_contest')}</span>
+              </button>
             )}
           </div>
         </div>
 
         {/* Sub-Navigation Tabs: visible strictly to approved members, org admins, and site staff */}
         {canViewOrgResources && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 dark:border-zinc-800 pt-4">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-900/10 dark:border-white/10 pt-4">
             {[
               { key: 'home' as OrgTab, label: t('orgs.tab_home'), icon: Home },
               { key: 'users' as OrgTab, label: t('orgs.tab_users'), icon: Users },
@@ -608,10 +608,10 @@ export const OrganizationDetailView: React.FC = () => {
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                      : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                      ? 'bg-pink-600 text-white shadow-sm'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -629,50 +629,41 @@ export const OrganizationDetailView: React.FC = () => {
           {/* Main Column */}
           <div className="lg:col-span-2 min-w-0 space-y-6">
             {org.notice && (
-              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 space-y-2 shadow-xs">
+              <div className="tyyoj-glass-subtle rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5 space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
                   <AlertTriangle className="w-4 h-4" />
                   <span>{t('orgs.notice_banner')}</span>
                 </div>
-                <div className="prose dark:prose-invert max-w-none text-sm text-slate-800 dark:text-zinc-200">
+                <div className="prose dark:prose-invert max-w-none text-sm text-slate-800 dark:text-slate-200">
                   <MathMarkdown content={org.notice} />
                 </div>
               </div>
             )}
 
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-6 space-y-4 shadow-sm">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
-                {t('orgs.about_section')} [{org.slug}] - {org.name}
+            <div className="tyyoj-glass rounded-2xl p-6 space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 pb-2.5">
+                {t('orgs.about_section')} [{org.slug}] — {org.name}
               </h2>
-              <div className="prose dark:prose-invert max-w-none text-sm text-slate-800 dark:text-zinc-200 leading-relaxed">
-                <MathMarkdown
-                  content={
-                    org.about || 'No detailed description provided yet.'
-                  }
-                />
+              <div className="prose dark:prose-invert max-w-none text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                <MathMarkdown content={org.about || t('orgs.empty_about')} />
               </div>
             </div>
 
             {blogs.length > 0 && (
-              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-6 space-y-4 shadow-sm">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+              <div className="tyyoj-glass rounded-2xl p-6 space-y-4">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 pb-2.5">
                   {t('nav.blog')}
                 </h2>
                 <div className="space-y-4">
                   {blogs.map((b) => (
-                    <div
-                      key={b.id}
-                      className="p-4 rounded-xl border border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-2"
-                    >
+                    <div key={b.id} className="p-4 rounded-xl tyyoj-glass-subtle space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-bold text-sm text-slate-900 dark:text-zinc-100">
-                          {b.title}
-                        </h3>
-                        <span className="text-[11px] text-slate-400 font-mono">
+                        <h3 className="font-bold text-sm text-slate-900 dark:text-white">{b.title}</h3>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums-meta">
                           {b.author} • {new Date(b.created_at).toLocaleDateString()}
                         </span>
                       </div>
-                      <div className="prose dark:prose-invert max-w-none text-xs text-slate-700 dark:text-zinc-300">
+                      <div className="prose dark:prose-invert max-w-none text-xs text-slate-700 dark:text-slate-300">
                         <MathMarkdown content={b.content} />
                       </div>
                     </div>
@@ -685,22 +676,22 @@ export const OrganizationDetailView: React.FC = () => {
           {/* Right Sidebar */}
           <div className="space-y-5">
             {/* CONTROLS Card */}
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-3 shadow-sm">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+            <div className="tyyoj-glass rounded-2xl p-5 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 pb-2">
                 {t('orgs.controls')}
               </h3>
 
               {!token ? (
                 <Link
                   to="/login"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold"
+                  className="tyyoj-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 min-h-[38px] rounded-lg text-xs font-semibold"
                 >
                   <UserPlus className="w-4 h-4" />
                   {t('auth.signin')}
                 </Link>
               ) : !org.is_member ? (
                 org.has_pending_request ? (
-                  <div className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold">
+                  <div className="flex items-center justify-center gap-2 px-4 min-h-[38px] rounded-lg bg-amber-500/12 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold">
                     <Clock className="w-4 h-4" />
                     <span>{t('orgs.pending_badge')}</span>
                   </div>
@@ -710,22 +701,22 @@ export const OrganizationDetailView: React.FC = () => {
                       type="text"
                       value={joinCode}
                       onChange={(e) => setJoinCode(e.target.value)}
-                      placeholder="Access code (if required)"
-                      className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                      placeholder={t('orgs.access_code_placeholder')}
+                      className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                     />
                     {!org.is_open && (
                       <input
                         type="text"
                         value={joinMsg}
                         onChange={(e) => setJoinMsg(e.target.value)}
-                        placeholder="Request message (optional)"
-                        className="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                        placeholder={t('orgs.request_msg_placeholder')}
+                        className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                       />
                     )}
                     <button
                       type="button"
                       onClick={handleJoin}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 min-h-[38px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer"
                     >
                       <UserPlus className="w-4 h-4" />
                       <span>{t('orgs.join')}</span>
@@ -736,7 +727,7 @@ export const OrganizationDetailView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleLeave}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold transition cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 min-h-[38px] rounded-lg border border-rose-500/35 bg-rose-500/12 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-bold transition cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>{t('orgs.leave')}</span>
@@ -744,18 +735,18 @@ export const OrganizationDetailView: React.FC = () => {
               )}
 
               {canManage && (
-                <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                <div className="space-y-2 pt-2 border-t border-slate-900/10 dark:border-white/10">
                   <button
                     type="button"
                     onClick={() => setIsCostModalOpen(true)}
-                    className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer"
+                    className="tyyoj-btn-secondary w-full flex items-center justify-between px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-2">
                       <CreditCard className="w-4 h-4 text-indigo-500" />
                       {t('orgs.cost')}
                     </span>
                     {remainingCredit != null && (
-                      <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                      <span className="font-mono text-emerald-600 dark:text-emerald-400 tabular-nums-meta">
                         {remainingCredit.toFixed(1)}
                       </span>
                     )}
@@ -767,13 +758,13 @@ export const OrganizationDetailView: React.FC = () => {
                       loadRequests();
                       setIsRequestsModalOpen(true);
                     }}
-                    className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer"
+                    className="tyyoj-btn-secondary w-full flex items-center justify-between px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-2">
                       <UserCheck className="w-4 h-4 text-amber-500" />
                       {t('orgs.view_requests')}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono text-[11px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-pink-500/15 text-pink-600 dark:text-pink-300 font-mono text-[11px] font-bold tabular-nums-meta">
                       {org.pending_request_count}
                     </span>
                   </button>
@@ -782,7 +773,7 @@ export const OrganizationDetailView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsBlogModalOpen(true)}
-                      className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer"
+                      className="tyyoj-btn-secondary w-full flex items-center gap-2 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                     >
                       <FileText className="w-4 h-4 text-teal-500" />
                       {t('orgs.create_blog')}
@@ -792,18 +783,18 @@ export const OrganizationDetailView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsSettingsModalOpen(true)}
-                    className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer"
+                    className="tyyoj-btn-secondary w-full flex items-center gap-2 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                   >
-                    <Edit className="w-4 h-4 text-rose-500" />
+                    <Edit className="w-4 h-4 text-pink-500" />
                     {t('orgs.edit_org')}
                   </button>
 
                   {isStaff && (
                     <Link
                       to={`/admin?tab=organizations&edit_org=${org.slug}`}
-                      className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-zinc-800 hover:bg-slate-800 text-white text-xs font-bold transition"
+                      className="tyyoj-btn-primary w-full flex items-center gap-2 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold transition"
                     >
-                      <Shield className="w-4 h-4 text-rose-400" />
+                      <Shield className="w-4 h-4" />
                       {t('orgs.admin_org')}
                     </Link>
                   )}
@@ -812,19 +803,19 @@ export const OrganizationDetailView: React.FC = () => {
             </div>
 
             {/* ADMINISTRATORS Card */}
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-3 shadow-sm">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+            <div className="tyyoj-glass rounded-2xl p-5 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 pb-2">
                 {t('orgs.administrators')}
               </h3>
               {(org.administrators ?? []).length === 0 ? (
-                <div className="text-xs text-slate-400 italic">No administrators assigned.</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 italic">{t('orgs.no_admins')}</div>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {(org.administrators ?? []).map((a) => (
                     <Link
                       key={a.id}
                       to={`/user/${a.username}`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold hover:bg-rose-500/20 transition"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-pink-500/12 text-pink-700 dark:text-pink-300 border border-pink-500/25 text-xs font-semibold hover:bg-pink-500/20 transition"
                     >
                       <UserAvatar username={a.username} avatarUrl={a.avatar_url} size="xs" />
                       <span>@{a.username}</span>
@@ -834,27 +825,29 @@ export const OrganizationDetailView: React.FC = () => {
               )}
             </div>
 
-            {/* NEW PROBLEMS Card (members/org admins/staff only) */}
+            {/* NEW PROBLEMS Card */}
             {canViewOrgResources && (
-              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-3 shadow-sm">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+              <div className="tyyoj-glass rounded-2xl p-5 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 pb-2">
                   {t('orgs.new_problems')}
                 </h3>
                 {(org.recent_problems ?? []).length === 0 ? (
-                  <div className="text-xs text-slate-400 italic">No problems linked yet.</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 italic">
+                    {t('orgs.no_recent_problems')}
+                  </div>
                 ) : (
                   <div className="space-y-2.5">
                     {(org.recent_problems ?? []).map((p) => (
                       <Link
                         key={p.code}
                         to={`/problem/${p.code}`}
-                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-100 dark:border-zinc-800 hover:border-rose-500/40 transition"
+                        className="tyyoj-glass-subtle flex items-center justify-between gap-2 p-2.5 rounded-xl hover:border-pink-500/40 transition"
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                             {p.name}
                           </div>
-                          <div className="text-[10px] font-mono text-slate-400">
+                          <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums-meta">
                             {p.code} • {new Date(p.created_at).toLocaleDateString()}
                           </div>
                         </div>
@@ -871,39 +864,39 @@ export const OrganizationDetailView: React.FC = () => {
 
       {/* TAB 2: USERS */}
       {canViewOrgResources && activeTab === 'users' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm">
+        <div className="tyyoj-glass rounded-2xl overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase">
+            <thead className="border-b border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 font-semibold uppercase">
               <tr>
                 <th className="py-3 px-4">#</th>
-                <th className="py-3 px-4">Username</th>
-                <th className="py-3 px-4">Rating</th>
-                <th className="py-3 px-4">Points</th>
-                <th className="py-3 px-4">Joined</th>
-                {canManage && <th className="py-3 px-4 text-right">Actions</th>}
+                <th className="py-3 px-4">{t('rankings.user')}</th>
+                <th className="py-3 px-4">{t('rankings.rating')}</th>
+                <th className="py-3 px-4">{t('rankings.points')}</th>
+                <th className="py-3 px-4">{t('orgs.col_joined')}</th>
+                {canManage && <th className="py-3 px-4 text-right">{t('orgs.col_actions')}</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
               {members.map((m) => (
-                <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                  <td className="py-3 px-4 font-mono">{m.rank}</td>
+                <tr key={m.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                  <td className="py-3 px-4 font-mono tabular-nums-meta">{m.rank}</td>
                   <td className="py-3 px-4">
                     <Link
                       to={`/user/${m.username}`}
-                      className="inline-flex items-center gap-2 font-bold text-rose-600 dark:text-rose-400 hover:underline"
+                      className="inline-flex items-center gap-2 font-bold text-pink-600 dark:text-pink-400 hover:underline"
                     >
                       <UserAvatar username={m.username} avatarUrl={m.avatar_url} size="sm" />
                       <span>{m.username}</span>
                     </Link>
                     {m.is_admin && (
-                      <span className="ml-2 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold">
-                        ADMIN
+                      <span className="ml-2 px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">
+                        {t('orgs.admin_badge')}
                       </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 font-mono font-bold">{m.rating}</td>
-                  <td className="py-3 px-4 font-mono">{Number(m.points).toFixed(1)}</td>
-                  <td className="py-3 px-4 text-slate-500">
+                  <td className="py-3 px-4 font-mono font-bold tabular-nums-meta">{m.rating}</td>
+                  <td className="py-3 px-4 font-mono tabular-nums-meta">{Number(m.points).toFixed(1)}</td>
+                  <td className="py-3 px-4 text-slate-600 dark:text-slate-300 tabular-nums-meta">
                     {new Date(m.joined_at).toLocaleDateString()}
                   </td>
                   {canManage && (
@@ -936,7 +929,7 @@ export const OrganizationDetailView: React.FC = () => {
                                 });
                             const d = await res.json();
                             if (res.ok) {
-                              notify(d.message || 'Updated administrator role');
+                              notify(d.message || t('orgs.admin_updated'));
                               loadOrganization();
                               fetch(`/api/v2/organization/${org.slug}/members`, {
                                 headers: getHeaders(false),
@@ -947,16 +940,16 @@ export const OrganizationDetailView: React.FC = () => {
                                 })
                                 .catch(() => {});
                             } else {
-                              notify(d.error || 'Failed to update admin role', true);
+                              notify(d.error || t('orgs.admin_update_err'), true);
                             }
                           } finally {
                             setAdminMutating(false);
                           }
                         }}
-                        className={`px-2 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-40 ${
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-40 ${
                           m.is_admin
-                            ? 'border-amber-300 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-                            : 'border-indigo-300 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+                            ? 'border-amber-400/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10'
+                            : 'border-indigo-400/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10'
                         }`}
                       >
                         <Shield className="w-3 h-3 inline mr-1" />
@@ -965,21 +958,21 @@ export const OrganizationDetailView: React.FC = () => {
                       <button
                         type="button"
                         onClick={async () => {
-                          if (!confirm(`Remove ${m.username}?`)) return;
+                          if (!confirm(`${t('orgs.remove_member_confirm')} ${m.username}?`)) return;
                           const res = await fetch(
                             `/api/v2/organization/${org.slug}/members/${m.username}`,
                             { method: 'DELETE', headers: getHeaders(false) }
                           );
                           const d = await res.json();
                           if (res.ok) {
-                            notify(d.message || 'Member removed');
+                            notify(d.message || t('orgs.member_removed'));
                             setMembers((prev) => prev.filter((item) => item.id !== m.id));
                             loadOrganization();
                           } else {
-                            notify(d.error || 'Failed to remove member', true);
+                            notify(d.error || t('orgs.member_remove_err'), true);
                           }
                         }}
-                        className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer align-middle"
+                        className="p-1.5 rounded-lg border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer align-middle"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -994,49 +987,49 @@ export const OrganizationDetailView: React.FC = () => {
 
       {/* TAB 3: PROBLEMS LIST */}
       {canViewOrgResources && activeTab === 'problems' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm">
+        <div className="tyyoj-glass rounded-2xl overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase">
+            <thead className="border-b border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 font-semibold uppercase">
               <tr>
-                <th className="py-3 px-4">Code</th>
-                <th className="py-3 px-4">Name</th>
+                <th className="py-3 px-4">{t('contest.problem_col_label')}</th>
+                <th className="py-3 px-4">{t('contest.problem_col_name')}</th>
                 <th className="py-3 px-4">{t('problems.difficulty')}</th>
-                <th className="py-3 px-4">Limits</th>
-                <th className="py-3 px-4">Points</th>
+                <th className="py-3 px-4">{t('admin.col_limits')}</th>
+                <th className="py-3 px-4">{t('contest.problem_col_points')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
               {problems.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400 italic">
-                    No organization problems yet.
+                  <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400 italic">
+                    {t('orgs.no_problems')}
                   </td>
                 </tr>
               ) : (
                 problems.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                    <td className="py-3 px-4 font-mono font-bold text-rose-600 dark:text-rose-400">
+                  <tr key={p.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                    <td className="py-3 px-4 font-mono font-bold text-pink-600 dark:text-pink-400">
                       <Link to={`/problem/${p.code}`} className="hover:underline">
                         {p.code}
                       </Link>
                     </td>
-                    <td className="py-3 px-4 font-medium text-slate-900 dark:text-zinc-100">
+                    <td className="py-3 px-4 font-medium text-slate-900 dark:text-white">
                       <Link to={`/problem/${p.code}`} className="hover:underline">
                         {p.name}
                       </Link>
                       {p.is_organization_private && (
-                        <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 text-[10px] font-bold">
-                          ORG PRIVATE
+                        <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                          {t('orgs.private_badge')}
                         </span>
                       )}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       <DifficultyRatingBadge rating={p.difficulty_rating ?? 800} size="sm" />
                     </td>
-                    <td className="py-3 px-4 font-mono text-slate-500">
+                    <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 tabular-nums-meta">
                       {p.time_limit}s / {Math.ceil(p.memory_limit / 1024)}MB
                     </td>
-                    <td className="py-3 px-4 font-mono">{p.points}</td>
+                    <td className="py-3 px-4 font-mono tabular-nums-meta">{p.points}</td>
                   </tr>
                 ))
               )}
@@ -1049,32 +1042,28 @@ export const OrganizationDetailView: React.FC = () => {
       {canViewOrgResources && activeTab === 'contests' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {contests.length === 0 ? (
-            <div className="col-span-2 py-10 text-center text-sm text-slate-400 italic">
-              No organization contests hosted yet.
+            <div className="col-span-2 py-10 tyyoj-glass rounded-2xl text-center text-sm text-slate-500 dark:text-slate-400 italic">
+              {t('orgs.no_contests')}
             </div>
           ) : (
             contests.map((c) => (
-              <div
-                key={c.key}
-                className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 space-y-2 shadow-sm"
-              >
+              <div key={c.key} className="tyyoj-glass rounded-2xl p-5 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-xs">
+                  <span className="font-mono font-bold text-pink-600 dark:text-pink-400 text-xs">
                     {c.key}
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 text-[10px] font-bold uppercase">
+                  <span className="px-2 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold uppercase">
                     {c.format}
                   </span>
                 </div>
-                <h3 className="font-bold text-slate-900 dark:text-zinc-100">{c.name}</h3>
-                <p className="text-xs text-slate-500">
-                  {new Date(c.start_time).toLocaleString()} &rarr;{' '}
-                  {new Date(c.end_time).toLocaleString()}
+                <h3 className="font-bold text-slate-900 dark:text-white">{c.name}</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums-meta">
+                  {new Date(c.start_time).toLocaleString()} → {new Date(c.end_time).toLocaleString()}
                 </p>
                 <div className="pt-2">
                   <Link
-                    to="/contests"
-                    className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:underline"
+                    to={`/contest/${c.key}`}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-pink-600 dark:text-pink-400 hover:underline"
                   >
                     <Trophy className="w-3.5 h-3.5" /> {t('contests.scoreboard')}
                   </Link>
@@ -1087,30 +1076,30 @@ export const OrganizationDetailView: React.FC = () => {
 
       {/* TAB 5: SUBMISSIONS */}
       {canViewOrgResources && activeTab === 'submissions' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm">
+        <div className="tyyoj-glass rounded-2xl overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase">
+            <thead className="border-b border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 font-semibold uppercase">
               <tr>
-                <th className="py-3 px-4">ID</th>
-                <th className="py-3 px-4">User</th>
-                <th className="py-3 px-4">Problem</th>
-                <th className="py-3 px-4">Language</th>
-                <th className="py-3 px-4">Verdict</th>
-                <th className="py-3 px-4">Points</th>
+                <th className="py-3 px-4">#</th>
+                <th className="py-3 px-4">{t('submissions.user')}</th>
+                <th className="py-3 px-4">{t('submissions.problem')}</th>
+                <th className="py-3 px-4">{t('submissions.language')}</th>
+                <th className="py-3 px-4">{t('submissions.verdict')}</th>
+                <th className="py-3 px-4">{t('submissions.score')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
               {submissions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400 italic">
-                    No organization submissions yet.
+                  <td colSpan={6} className="py-8 text-center text-slate-500 dark:text-slate-400 italic">
+                    {t('orgs.no_submissions')}
                   </td>
                 </tr>
               ) : (
                 submissions.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                    <td className="py-3 px-4 font-mono">
-                      <Link to={`/submission/${s.id}`} className="text-rose-600 hover:underline">
+                  <tr key={s.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                    <td className="py-3 px-4 font-mono tabular-nums-meta">
+                      <Link to={`/submission/${s.id}`} className="text-pink-600 dark:text-pink-400 hover:underline">
                         #{s.id}
                       </Link>
                     </td>
@@ -1125,8 +1114,10 @@ export const OrganizationDetailView: React.FC = () => {
                       </Link>
                     </td>
                     <td className="py-3 px-4 font-mono">{s.language}</td>
-                    <td className="py-3 px-4 font-bold">{s.verdict}</td>
-                    <td className="py-3 px-4 font-mono">{s.points}</td>
+                    <td className="py-3 px-4">
+                      <VerdictBadge verdict={s.verdict} variant="table" />
+                    </td>
+                    <td className="py-3 px-4 font-mono tabular-nums-meta">{s.points}</td>
                   </tr>
                 ))
               )}
@@ -1137,9 +1128,9 @@ export const OrganizationDetailView: React.FC = () => {
 
       {/* TAB 6: MANAGE TAGS */}
       {canViewOrgResources && canManageOrgTags && activeTab === 'tags' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-            <Tag className="w-4 h-4 text-rose-500" />
+        <div className="tyyoj-glass rounded-2xl p-6 space-y-4">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <Tag className="w-4 h-4 text-pink-500" />
             {t('orgs.tab_tags')}
           </h3>
 
@@ -1156,10 +1147,10 @@ export const OrganizationDetailView: React.FC = () => {
                 const d = await res.json();
                 if (res.ok) {
                   setNewTagName('');
-                  notify('Tag created');
+                  notify(t('orgs.tag_created'));
                   loadOrganization();
                 } else {
-                  notify(d.error || 'Failed to add tag', true);
+                  notify(d.error || t('orgs.tag_create_err'), true);
                 }
               }}
               className="flex items-center gap-2 max-w-md"
@@ -1168,29 +1159,29 @@ export const OrganizationDetailView: React.FC = () => {
                 type="text"
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
-                placeholder="New tag name..."
-                className="flex-1 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+                placeholder={t('orgs.tag_placeholder')}
+                className="tyyoj-input flex-1 min-h-[38px] rounded-lg px-3 text-xs"
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                className="tyyoj-btn-primary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
               >
-                <Plus className="w-4 h-4 inline mr-1" /> Add
+                <Plus className="w-4 h-4" /> {t('orgs.add_btn')}
               </button>
             </form>
           )}
 
           <div className="flex flex-wrap gap-2">
             {(org.tags ?? []).length === 0 ? (
-              <span className="text-xs text-slate-400 italic">No custom organization tags yet.</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 italic">{t('orgs.no_tags')}</span>
             ) : (
               (org.tags ?? []).map((tg) => (
                 <div
                   key={tg.id}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs font-semibold"
+                  className="tyyoj-glass-subtle inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold"
                 >
                   <span>{tg.name}</span>
-                  <span className="font-mono text-[10px] text-slate-400">#{tg.slug}</span>
+                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">#{tg.slug}</span>
                   {canManage && (
                     <button
                       type="button"
@@ -1200,7 +1191,7 @@ export const OrganizationDetailView: React.FC = () => {
                           { method: 'DELETE', headers: getHeaders(false) }
                         );
                         if (res.ok) {
-                          notify('Tag deleted');
+                          notify(t('orgs.tag_deleted'));
                           loadOrganization();
                         }
                       }}
@@ -1217,682 +1208,660 @@ export const OrganizationDetailView: React.FC = () => {
       )}
 
       {/* MODAL: ORGANIZATION COST & QUOTA GRANTS */}
-      {isCostModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <h3 className="font-bold text-base flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-indigo-500" />
-                {t('orgs.cost')}
-              </h3>
-              <button onClick={() => setIsCostModalOpen(false)} className="cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
-                <div className="text-[11px] text-slate-500">{t('orgs.paid_credit')}</div>
-                <div className="text-lg font-mono font-bold text-slate-900 dark:text-zinc-100">
-                  {org.paid_credit ?? 0}
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
-                <div className="text-[11px] text-slate-500">{t('orgs.consumed_credit')}</div>
-                <div className="text-lg font-mono font-bold text-amber-600">
-                  {org.current_consumed_credit ?? 0}
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
-                <div className="text-[11px] text-slate-500">{t('orgs.remaining_credit')}</div>
-                <div className="text-lg font-mono font-bold text-emerald-600">
-                  {remainingCredit ?? 0}
-                </div>
+      <ModalShell
+        isOpen={isCostModalOpen}
+        onClose={() => setIsCostModalOpen(false)}
+        icon={<CreditCard className="w-5 h-5 text-indigo-500" />}
+        title={t('orgs.cost')}
+        maxWidthClass="max-w-2xl"
+      >
+        <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+            <div className="p-3 rounded-xl tyyoj-glass-subtle">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('orgs.paid_credit')}</div>
+              <div className="text-lg font-mono font-bold text-slate-900 dark:text-white tabular-nums-meta">
+                {org.paid_credit ?? 0}
               </div>
             </div>
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {t('orgs.quota_grants')}
-              </h4>
-              {(org.quota_grants ?? []).length === 0 ? (
-                <div className="text-xs text-slate-400 italic">No quota grants recorded.</div>
-              ) : (
-                <div className="w-full overflow-x-auto rounded-xl border border-slate-200 dark:border-zinc-800">
-                  <table className="w-full text-left text-xs overflow-hidden">
-                    <thead className="bg-slate-50 dark:bg-zinc-950 font-semibold">
-                      <tr>
-                        <th className="p-2.5 whitespace-nowrap">{t('orgs.start_date')}</th>
-                        <th className="p-2.5 whitespace-nowrap">{t('orgs.end_date')}</th>
-                        <th className="p-2.5 whitespace-nowrap">{t('orgs.add_problems')}</th>
-                        <th className="p-2.5 whitespace-nowrap">{t('orgs.add_storage')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 font-mono">
-                      {(org.quota_grants ?? []).map((g) => (
-                        <tr key={g.id}>
-                          <td className="p-2.5 whitespace-nowrap">{g.start_date}</td>
-                          <td className="p-2.5 whitespace-nowrap">{g.end_date}</td>
-                          <td className="p-2.5 whitespace-nowrap">+{g.additional_problems}</td>
-                          <td className="p-2.5 whitespace-nowrap">+{g.additional_storage_gb} GB</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+            <div className="p-3 rounded-xl tyyoj-glass-subtle">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('orgs.consumed_credit')}</div>
+              <div className="text-lg font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums-meta">
+                {org.current_consumed_credit ?? 0}
+              </div>
+            </div>
+            <div className="p-3 rounded-xl tyyoj-glass-subtle">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('orgs.remaining_credit')}</div>
+              <div className="text-lg font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums-meta">
+                {remainingCredit ?? 0}
+              </div>
             </div>
           </div>
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              {t('orgs.quota_grants')}
+            </h4>
+            {(org.quota_grants ?? []).length === 0 ? (
+              <div className="text-xs text-slate-500 dark:text-slate-400 italic">
+                {t('orgs.no_quota_grants')}
+              </div>
+            ) : (
+              <div className="w-full overflow-x-auto rounded-xl border border-slate-900/10 dark:border-white/10">
+                <table className="w-full text-left text-xs overflow-hidden">
+                  <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] font-semibold">
+                    <tr>
+                      <th className="p-2.5 whitespace-nowrap">{t('orgs.start_date')}</th>
+                      <th className="p-2.5 whitespace-nowrap">{t('orgs.end_date')}</th>
+                      <th className="p-2.5 whitespace-nowrap">{t('orgs.add_problems')}</th>
+                      <th className="p-2.5 whitespace-nowrap">{t('orgs.add_storage')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-900/10 dark:divide-white/10 font-mono tabular-nums-meta">
+                    {(org.quota_grants ?? []).map((g) => (
+                      <tr key={g.id}>
+                        <td className="p-2.5 whitespace-nowrap">{g.start_date}</td>
+                        <td className="p-2.5 whitespace-nowrap">{g.end_date}</td>
+                        <td className="p-2.5 whitespace-nowrap">+{g.additional_problems}</td>
+                        <td className="p-2.5 whitespace-nowrap">+{g.additional_storage_gb} GB</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </ModalShell>
 
       {/* MODAL: VIEW JOIN REQUESTS */}
-      {isRequestsModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <h3 className="font-bold text-base flex items-center gap-2">
-                <UserCheck className="w-5 h-5 text-amber-500" />
-                {t('orgs.view_requests')}
-              </h3>
-              <button onClick={() => setIsRequestsModalOpen(false)} className="cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
+      <ModalShell
+        isOpen={isRequestsModalOpen}
+        onClose={() => setIsRequestsModalOpen(false)}
+        icon={<UserCheck className="w-5 h-5 text-amber-500" />}
+        title={t('orgs.view_requests')}
+        maxWidthClass="max-w-2xl"
+      >
+        <div className="p-6 max-h-[80vh] overflow-y-auto space-y-2.5">
+          {requests.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400 italic">
+              {t('orgs.no_requests')}
             </div>
-            <div className="max-h-96 overflow-y-auto space-y-2.5">
-              {requests.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400 italic">
-                  No join requests yet.
-                </div>
-              ) : (
-                requests.map((r) => (
-                  <div
-                    key={r.id}
-                    className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 text-xs font-bold">
-                        <Link to={`/user/${r.username}`} className="text-rose-600 hover:underline">
-                          @{r.username}
-                        </Link>
-                        <span className="font-mono text-[10px] text-slate-400">
-                          Rating {r.rating}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] uppercase bg-slate-100 dark:bg-zinc-800">
-                          {r.status}
-                        </span>
-                      </div>
-                      {r.message && (
-                        <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
-                          "{r.message}"
-                        </p>
-                      )}
-                    </div>
-                    {r.status === 'pending' && (
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await fetch(
-                              `/api/v2/organization/${org.slug}/requests/${r.id}/approve`,
-                              { method: 'POST', headers: getHeaders(false) }
-                            );
-                            const d = await res.json();
-                            if (res.ok) {
-                              notify(d.message || 'Approved');
-                              loadRequests();
-                              loadOrganization();
-                            } else {
-                              notify(d.error || 'Failed to approve', true);
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" /> Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await fetch(
-                              `/api/v2/organization/${org.slug}/requests/${r.id}/reject`,
-                              { method: 'POST', headers: getHeaders(false) }
-                            );
-                            if (res.ok) {
-                              notify('Request rejected');
-                              loadRequests();
-                              loadOrganization();
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-500/30 text-rose-600 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" /> Reject
-                        </button>
-                      </div>
-                    )}
+          ) : (
+            requests.map((r) => (
+              <div
+                key={r.id}
+                className="tyyoj-glass-subtle p-3.5 rounded-xl flex items-center justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-bold">
+                    <Link to={`/user/${r.username}`} className="text-pink-600 dark:text-pink-400 hover:underline">
+                      @{r.username}
+                    </Link>
+                    <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 tabular-nums-meta">
+                      Rating {r.rating}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] uppercase bg-slate-900/5 dark:bg-white/10">
+                      {r.status}
+                    </span>
                   </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: EDIT ORGANIZATION SETTINGS */}
-      {isSettingsModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const res = await fetch(`/api/v2/organization/${org.slug}/settings`, {
-                method: 'PUT',
-                headers: getHeaders(true),
-                body: JSON.stringify({ ...settingsForm, lang: globalLang }),
-              });
-              const d = await res.json();
-              if (res.ok) {
-                notify('Organization settings saved');
-                setIsSettingsModalOpen(false);
-                loadOrganization();
-              } else {
-                notify(d.error || 'Failed to update settings', true);
-              }
-            }}
-            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-3xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <h3 className="font-bold text-base">{t('orgs.edit_org')}</h3>
-              <button type="button" onClick={() => setIsSettingsModalOpen(false)} className="cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold mb-1">Name</label>
-                <input
-                  type="text"
-                  required
-                  value={settingsForm.name}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">{t('orgs.short_name')}</label>
-                <input
-                  type="text"
-                  maxLength={32}
-                  value={settingsForm.short_name}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, short_name: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">{t('orgs.logo_override')}</label>
-                <input
-                  type="text"
-                  value={settingsForm.logo_override_image}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, logo_override_image: e.target.value })
-                  }
-                  placeholder="https://... or /media/..."
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">Access code</label>
-                <input
-                  type="text"
-                  value={settingsForm.access_code}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, access_code: e.target.value })
-                  }
-                  placeholder="Leave unchanged or set invite code"
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
-                />
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-4">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settingsForm.is_open}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, is_open: e.target.checked })
-                  }
-                />
-                {t('orgs.is_open')}
-              </label>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settingsForm.is_unlisted}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, is_unlisted: e.target.checked })
-                  }
-                />
-                {t('orgs.is_unlisted')}
-              </label>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1">About</label>
-              <MartorMarkdownEditor
-                value={settingsForm.about}
-                onChange={(v) => setSettingsForm({ ...settingsForm, about: v })}
-                rows={8}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1">{t('orgs.notice')}</label>
-              <MartorMarkdownEditor
-                value={settingsForm.notice}
-                onChange={(v) => setSettingsForm({ ...settingsForm, notice: v })}
-                rows={5}
-              />
-            </div>
-
-            {/* Administrators Management inside Settings Modal */}
-            <div className="pt-3 border-t border-slate-200 dark:border-zinc-800 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-300 flex items-center gap-1.5">
-                  <Shield className="w-3.5 h-3.5 text-rose-500" />
-                  {t('orgs.manage_admins')}
-                </label>
-                {(org.administrators?.length ?? 0) <= 1 && (
-                  <span className="text-[11px] text-amber-600 dark:text-amber-400">
-                    {t('orgs.sole_admin_hint')}
-                  </span>
+                  {r.message && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">"{r.message}"</p>
+                  )}
+                </div>
+                {r.status === 'pending' && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch(
+                          `/api/v2/organization/${org.slug}/requests/${r.id}/approve`,
+                          { method: 'POST', headers: getHeaders(false) }
+                        );
+                        const d = await res.json();
+                        if (res.ok) {
+                          notify(d.message || t('orgs.approved_toast'));
+                          loadRequests();
+                          loadOrganization();
+                        } else {
+                          notify(d.error || t('orgs.approve_err'), true);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" /> {t('orgs.approve_btn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch(
+                          `/api/v2/organization/${org.slug}/requests/${r.id}/reject`,
+                          { method: 'POST', headers: getHeaders(false) }
+                        );
+                        if (res.ok) {
+                          notify(t('orgs.rejected_toast'));
+                          loadRequests();
+                          loadOrganization();
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-500/35 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" /> {t('orgs.reject_btn')}
+                    </button>
+                  </div>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {(org.administrators ?? []).map((adm) => {
-                  const isSole = (org.administrators?.length ?? 0) <= 1;
-                  return (
-                    <span
-                      key={adm.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold"
-                    >
-                      <span>@{adm.username}</span>
-                      <button
-                        type="button"
-                        disabled={adminMutating || isSole}
-                        title={isSole ? t('orgs.sole_admin_hint') : t('orgs.demote_admin')}
-                        onClick={async () => {
-                          setAdminMutating(true);
-                          try {
-                            const res = await fetch(
-                              `/api/v2/organization/${org.slug}/admins/${encodeURIComponent(adm.username)}`,
-                              { method: 'DELETE', headers: getHeaders(false) }
-                            );
-                            const d = await res.json();
-                            if (res.ok) {
-                              notify(d.message || 'Administrator removed');
-                              loadOrganization();
-                            } else {
-                              notify(d.error || 'Failed to remove administrator', true);
-                            }
-                          } finally {
-                            setAdminMutating(false);
-                          }
-                        }}
-                        className="hover:text-rose-800 dark:hover:text-rose-200 disabled:opacity-35 cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-2 max-w-sm">
-                <input
-                  type="text"
-                  value={newAdminUsername}
-                  onChange={(e) => setNewAdminUsername(e.target.value)}
-                  placeholder={t('orgs.admin_username_placeholder')}
-                  className="flex-1 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
-                />
-                <button
-                  type="button"
-                  disabled={adminMutating || !newAdminUsername.trim()}
-                  onClick={async () => {
-                    const target = newAdminUsername.trim();
-                    if (!target) return;
-                    setAdminMutating(true);
-                    try {
-                      const res = await fetch(`/api/v2/organization/${org.slug}/admins`, {
-                        method: 'POST',
-                        headers: getHeaders(true),
-                        body: JSON.stringify({ username: target }),
-                      });
-                      const d = await res.json();
-                      if (res.ok) {
-                        setNewAdminUsername('');
-                        notify(d.message || 'Administrator added');
-                        loadOrganization();
-                      } else {
-                        notify(d.error || 'Failed to add administrator', true);
-                      }
-                    } finally {
-                      setAdminMutating(false);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t('orgs.add_admin')}</span>
-                </button>
-              </div>
+            ))
+          )}
+        </div>
+      </ModalShell>
+
+      {/* MODAL: EDIT ORGANIZATION SETTINGS */}
+      <ModalShell
+        isOpen={isSettingsModalOpen}
+        onClose={() => setIsSettingsModalOpen(false)}
+        icon={<Edit className="w-4 h-4 text-pink-500" />}
+        title={t('orgs.edit_org')}
+        maxWidthClass="max-w-3xl"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const res = await fetch(`/api/v2/organization/${org.slug}/settings`, {
+              method: 'PUT',
+              headers: getHeaders(true),
+              body: JSON.stringify({ ...settingsForm, lang: globalLang }),
+            });
+            const d = await res.json();
+            if (res.ok) {
+              notify(t('orgs.settings_saved'));
+              setIsSettingsModalOpen(false);
+              loadOrganization();
+            } else {
+              notify(d.error || t('orgs.settings_err'), true);
+            }
+          }}
+          className="p-6 max-h-[80vh] overflow-y-auto space-y-4"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">{t('orgs.field_name')}</label>
+              <input
+                type="text"
+                required
+                value={settingsForm.name}
+                onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
+                className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
+              />
             </div>
-            <div className="flex justify-end gap-2">
+            <div>
+              <label className="block text-xs font-semibold mb-1">{t('orgs.short_name')}</label>
+              <input
+                type="text"
+                maxLength={32}
+                value={settingsForm.short_name}
+                onChange={(e) =>
+                  setSettingsForm({ ...settingsForm, short_name: e.target.value })
+                }
+                className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">{t('orgs.logo_override')}</label>
+              <input
+                type="text"
+                value={settingsForm.logo_override_image}
+                onChange={(e) =>
+                  setSettingsForm({ ...settingsForm, logo_override_image: e.target.value })
+                }
+                placeholder="https://... / /media/..."
+                className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">{t('orgs.field_access_code')}</label>
+              <input
+                type="text"
+                value={settingsForm.access_code}
+                onChange={(e) =>
+                  setSettingsForm({ ...settingsForm, access_code: e.target.value })
+                }
+                placeholder={t('orgs.field_access_placeholder')}
+                className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-4">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settingsForm.is_open}
+                onChange={(e) =>
+                  setSettingsForm({ ...settingsForm, is_open: e.target.checked })
+                }
+                className="accent-pink-600"
+              />
+              {t('orgs.is_open')}
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settingsForm.is_unlisted}
+                onChange={(e) =>
+                  setSettingsForm({ ...settingsForm, is_unlisted: e.target.checked })
+                }
+                className="accent-pink-600"
+              />
+              {t('orgs.is_unlisted')}
+            </label>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">{t('orgs.field_about')}</label>
+            <MartorMarkdownEditor
+              value={settingsForm.about}
+              onChange={(v) => setSettingsForm({ ...settingsForm, about: v })}
+              rows={8}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">{t('orgs.notice')}</label>
+            <MartorMarkdownEditor
+              value={settingsForm.notice}
+              onChange={(v) => setSettingsForm({ ...settingsForm, notice: v })}
+              rows={5}
+            />
+          </div>
+
+          {/* Administrators Management inside Settings Modal */}
+          <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <Shield className="w-3.5 h-3.5 text-pink-500" />
+                {t('orgs.manage_admins')}
+              </label>
+              {(org.administrators?.length ?? 0) <= 1 && (
+                <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                  {t('orgs.sole_admin_hint')}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(org.administrators ?? []).map((adm) => {
+                const isSole = (org.administrators?.length ?? 0) <= 1;
+                return (
+                  <span
+                    key={adm.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-pink-500/12 text-pink-700 dark:text-pink-300 border border-pink-500/25 text-xs font-semibold"
+                  >
+                    <span>@{adm.username}</span>
+                    <button
+                      type="button"
+                      disabled={adminMutating || isSole}
+                      title={isSole ? t('orgs.sole_admin_hint') : t('orgs.demote_admin')}
+                      onClick={async () => {
+                        setAdminMutating(true);
+                        try {
+                          const res = await fetch(
+                            `/api/v2/organization/${org.slug}/admins/${encodeURIComponent(adm.username)}`,
+                            { method: 'DELETE', headers: getHeaders(false) }
+                          );
+                          const d = await res.json();
+                          if (res.ok) {
+                            notify(d.message || t('orgs.admin_removed'));
+                            loadOrganization();
+                          } else {
+                            notify(d.error || t('orgs.admin_remove_err'), true);
+                          }
+                        } finally {
+                          setAdminMutating(false);
+                        }
+                      }}
+                      className="hover:text-pink-900 dark:hover:text-pink-100 disabled:opacity-35 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-2 max-w-sm">
+              <input
+                type="text"
+                value={newAdminUsername}
+                onChange={(e) => setNewAdminUsername(e.target.value)}
+                placeholder={t('orgs.admin_username_placeholder')}
+                className="tyyoj-input flex-1 min-h-[38px] rounded-lg px-3 text-xs"
+              />
               <button
                 type="button"
-                onClick={() => setIsSettingsModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+                disabled={adminMutating || !newAdminUsername.trim()}
+                onClick={async () => {
+                  const target = newAdminUsername.trim();
+                  if (!target) return;
+                  setAdminMutating(true);
+                  try {
+                    const res = await fetch(`/api/v2/organization/${org.slug}/admins`, {
+                      method: 'POST',
+                      headers: getHeaders(true),
+                      body: JSON.stringify({ username: target }),
+                    });
+                    const d = await res.json();
+                    if (res.ok) {
+                      setNewAdminUsername('');
+                      notify(d.message || t('orgs.admin_added'));
+                      loadOrganization();
+                    } else {
+                      notify(d.error || t('orgs.admin_add_err'), true);
+                    }
+                  } finally {
+                    setAdminMutating(false);
+                  }
+                }}
+                className="tyyoj-btn-primary inline-flex items-center gap-1 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
               >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
-              >
-                {t('orgs.save')}
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('orgs.add_admin')}</span>
               </button>
             </div>
-          </form>
-        </div>
-      )}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsSettingsModalOpen(false)}
+              className="tyyoj-btn-secondary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              className="tyyoj-btn-primary px-5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              {t('orgs.save')}
+            </button>
+          </div>
+        </form>
+      </ModalShell>
 
       {/* MODAL: CREATE ORG BLOG POST */}
-      {isBlogModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const res = await fetch('/api/v2/blogs', {
-                method: 'POST',
-                headers: getHeaders(true),
-                body: JSON.stringify({
-                  ...blogForm,
-                  slug: blogForm.slug.trim() || undefined,
-                  organization_id: org.id,
-                }),
+      <ModalShell
+        isOpen={isBlogModalOpen}
+        onClose={() => setIsBlogModalOpen(false)}
+        icon={<FileText className="w-4 h-4 text-teal-500" />}
+        title={t('orgs.create_blog')}
+        maxWidthClass="max-w-2xl"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const res = await fetch('/api/v2/blogs', {
+              method: 'POST',
+              headers: getHeaders(true),
+              body: JSON.stringify({
+                ...blogForm,
+                slug: blogForm.slug.trim() || undefined,
+                organization_id: org.id,
+              }),
+            });
+            const d = await res.json();
+            if (res.ok) {
+              notify(t('orgs.blog_published'));
+              setBlogForm({ title: '', content: '', slug: '' });
+              setIsBlogModalOpen(false);
+              loadTabData('home');
+            } else {
+              notify(d.error || t('orgs.blog_err'), true);
+            }
+          }}
+          className="p-6 max-h-[80vh] overflow-y-auto space-y-4"
+        >
+          <input
+            type="text"
+            required
+            value={blogForm.title}
+            onChange={(e) => setBlogForm({ ...blogForm, title: e.target.value })}
+            placeholder={t('orgs.blog_title_ph')}
+            className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
+          />
+          <div>
+            <label className="block text-xs font-semibold mb-1">{t('orgs.blog_content')}</label>
+            <MartorMarkdownEditor
+              value={blogForm.content}
+              onChange={(v) => setBlogForm({ ...blogForm, content: v })}
+              rows={8}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsBlogModalOpen(false)}
+              className="tyyoj-btn-secondary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              className="tyyoj-btn-primary px-5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              {t('orgs.blog_publish_btn')}
+            </button>
+          </div>
+        </form>
+      </ModalShell>
+
+      {/* MODAL: CREATE ORG PROBLEM */}
+      <ModalShell
+        isOpen={isCreateProblemOpen}
+        onClose={() => setIsCreateProblemOpen(false)}
+        icon={<Code2 className="w-4 h-4 text-pink-500" />}
+        title={`${t('orgs.create_problem')} (${org.slug})`}
+        maxWidthClass="max-w-2xl"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const res = await fetch('/api/v2/problems', {
+              method: 'POST',
+              headers: getHeaders(true),
+              body: JSON.stringify({
+                ...probForm,
+                difficulty_rating: Number.isFinite(probForm.difficulty_rating)
+                  ? Math.max(0, Math.min(4000, Math.round(probForm.difficulty_rating)))
+                  : 800,
+                organization_id: org.id,
+              }),
+            });
+            const d = await res.json();
+            if (res.ok) {
+              notify(`${t('orgs.prob_created')} (${probForm.code})`);
+              setIsCreateProblemOpen(false);
+              setProbForm({
+                code: '',
+                name: '',
+                description: '',
+                points: 100,
+                time_limit: 1.0,
+                memory_limit: 65536,
+                difficulty_rating: 800,
+                is_public: false,
+                is_organization_private: true,
               });
-              const d = await res.json();
-              if (res.ok) {
-                notify('Blog post published');
-                setBlogForm({ title: '', content: '', slug: '' });
-                setIsBlogModalOpen(false);
-                loadTabData('home');
-              } else {
-                notify(d.error || 'Failed to publish post', true);
-              }
-            }}
-            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <h3 className="font-bold text-base">{t('orgs.create_blog')}</h3>
-              <button type="button" onClick={() => setIsBlogModalOpen(false)} className="cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+              loadOrganization();
+              loadTabData('problems');
+            } else {
+              notify(d.error || t('orgs.prob_err'), true);
+            }
+          }}
+          className="p-6 max-h-[80vh] overflow-y-auto space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
               required
-              value={blogForm.title}
-              onChange={(e) => setBlogForm({ ...blogForm, title: e.target.value })}
-              placeholder="Blog post title"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+              value={probForm.code}
+              onChange={(e) => setProbForm({ ...probForm, code: e.target.value })}
+              placeholder={t('orgs.prob_code_ph')}
+              className="tyyoj-input min-h-[38px] rounded-lg px-3 text-xs font-mono"
             />
-            <div>
-              <label className="block text-xs font-semibold mb-1">Content</label>
-              <MartorMarkdownEditor
-                value={blogForm.content}
-                onChange={(v) => setBlogForm({ ...blogForm, content: v })}
-                rows={8}
-              />
+            <input
+              type="text"
+              required
+              value={probForm.name}
+              onChange={(e) => setProbForm({ ...probForm, name: e.target.value })}
+              placeholder={t('orgs.prob_name_ph')}
+              className="tyyoj-input min-h-[38px] rounded-lg px-3 text-xs"
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="org-create-prob-rating" className="block text-xs font-semibold">
+                {t('problems.difficulty_rating_label')}
+              </label>
+              <DifficultyRatingBadge rating={probForm.difficulty_rating} size="sm" showTier />
             </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsBlogModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
-              >
-                Publish
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* MODAL: CREATE ORG PROBLEM */}
-      {isCreateProblemOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const res = await fetch('/api/v2/problems', {
-                method: 'POST',
-                headers: getHeaders(true),
-                body: JSON.stringify({
-                  ...probForm,
-                  difficulty_rating: Number.isFinite(probForm.difficulty_rating)
-                    ? Math.max(0, Math.min(4000, Math.round(probForm.difficulty_rating)))
-                    : 800,
-                  organization_id: org.id,
-                }),
-              });
-              const d = await res.json();
-              if (res.ok) {
-                notify(`Problem ${probForm.code} created for ${org.slug}`);
-                setIsCreateProblemOpen(false);
+            <input
+              id="org-create-prob-rating"
+              type="number"
+              min={0}
+              max={4000}
+              step={100}
+              value={probForm.difficulty_rating}
+              onChange={(e) => {
+                const next = Number(e.target.value);
                 setProbForm({
-                  code: '',
-                  name: '',
-                  description: '',
-                  points: 100,
-                  time_limit: 1.0,
-                  memory_limit: 65536,
-                  difficulty_rating: 800,
-                  is_public: false,
-                  is_organization_private: true,
+                  ...probForm,
+                  difficulty_rating: Number.isFinite(next)
+                    ? Math.max(0, Math.min(4000, Math.round(next)))
+                    : 800,
                 });
-                loadOrganization();
-                loadTabData('problems');
-              } else {
-                notify(d.error || 'Failed to create problem', true);
-              }
-            }}
-            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-2xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <h3 className="font-bold text-base">
-                {t('orgs.create_problem')} ({org.slug})
-              </h3>
-              <button type="button" onClick={() => setIsCreateProblemOpen(false)} className="cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
+              }}
+              className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_RATING_VALUES.map((val) => {
+                const active = probForm.difficulty_rating === val;
+                const tier = getRatingTier(val);
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setProbForm({ ...probForm, difficulty_rating: val })}
+                    className={`px-2 py-0.5 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer ${
+                      active
+                        ? `${tier.badgeClass} ring-2 ring-pink-500/40`
+                        : 'tyyoj-glass-subtle text-slate-600 dark:text-slate-300 hover:border-pink-400'
+                    }`}
+                  >
+                    {val}
+                  </button>
+                );
+              })}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                value={probForm.code}
-                onChange={(e) => setProbForm({ ...probForm, code: e.target.value })}
-                placeholder="Problem code (e.g. org_p1)"
-                className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
-              />
-              <input
-                type="text"
-                required
-                value={probForm.name}
-                onChange={(e) => setProbForm({ ...probForm, name: e.target.value })}
-                placeholder="Problem name"
-                className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
-              />
-            </div>
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="org-create-prob-rating" className="block text-xs font-semibold">
-                  {t('problems.difficulty_rating_label')}
-                </label>
-                <DifficultyRatingBadge rating={probForm.difficulty_rating} size="sm" showTier />
-              </div>
-              <input
-                id="org-create-prob-rating"
-                type="number"
-                min={0}
-                max={4000}
-                step={100}
-                value={probForm.difficulty_rating}
-                onChange={(e) => {
-                  const next = Number(e.target.value);
-                  setProbForm({
-                    ...probForm,
-                    difficulty_rating: Number.isFinite(next)
-                      ? Math.max(0, Math.min(4000, Math.round(next)))
-                      : 800,
-                  });
-                }}
-                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_RATING_VALUES.map((val) => {
-                  const active = probForm.difficulty_rating === val;
-                  const tier = getRatingTier(val);
-                  return (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setProbForm({ ...probForm, difficulty_rating: val })}
-                      className={`px-2 py-0.5 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer ${
-                        active
-                          ? `${tier.badgeClass} ring-2 ring-rose-500/40`
-                          : 'bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 border-slate-200 dark:border-zinc-800 hover:border-rose-400'
-                      }`}
-                    >
-                      {val}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1">Description</label>
-              <MartorMarkdownEditor
-                value={probForm.description}
-                onChange={(v) => setProbForm({ ...probForm, description: v })}
-                rows={8}
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsCreateProblemOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
-              >
-                Create
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">{t('orgs.prob_desc')}</label>
+            <MartorMarkdownEditor
+              value={probForm.description}
+              onChange={(v) => setProbForm({ ...probForm, description: v })}
+              rows={8}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsCreateProblemOpen(false)}
+              className="tyyoj-btn-secondary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              className="tyyoj-btn-primary px-5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              {t('orgs.create_btn')}
+            </button>
+          </div>
+        </form>
+      </ModalShell>
 
       {/* MODAL: CREATE ORG CONTEST */}
-      {isCreateContestOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const res = await fetch('/api/v2/contests', {
-                method: 'POST',
-                headers: getHeaders(true),
-                body: JSON.stringify({
-                  ...contestForm,
-                  start_time: new Date(contestForm.start_time).toISOString(),
-                  end_time: new Date(contestForm.end_time).toISOString(),
-                  organization_id: org.id,
-                }),
-              });
-              const d = await res.json();
-              if (res.ok) {
-                notify(`Contest ${contestForm.key} created for ${org.slug}`);
-                setIsCreateContestOpen(false);
-                loadTabData('contests');
-              } else {
-                notify(d.error || 'Failed to create contest', true);
-              }
-            }}
-            className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <h3 className="font-bold text-base">
-                {t('orgs.create_contest')} ({org.slug})
-              </h3>
-              <button type="button" onClick={() => setIsCreateContestOpen(false)} className="cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                value={contestForm.key}
-                onChange={(e) => setContestForm({ ...contestForm, key: e.target.value })}
-                placeholder="Contest key"
-                className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
-              />
-              <input
-                type="text"
-                required
-                value={contestForm.name}
-                onChange={(e) => setContestForm({ ...contestForm, name: e.target.value })}
-                placeholder="Contest name"
-                className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="datetime-local"
-                value={contestForm.start_time}
-                onChange={(e) => setContestForm({ ...contestForm, start_time: e.target.value })}
-                className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
-              />
-              <input
-                type="datetime-local"
-                value={contestForm.end_time}
-                onChange={(e) => setContestForm({ ...contestForm, end_time: e.target.value })}
-                className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsCreateContestOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
-              >
-                Create Contest
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <ModalShell
+        isOpen={isCreateContestOpen}
+        onClose={() => setIsCreateContestOpen(false)}
+        icon={<Trophy className="w-4 h-4 text-amber-500" />}
+        title={`${t('orgs.create_contest')} (${org.slug})`}
+        maxWidthClass="max-w-lg"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const res = await fetch('/api/v2/contests', {
+              method: 'POST',
+              headers: getHeaders(true),
+              body: JSON.stringify({
+                ...contestForm,
+                start_time: new Date(contestForm.start_time).toISOString(),
+                end_time: new Date(contestForm.end_time).toISOString(),
+                organization_id: org.id,
+              }),
+            });
+            const d = await res.json();
+            if (res.ok) {
+              notify(`${t('orgs.contest_created')} (${contestForm.key})`);
+              setIsCreateContestOpen(false);
+              loadTabData('contests');
+            } else {
+              notify(d.error || t('orgs.contest_err'), true);
+            }
+          }}
+          className="p-6 max-h-[80vh] overflow-y-auto space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              required
+              value={contestForm.key}
+              onChange={(e) => setContestForm({ ...contestForm, key: e.target.value })}
+              placeholder={t('orgs.contest_key_ph')}
+              className="tyyoj-input min-h-[38px] rounded-lg px-3 text-xs font-mono"
+            />
+            <input
+              type="text"
+              required
+              value={contestForm.name}
+              onChange={(e) => setContestForm({ ...contestForm, name: e.target.value })}
+              placeholder={t('orgs.contest_name_ph')}
+              className="tyyoj-input min-h-[38px] rounded-lg px-3 text-xs"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="datetime-local"
+              value={contestForm.start_time}
+              onChange={(e) => setContestForm({ ...contestForm, start_time: e.target.value })}
+              className="tyyoj-input min-h-[38px] rounded-lg px-3 text-xs"
+            />
+            <input
+              type="datetime-local"
+              value={contestForm.end_time}
+              onChange={(e) => setContestForm({ ...contestForm, end_time: e.target.value })}
+              className="tyyoj-input min-h-[38px] rounded-lg px-3 text-xs"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsCreateContestOpen(false)}
+              className="tyyoj-btn-secondary px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              className="tyyoj-btn-primary px-5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              {t('orgs.create_contest')}
+            </button>
+          </div>
+        </form>
+      </ModalShell>
     </div>
   );
 };

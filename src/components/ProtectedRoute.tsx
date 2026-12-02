@@ -73,15 +73,15 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600 mb-6">
           <ShieldAlert className="w-8 h-8" />
         </div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-100 mb-3">
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-3">
           {t('auth.forbidden_title')}
         </h1>
-        <p className="text-slate-600 dark:text-zinc-400 mb-8 max-w-md mx-auto">
+        <p className="text-slate-600 dark:text-slate-400 mb-8 max-w-md mx-auto">
           {t('auth.forbidden_desc')}
         </p>
         <Link
           to="/"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium transition shadow-sm"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-medium transition shadow-sm"
         >
           <ArrowLeft className="w-4 h-4" /> {t('auth.return_dashboard')}
         </Link>

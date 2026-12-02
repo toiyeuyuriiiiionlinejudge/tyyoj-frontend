@@ -165,16 +165,16 @@ const DualPaneSelector: React.FC<DualPaneSelectorProps> = ({
   };
 
   return (
-    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-2.5">
+    <div className="p-3.5 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">{title}</span>
+        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{title}</span>
         <div className="flex items-center gap-2">
           <input
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder={filterPlaceholder}
-            className="w-44 max-w-full rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 text-[11px] text-slate-900 dark:text-zinc-100"
+            className="w-44 max-w-full rounded-lg border border-slate-900/15 dark:border-white/15 tyyoj-glass px-2.5 py-1 text-[11px] text-slate-900 dark:text-white"
           />
           {headerAction}
         </div>
@@ -182,8 +182,8 @@ const DualPaneSelector: React.FC<DualPaneSelectorProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2.5 items-center">
         {/* Available */}
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-1.5 bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+        <div className="rounded-xl tyyoj-glass overflow-hidden">
+          <div className="flex items-center justify-between px-3 py-1.5 bg-slate-100 dark:bg-zinc-950 border-b border-slate-900/10 dark:border-white/10 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             <span>
               {availableTitle} ({availableItems.length})
             </span>
@@ -195,7 +195,7 @@ const DualPaneSelector: React.FC<DualPaneSelectorProps> = ({
               {chooseAllLabel}
             </button>
           </div>
-          <div className="h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/80">
+          <div className="h-40 overflow-y-auto divide-y divide-slate-900/10 dark:divide-white/10/80">
             {availableItems.map((it) => {
               const active = highlightedAvail.includes(it.id);
               return (
@@ -207,7 +207,7 @@ const DualPaneSelector: React.FC<DualPaneSelectorProps> = ({
                   className={`w-full text-left px-3 py-1.5 text-[11px] flex items-center justify-between gap-2 transition cursor-pointer ${
                     active
                       ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold'
-                      : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800/50'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-800/50'
                   }`}
                 >
                   <span className="truncate font-mono">{it.label}</span>
@@ -226,37 +226,37 @@ const DualPaneSelector: React.FC<DualPaneSelectorProps> = ({
             type="button"
             onClick={addHighlighted}
             disabled={highlightedAvail.length === 0}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="p-1.5 rounded-lg border border-slate-900/15 dark:border-white/15 tyyoj-glass hover:bg-slate-900/5 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             aria-label="Add selected items"
           >
-            <ArrowRight className="w-3.5 h-3.5 text-slate-700 dark:text-zinc-300" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
           </button>
           <button
             type="button"
             onClick={removeHighlighted}
             disabled={highlightedChosen.length === 0}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="p-1.5 rounded-lg border border-slate-900/15 dark:border-white/15 tyyoj-glass hover:bg-slate-900/5 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             aria-label="Remove selected items"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-slate-700 dark:text-zinc-300" />
+            <ArrowLeft className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
           </button>
         </div>
 
         {/* Chosen */}
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-1.5 bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+        <div className="rounded-xl tyyoj-glass overflow-hidden">
+          <div className="flex items-center justify-between px-3 py-1.5 bg-slate-100 dark:bg-zinc-950 border-b border-slate-900/10 dark:border-white/10 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             <span>
               {chosenTitle} ({chosenItems.length})
             </span>
             <button
               type="button"
               onClick={() => onChange([])}
-              className="text-slate-500 hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400 hover:underline cursor-pointer"
+              className="text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:underline cursor-pointer"
             >
               {removeAllLabel}
             </button>
           </div>
-          <div className="h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/80">
+          <div className="h-40 overflow-y-auto divide-y divide-slate-900/10 dark:divide-white/10/80">
             {chosenItems.map((it) => {
               const active = highlightedChosen.includes(it.id);
               return (
@@ -268,7 +268,7 @@ const DualPaneSelector: React.FC<DualPaneSelectorProps> = ({
                   className={`w-full text-left px-3 py-1.5 text-[11px] flex items-center justify-between gap-2 transition cursor-pointer ${
                     active
                       ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold'
-                      : 'text-slate-800 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800/50'
+                      : 'text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-zinc-800/50'
                   }`}
                 >
                   <span className="truncate font-mono">{it.label}</span>
@@ -773,18 +773,18 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/65 backdrop-blur-xs">
-      <div className="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-2xl tyyoj-glass shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-zinc-950">
+        <div className="px-5 py-3.5 border-b border-slate-900/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 bg-slate-900/[0.03] dark:bg-white/[0.03]">
           <div className="flex items-center gap-3 min-w-0">
             <UserAvatar username={form.username || 'U'} avatarUrl={form.avatar_url} size="sm" />
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                 {isCreateMode
                   ? t('usersMgmt.create_title')
                   : `${t('usersMgmt.edit_title')}: ${form.username}`}
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {t('usersMgmt.studio_subtitle')}
               </p>
             </div>
@@ -797,8 +797,8 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                 onClick={() => setActiveTab('account')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   activeTab === 'account'
-                    ? 'bg-white dark:bg-zinc-900 text-rose-600 dark:text-rose-400 shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400'
+                    ? 'tyyoj-glass text-rose-600 dark:text-rose-400 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
@@ -811,8 +811,8 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                 onClick={() => setActiveTab('profile')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   activeTab === 'profile'
-                    ? 'bg-white dark:bg-zinc-900 text-rose-600 dark:text-rose-400 shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400'
+                    ? 'tyyoj-glass text-rose-600 dark:text-rose-400 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
@@ -836,7 +836,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {loading ? (
-            <div className="py-12 text-center text-xs text-slate-500 dark:text-zinc-400">
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
               {t('common.loading')}
             </div>
           ) : activeTab === 'account' ? (
@@ -844,7 +844,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
               {/* Identity Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('auth.username')} *
                   </label>
                   <input
@@ -852,11 +852,11 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     required
                     value={form.username}
                     onChange={(e) => setForm({ ...form, username: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.email_address')} *
                   </label>
                   <input
@@ -864,38 +864,38 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     required
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.first_name')}
                   </label>
                   <input
                     type="text"
                     value={form.first_name}
                     onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.last_name')}
                   </label>
                   <input
                     type="text"
                     value={form.last_name}
                     onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
 
               {/* Password Section */}
               {isCreateMode ? (
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="p-4 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       {t('auth.password')} *
                     </label>
                     <input
@@ -903,11 +903,11 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                       required
                       value={form.password}
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                      className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass px-3 py-2 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       {t('usersMgmt.confirm_password')} *
                     </label>
                     <input
@@ -915,25 +915,25 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                       required
                       value={form.confirm_password}
                       onChange={(e) => setForm({ ...form, confirm_password: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                      className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass px-3 py-2 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>
               ) : (
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 space-y-3">
+                <div className="p-4 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs">
-                      <span className="font-bold text-slate-800 dark:text-zinc-200">
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
                         {t('auth.password')}:{' '}
                       </span>
-                      <span className="font-mono text-slate-500 dark:text-zinc-400">
+                      <span className="font-mono text-slate-500 dark:text-slate-400">
                         algorithm={form.password_algorithm} · ********
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setShowPasswordReset(!showPasswordReset)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-200 dark:bg-zinc-800 text-xs font-semibold text-slate-800 dark:text-zinc-200 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-200 dark:bg-zinc-800 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                       <span>{t('usersMgmt.change_password_btn')}</span>
@@ -941,28 +941,28 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                   </div>
 
                   {showPasswordReset && (
-                    <div className="pt-2 border-t border-slate-200 dark:border-zinc-800 space-y-3">
+                    <div className="pt-2 border-t border-slate-900/10 dark:border-white/10 space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                             {t('usersMgmt.new_password')}
                           </label>
                           <input
                             type="password"
                             value={resetPwd}
                             onChange={(e) => setResetPwd(e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                            className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass px-3 py-2 text-xs text-slate-900 dark:text-white"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                             {t('usersMgmt.confirm_password')}
                           </label>
                           <input
                             type="password"
                             value={resetPwdConfirm}
                             onChange={(e) => setResetPwdConfirm(e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                            className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass px-3 py-2 text-xs text-slate-900 dark:text-white"
                           />
                         </div>
                       </div>
@@ -970,7 +970,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                         type="button"
                         disabled={resettingPwd}
                         onClick={() => void handleResetPassword()}
-                        className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
                       >
                         {resettingPwd ? t('usersMgmt.resetting') : t('usersMgmt.reset_password_revoke')}
                       </button>
@@ -980,30 +980,30 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
               )}
 
               {/* Active Status, Tier & Media Quota */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03]">
                 <div className="space-y-2.5">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-zinc-200 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.is_active}
                       onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-                      className="rounded accent-rose-600"
+                      className="rounded accent-pink-600"
                     />
                     <span>{t('usersMgmt.active_label')}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-zinc-200 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.is_banned}
                       onChange={(e) => setForm({ ...form, is_banned: e.target.checked })}
-                      className="rounded accent-rose-600"
+                      className="rounded accent-pink-600"
                     />
                     <span>{t('admin.status_banned')}</span>
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admin.admin_tier')}
                   </label>
                   <select
@@ -1018,7 +1018,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                         use_default_quota: nextTier === 'owner' || form.use_default_quota,
                       });
                     }}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass px-3 py-2 text-xs text-slate-900 dark:text-white"
                   >
                     <option value="owner" disabled={!isOwner}>
                       owner ({t('media.unlimited')})
@@ -1031,7 +1031,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     {t('usersMgmt.media_quota_label')}
                   </label>
                   {form.admin_tier === 'owner' ? (
@@ -1041,12 +1041,12 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     </span>
                   ) : (
                     <div className="space-y-1.5">
-                      <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-zinc-400 cursor-pointer">
+                      <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={form.use_default_quota}
                           onChange={(e) => setForm({ ...form, use_default_quota: e.target.checked })}
-                          className="rounded accent-rose-600"
+                          className="rounded accent-pink-600"
                         />
                         <span>{t('admin.use_default_quota')}</span>
                       </label>
@@ -1058,7 +1058,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                             step="1"
                             value={form.quota_mb}
                             onChange={(e) => setForm({ ...form, quota_mb: e.target.value })}
-                            className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-zinc-100"
+                            className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-white"
                           />
                           <span className="text-[11px] font-mono text-slate-500">MB</span>
                         </div>
@@ -1114,20 +1114,20 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
 
               {/* Important Dates Card */}
               {!isCreateMode && (
-                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
-                    <span className="font-semibold text-slate-500 dark:text-zinc-400">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">
                       {t('usersMgmt.col_last_login')}:{' '}
                     </span>
-                    <span className="font-mono text-slate-800 dark:text-zinc-200">
+                    <span className="font-mono text-slate-800 dark:text-slate-200">
                       {formatDate(form.last_login)}
                     </span>
                   </div>
                   <div>
-                    <span className="font-semibold text-slate-500 dark:text-zinc-400">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">
                       {t('usersMgmt.date_joined')}:{' '}
                     </span>
-                    <span className="font-mono text-slate-800 dark:text-zinc-200">
+                    <span className="font-mono text-slate-800 dark:text-slate-200">
                       {formatDate(form.date_joined)}
                     </span>
                   </div>
@@ -1138,14 +1138,14 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
             /* TAB 2: PROFILE, MODERATION & SECURITY */
             <div className="space-y-5">
               {/* Avatar + Core Display Fields */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <UserAvatar username={form.username || 'U'} avatarUrl={form.avatar_url} size="lg" />
                   <div className="space-y-0.5 text-xs">
-                    <div className="font-bold text-slate-900 dark:text-zinc-100">
+                    <div className="font-bold text-slate-900 dark:text-white">
                       {form.display_name_override || form.username}
                     </div>
-                    <div className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 break-all">
+                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all">
                       {form.avatar_url || t('usersMgmt.default_avatar')}
                     </div>
                   </div>
@@ -1154,7 +1154,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleClearAvatar()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass hover:bg-slate-900/5 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>{t('usersMgmt.reset_avatar')}</span>
@@ -1164,29 +1164,29 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.display_rank')}
                   </label>
                   <input
                     type="text"
                     value={form.display_rank}
                     onChange={(e) => setForm({ ...form, display_rank: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.display_name_override')}
                   </label>
                   <input
                     type="text"
                     value={form.display_name_override}
                     onChange={(e) => setForm({ ...form, display_name_override: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.points_label')}
                   </label>
                   <input
@@ -1194,11 +1194,11 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     step="0.1"
                     value={form.points}
                     onChange={(e) => setForm({ ...form, points: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.badges_label')}
                   </label>
                   <input
@@ -1206,26 +1206,26 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     value={form.badges_text}
                     onChange={(e) => setForm({ ...form, badges_text: e.target.value })}
                     placeholder="champion, problem-setter, contributor"
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.display_badge')}
                   </label>
                   <input
                     type="text"
                     value={form.display_badge}
                     onChange={(e) => setForm({ ...form, display_badge: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
 
               {/* Martor-style Self Description */}
-              <div className="rounded-xl border border-slate-200 dark:border-zinc-800 overflow-hidden">
-                <div className="flex items-center justify-between px-3.5 py-2 bg-slate-50 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800">
-                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+              <div className="rounded-xl border border-slate-900/10 dark:border-white/10 overflow-hidden">
+                <div className="flex items-center justify-between px-3.5 py-2 bg-slate-900/[0.03] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     {t('usersMgmt.about_label')}
                   </span>
                   <div className="inline-flex rounded-lg bg-slate-200/80 dark:bg-zinc-800 p-0.5 text-[11px] font-semibold">
@@ -1234,8 +1234,8 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                       onClick={() => setAboutPreview(false)}
                       className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
                         !aboutPreview
-                          ? 'bg-white dark:bg-zinc-900 text-rose-600 dark:text-rose-400'
-                          : 'text-slate-600 dark:text-zinc-400'
+                          ? 'tyyoj-glass text-rose-600 dark:text-rose-400'
+                          : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1">
@@ -1248,8 +1248,8 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                       onClick={() => setAboutPreview(true)}
                       className={`px-2.5 py-0.5 rounded-md cursor-pointer ${
                         aboutPreview
-                          ? 'bg-white dark:bg-zinc-900 text-rose-600 dark:text-rose-400'
-                          : 'text-slate-600 dark:text-zinc-400'
+                          ? 'tyyoj-glass text-rose-600 dark:text-rose-400'
+                          : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1">
@@ -1260,7 +1260,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                   </div>
                 </div>
                 {aboutPreview ? (
-                  <div className="p-4 min-h-[120px] bg-white dark:bg-zinc-900 prose prose-sm dark:prose-invert max-w-none">
+                  <div className="p-4 min-h-[120px] tyyoj-glass prose prose-sm dark:prose-invert max-w-none">
                     <MathMarkdown content={form.about || '*—*'} />
                   </div>
                 ) : (
@@ -1268,15 +1268,15 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     rows={4}
                     value={form.about}
                     onChange={(e) => setForm({ ...form, about: e.target.value })}
-                    className="w-full p-3 text-xs font-mono bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-100 focus:outline-none"
+                    className="w-full p-3 text-xs font-mono tyyoj-glass text-slate-900 dark:text-white focus:outline-none"
                   />
                 )}
               </div>
 
               {/* Organizations Checkbox List */}
-              <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-2.5">
+              <div className="p-3.5 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     {t('usersMgmt.organizations_label')} ({form.organization_ids.length})
                   </span>
                   <input
@@ -1284,7 +1284,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     value={orgFilter}
                     onChange={(e) => setOrgFilter(e.target.value)}
                     placeholder={t('usersMgmt.filter_placeholder')}
-                    className="w-44 max-w-full rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1 text-[11px] text-slate-900 dark:text-zinc-100"
+                    className="w-44 max-w-full rounded-lg border border-slate-900/15 dark:border-white/15 tyyoj-glass px-2.5 py-1 text-[11px] text-slate-900 dark:text-white"
                   />
                 </div>
                 <div className="max-h-32 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -1293,7 +1293,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     return (
                       <label
                         key={org.id}
-                        className="flex items-center gap-2 p-2 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs cursor-pointer"
+                        className="flex items-center gap-2 p-2 rounded-lg tyyoj-glass-modal text-xs cursor-pointer"
                       >
                         <input
                           type="checkbox"
@@ -1304,9 +1304,9 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                               : form.organization_ids.filter((id) => id !== org.id);
                             setForm({ ...form, organization_ids: next });
                           }}
-                          className="rounded accent-rose-600"
+                          className="rounded accent-pink-600"
                         />
-                        <span className="truncate text-slate-800 dark:text-zinc-200">{org.name}</span>
+                        <span className="truncate text-slate-800 dark:text-slate-200">{org.name}</span>
                       </label>
                     );
                   })}
@@ -1316,48 +1316,48 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
               {/* Preferences */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.timezone')}
                   </label>
                   <input
                     type="text"
                     value={form.timezone}
                     onChange={(e) => setForm({ ...form, timezone: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.preferred_lang')}
                   </label>
                   <select
                     value={form.language}
                     onChange={(e) => setForm({ ...form, language: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   >
                     <option value="vi">Tiếng Việt (vi)</option>
                     <option value="en">English (en)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.ace_theme')}
                   </label>
                   <input
                     type="text"
                     value={form.ace_theme}
                     onChange={(e) => setForm({ ...form, ace_theme: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t('usersMgmt.math_engine')}
                   </label>
                   <select
                     value={form.math_engine}
                     onChange={(e) => setForm({ ...form, math_engine: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                    className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   >
                     <option value="katex">Browser (Fast)</option>
                     <option value="mathjax">MathJax</option>
@@ -1367,31 +1367,31 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
               </div>
 
               {/* Moderation & Telemetry */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-3.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              <div className="p-4 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] space-y-3.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {t('usersMgmt.section_moderation')}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <span className="text-slate-500 dark:text-zinc-400">{t('usersMgmt.last_access')}: </span>
-                    <span className="font-mono text-slate-800 dark:text-zinc-200">
+                    <span className="text-slate-500 dark:text-slate-400">{t('usersMgmt.last_access')}: </span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200">
                       {formatDate(form.last_access_time)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 dark:text-zinc-400">{t('usersMgmt.last_ip')}: </span>
-                    <span className="font-mono text-slate-800 dark:text-zinc-200">
+                    <span className="text-slate-500 dark:text-slate-400">{t('usersMgmt.last_ip')}: </span>
+                    <span className="font-mono text-slate-800 dark:text-slate-200">
                       {form.last_ip || '—'}
                     </span>
                   </div>
                   <div>
-                    <label className="text-slate-500 dark:text-zinc-400 mr-2">
+                    <label className="text-slate-500 dark:text-slate-400 mr-2">
                       {t('usersMgmt.current_contest')}:
                     </label>
                     <select
                       value={form.current_contest_id}
                       onChange={(e) => setForm({ ...form, current_contest_id: e.target.value })}
-                      className="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-xs text-slate-900 dark:text-zinc-100"
+                      className="rounded-lg border border-slate-900/15 dark:border-white/15 tyyoj-glass px-2 py-1 text-xs text-slate-900 dark:text-white"
                     >
                       <option value="">—</option>
                       {contests.map((c) => (
@@ -1404,30 +1404,30 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                 </div>
 
                 <div className="flex flex-wrap gap-4 text-xs">
-                  <label className="flex items-center gap-2 font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                  <label className="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.comment_mute}
                       onChange={(e) => setForm({ ...form, comment_mute: e.target.checked })}
-                      className="rounded accent-rose-600"
+                      className="rounded accent-pink-600"
                     />
                     <span>{t('usersMgmt.comment_mute')}</span>
                   </label>
-                  <label className="flex items-center gap-2 font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                  <label className="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.is_unlisted}
                       onChange={(e) => setForm({ ...form, is_unlisted: e.target.checked })}
-                      className="rounded accent-rose-600"
+                      className="rounded accent-pink-600"
                     />
                     <span>{t('usersMgmt.is_unlisted')}</span>
                   </label>
-                  <label className="flex items-center gap-2 font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                  <label className="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.allow_tagging}
                       onChange={(e) => setForm({ ...form, allow_tagging: e.target.checked })}
-                      className="rounded accent-rose-600"
+                      className="rounded accent-pink-600"
                     />
                     <span>{t('usersMgmt.allow_tagging')}</span>
                   </label>
@@ -1435,42 +1435,42 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       {t('usersMgmt.ban_reason')}
                     </label>
                     <input
                       type="text"
                       value={form.ban_reason}
                       onChange={(e) => setForm({ ...form, ban_reason: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                      className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass px-3 py-2 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       {t('usersMgmt.internal_notes')}
                     </label>
                     <textarea
                       rows={2}
                       value={form.internal_notes}
                       onChange={(e) => setForm({ ...form, internal_notes: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                      className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass px-3 py-2 text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Security, 2FA, Custom Script & WebAuthn */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-4">
+              <div className="p-4 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       {t('usersMgmt.section_security')}
                     </h4>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         form.totp_enabled
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
+                          : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       TOTP 2FA: {form.totp_enabled ? 'ON' : 'OFF'}
@@ -1490,7 +1490,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       {t('usersMgmt.ip_allowlist')}
                     </label>
                     <input
@@ -1498,18 +1498,18 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                       value={form.ip_allowlist}
                       onChange={(e) => setForm({ ...form, ip_allowlist: e.target.value })}
                       placeholder="10.0.0.0/8, 203.0.113.42"
-                      className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+                      className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass px-3 py-2 text-xs font-mono text-slate-900 dark:text-white"
                     />
                   </div>
                   <div className="flex items-end pb-2">
-                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={!form.custom_script_enabled}
                         onChange={(e) =>
                           setForm({ ...form, custom_script_enabled: !e.target.checked })
                         }
-                        className="rounded accent-rose-600"
+                        className="rounded accent-pink-600"
                       />
                       <span>{t('usersMgmt.disable_custom_script')}</span>
                     </label>
@@ -1518,10 +1518,10 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
 
                 {form.custom_script && (
                   <div className="space-y-1">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       {t('usersMgmt.custom_script_viewer')}
                     </span>
-                    <pre className="p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[11px] font-mono text-slate-700 dark:text-zinc-300 overflow-x-auto max-h-32">
+                    <pre className="p-3 rounded-xl tyyoj-glass text-[11px] font-mono text-slate-700 dark:text-slate-300 overflow-x-auto max-h-32">
                       {form.custom_script}
                     </pre>
                   </div>
@@ -1529,12 +1529,12 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
 
                 {!isCreateMode && (
                   <div className="space-y-2">
-                    <span className="text-xs font-bold text-slate-800 dark:text-zinc-200 block">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
                       {t('usersMgmt.webauthn_title')} ({webauthn.length})
                     </span>
-                    <div className="w-full overflow-x-auto rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                    <div className="w-full overflow-x-auto rounded-xl tyyoj-glass">
                       <table className="w-full text-left text-[11px]">
-                        <thead className="bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400">
+                        <thead className="bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-slate-400">
                           <tr>
                             <th className="py-2 px-3 whitespace-nowrap">{t('usersMgmt.wa_device')}</th>
                             <th className="py-2 px-3 whitespace-nowrap">{t('usersMgmt.wa_cred_id')}</th>
@@ -1543,7 +1543,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                             <th className="py-2 px-3 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                        <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                           {webauthn.length === 0 ? (
                             <tr>
                               <td colSpan={5} className="py-4 text-center text-slate-400">
@@ -1553,16 +1553,16 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                           ) : (
                             webauthn.map((w) => (
                               <tr key={w.id}>
-                                <td className="py-2 px-3 font-semibold text-slate-800 dark:text-zinc-200 whitespace-nowrap">
+                                <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                                   {w.device_name || w.label}
                                 </td>
-                                <td className="py-2 px-3 font-mono text-slate-600 dark:text-zinc-400 whitespace-nowrap">
+                                <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                                   {w.credential_id_preview}
                                 </td>
                                 <td className="py-2 px-3 font-mono text-slate-500 max-w-[140px] truncate">
                                   {w.public_key ? `${w.public_key.slice(0, 18)}...` : '—'}
                                 </td>
-                                <td className="py-2 px-3 font-mono text-slate-600 dark:text-zinc-400">
+                                <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-400">
                                   {w.sign_counter}
                                 </td>
                                 <td className="py-2 px-3 text-right">
@@ -1588,7 +1588,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
         </div>
 
         {/* Sticky Footer Action Bar */}
-        <div className="px-5 py-3 border-t border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-3 border-t border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] flex flex-wrap items-center justify-between gap-2">
           <div>
             {!isCreateMode && !targetIsOwner && currentUserId !== userId && (
               <button
@@ -1612,7 +1612,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               {t('admin.cancel')}
             </button>
@@ -1620,7 +1620,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
               type="button"
               disabled={saving || (targetIsOwner && !isOwner)}
               onClick={() => void handleSave('add_another')}
-              className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-zinc-200 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass hover:bg-slate-900/5 dark:hover:bg-white/10 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
             >
               {t('usersMgmt.save_add_another')}
             </button>
@@ -1636,7 +1636,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
               type="button"
               disabled={saving || (targetIsOwner && !isOwner)}
               onClick={() => void handleSave('close')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{t('usersMgmt.save')}</span>
@@ -1650,10 +1650,10 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
         <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60">
           <form
             onSubmit={handleCreateGroup}
-            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-2xl tyyoj-glass p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                 {t('usersMgmt.new_group_title')}
               </h4>
               <button
@@ -1665,7 +1665,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
               </button>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 {t('usersMgmt.group_name_label')} *
               </label>
               <input
@@ -1673,10 +1673,10 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                 required
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100"
+                className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
               />
             </div>
-            <div className="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
+            <div className="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03]">
               {permissions.map((p) => {
                 const checked = newGroupPermIds.includes(p.id);
                 return (
@@ -1691,9 +1691,9 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                             : newGroupPermIds.filter((x) => x !== p.id),
                         );
                       }}
-                      className="rounded accent-rose-600"
+                      className="rounded accent-pink-600"
                     />
-                    <span className="truncate text-slate-700 dark:text-zinc-300">{p.codename}</span>
+                    <span className="truncate text-slate-700 dark:text-slate-300">{p.codename}</span>
                   </label>
                 );
               })}
@@ -1702,14 +1702,14 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCreateGroup(false)}
-                className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 text-xs font-semibold cursor-pointer"
               >
                 {t('admin.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={creatingGroup}
-                className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold cursor-pointer"
               >
                 {t('usersMgmt.create_group_submit')}
               </button>

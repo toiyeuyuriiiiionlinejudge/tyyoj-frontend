@@ -406,27 +406,27 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
 
   if (loading) {
     return (
-      <div className="p-8 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-center text-sm text-slate-500">
-        Loading problem workspace for <span className="font-mono font-bold">{editCode}</span>...
+      <div className="tyyoj-glass p-8 rounded-2xl text-center text-sm text-slate-600 dark:text-slate-300">
+        {t('admin.loading_workspace')} <span className="font-mono font-bold">{editCode}</span>...
       </div>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Top Sticky Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
-        <div className="flex items-center gap-3">
+      {/* Top Sticky Action Bar (Single Unified Save Control) */}
+      <div className="sticky top-20 z-20 tyyoj-glass-header flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-300 transition cursor-pointer"
+            className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold transition cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             {t('wpadmin.cancel')}
           </button>
-          <div>
-            <h2 className="text-lg font-extrabold text-slate-900 dark:text-zinc-100">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white truncate">
               {isEditing ? `${t('wpadmin.edit_problem')}: ${editCode}` : t('admin.add_problem')}
             </h2>
           </div>
@@ -436,7 +436,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
           {isEditing && editCode && (
             <Link
               to={`/admin/problems/${editCode}/data`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg border border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition"
             >
               <Database className="w-4 h-4" />
               {t('admin.edit_data')}
@@ -445,7 +445,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
           <button
             type="submit"
             disabled={saving || !pdfValid}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-rose-600/20 transition cursor-pointer"
+            className="tyyoj-btn-primary inline-flex items-center gap-2 px-5 min-h-[38px] rounded-lg text-xs font-semibold transition cursor-pointer"
           >
             <Save className="w-4 h-4" />
             {saving ? '...' : isEditing ? t('wpadmin.save_problem') : t('wpadmin.create_problem')}
@@ -461,14 +461,14 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
       )}
 
       {/* 1. General & Publishing */}
-      <section className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-5 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-6 rounded-2xl tyyoj-glass space-y-5 shadow-xs">
+        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           1. {t('wpadmin.general_publishing')}
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.code')} *
             </label>
             <input
@@ -478,13 +478,13 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               value={form.code}
               onChange={(e) => setForm({ ...form, code: e.target.value })}
               placeholder="e.g. aplusb"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 disabled:opacity-60 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-slate-900/[0.03] dark:bg-white/[0.03] disabled:opacity-60 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
             />
             <p className="text-[11px] text-slate-400 mt-1">{t('wpadmin.code_hint')}</p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.name')} *
             </label>
             <input
@@ -493,7 +493,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="e.g. A Plus B"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
             />
           </div>
         </div>
@@ -509,47 +509,47 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
           ).map((chk) => (
             <label
               key={chk.key}
-              className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40 transition"
+              className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40 transition"
             >
               <input
                 type="checkbox"
                 checked={Boolean(form[chk.key])}
                 onChange={(e) => setForm({ ...form, [chk.key]: e.target.checked })}
-                className="rounded accent-rose-600 w-4 h-4"
+                className="rounded accent-pink-600 w-4 h-4"
               />
-              <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">{chk.label}</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{chk.label}</span>
             </label>
           ))}
         </div>
 
         {/* Date of publishing */}
         <div className="pt-1">
-          <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             {t('wpadmin.publish_date')}
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75">
               <Calendar className="w-3.5 h-3.5 text-slate-400" />
               <input
                 type="date"
                 value={form.publish_date_part}
                 onChange={(e) => setForm({ ...form, publish_date_part: e.target.value })}
-                className="bg-transparent text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none"
+                className="bg-transparent text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
               <input
                 type="time"
                 value={form.publish_time_part}
                 onChange={(e) => setForm({ ...form, publish_time_part: e.target.value })}
-                className="bg-transparent text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none"
+                className="bg-transparent text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
             <button
               type="button"
               onClick={() => setForm({ ...form, publish_date_part: getTodayParts().date })}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               {t('wpadmin.today')}
             </button>
@@ -559,7 +559,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
                 const p = getTodayParts();
                 setForm({ ...form, publish_date_part: p.date, publish_time_part: p.time });
               }}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               {t('wpadmin.now')}
             </button>
@@ -568,8 +568,8 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
       </section>
 
       {/* 2. Difficulty (Numeric Rating 0–4000) */}
-      <section className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/10 dark:border-white/10 pb-2">
           <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
             2. {t('wpadmin.difficulty_section')}
           </h3>
@@ -580,7 +580,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
           <div>
             <label
               htmlFor="wpadmin-difficulty-rating"
-              className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
             >
               {t('problems.difficulty_rating_label')}
             </label>
@@ -600,12 +600,12 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
                     : 800,
                 });
               }}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
             />
           </div>
 
           <div className="md:col-span-2">
-            <span className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+            <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               {t('wpadmin.difficulty_presets')}
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -620,7 +620,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
                     className={`px-2.5 py-1 rounded-xl border text-xs font-mono font-bold transition cursor-pointer ${
                       active
                         ? `${tier.badgeClass} ring-2 ring-rose-500/40 shadow-xs`
-                        : 'bg-slate-50 dark:bg-zinc-950 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:border-rose-400'
+                        : 'bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-700 dark:text-slate-300 border-slate-900/10 dark:border-white/10 hover:border-rose-400'
                     }`}
                   >
                     {val}
@@ -631,14 +631,14 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
           </div>
         </div>
 
-        <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
           {t('wpadmin.difficulty_rating_hint')}
         </p>
       </section>
 
       {/* 3. Authors, Curators & Testers */}
-      <section className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           3. {t('wpadmin.roles_section')}
         </h3>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -667,26 +667,26 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
       </section>
 
       {/* 4. Organization & Access Visibility */}
-      <section className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           4. {t('wpadmin.org_visibility_section')}
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer">
+          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer">
             <input
               type="checkbox"
               checked={form.is_organization_private}
               onChange={(e) => setForm({ ...form, is_organization_private: e.target.checked })}
-              className="rounded accent-rose-600 w-4 h-4"
+              className="rounded accent-pink-600 w-4 h-4"
             />
-            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               {t('wpadmin.org_private')}
             </span>
           </label>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.organization')}
             </label>
             <select
@@ -697,7 +697,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
                   organization_id: e.target.value ? Number(e.target.value) : null,
                 })
               }
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
             >
               <option value="">{t('wpadmin.none_org')}</option>
               {orgsList.map((org) => (
@@ -711,76 +711,76 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.source_vis')}
             </label>
             <select
               value={form.submission_source_visibility}
               onChange={(e) => setForm({ ...form, submission_source_visibility: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
             >
-              <option value="global">Global Default</option>
-              <option value="always">Always Visible</option>
-              <option value="after_ac">After AC Only</option>
-              <option value="hidden">Hidden (Authors Only)</option>
+              <option value="global">{t('wpadmin.source_vis_global')}</option>
+              <option value="always">{t('wpadmin.source_vis_always')}</option>
+              <option value="after_ac">{t('wpadmin.source_vis_after_ac')}</option>
+              <option value="hidden">{t('wpadmin.source_vis_hidden')}</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.tc_vis')}
             </label>
             <select
               value={form.testcase_visibility}
               onChange={(e) => setForm({ ...form, testcase_visibility: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
             >
-              <option value="authors">Authors & Curators Only</option>
-              <option value="everyone">Everyone</option>
-              <option value="hidden">Hidden</option>
+              <option value="authors">{t('wpadmin.tc_vis_authors')}</option>
+              <option value="everyone">{t('wpadmin.tc_vis_everyone')}</option>
+              <option value="hidden">{t('wpadmin.tc_vis_hidden')}</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.tc_res_vis')}
             </label>
             <select
               value={form.testcase_result_visibility}
               onChange={(e) => setForm({ ...form, testcase_result_visibility: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
             >
-              <option value="all">All Testcase Details</option>
-              <option value="summary">Summary Only</option>
-              <option value="hidden">Hidden</option>
+              <option value="all">{t('wpadmin.tc_res_all')}</option>
+              <option value="summary">{t('wpadmin.tc_res_summary')}</option>
+              <option value="hidden">{t('wpadmin.tc_vis_hidden')}</option>
             </select>
           </div>
         </div>
       </section>
 
       {/* 5. PDF Statement, Source & License */}
-      <section className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           5. {t('wpadmin.pdf_source_section')}
         </h3>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
             {t('wpadmin.pdf_url')}
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex-1 min-w-[240px] flex items-center gap-2 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2">
+            <div className="flex-1 min-w-[240px] flex items-center gap-2 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2">
               <FileText className="w-4 h-4 text-rose-500 shrink-0" />
               <input
                 type="text"
                 value={form.pdf_url}
                 onChange={(e) => setForm({ ...form, pdf_url: e.target.value })}
                 placeholder="/media/sample_statement.pdf or https://..."
-                className="w-full bg-transparent text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none"
+                className="w-full bg-transparent text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
             {canUploadMedia && (
-              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                 <Upload className="w-3.5 h-3.5" />
                 <span>{uploadingPdf ? '...' : 'Upload PDF'}</span>
                 <input
@@ -803,7 +803,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.source')}
             </label>
             <input
@@ -811,17 +811,17 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               value={form.source}
               onChange={(e) => setForm({ ...form, source: e.target.value })}
               placeholder="e.g. VOI 2026 / ICPC Asia Pacific"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.license')}
             </label>
             <select
               value={form.license}
               onChange={(e) => setForm({ ...form, license: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
             >
               {LICENSES.map((lic) => (
                 <option key={lic || 'none'} value={lic}>
@@ -834,8 +834,8 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
       </section>
 
       {/* 6. Problem Body - Martor-Style Rich Markdown Editor */}
-      <section className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           6. {t('wpadmin.body_section')}
         </h3>
         <MartorMarkdownEditor
@@ -845,13 +845,13 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
       </section>
 
       {/* 7. Taxonomy */}
-      <section className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-5 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-6 rounded-2xl tyyoj-glass space-y-5 shadow-xs">
+        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           7. {t('wpadmin.taxonomy_section')}
         </h3>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-2">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
             {t('wpadmin.problem_types')}
           </label>
           <div className="flex flex-wrap gap-2">
@@ -865,7 +865,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
                   className={`px-3 py-1 rounded-full text-xs font-mono font-semibold border transition cursor-pointer ${
                     selected
                       ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
-                      : 'bg-slate-50 dark:bg-zinc-950 text-slate-700 dark:text-zinc-300 border-slate-300 dark:border-zinc-700 hover:border-rose-400'
+                      : 'bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-700 dark:text-slate-300 border-slate-900/15 dark:border-white/15 hover:border-rose-400'
                   }`}
                 >
                   {pt}
@@ -877,7 +877,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.problem_group')}
             </label>
             <input
@@ -886,7 +886,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               value={form.problem_group}
               onChange={(e) => setForm({ ...form, problem_group: e.target.value })}
               placeholder="e.g. Dynamic Programming / Olympiad"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
             />
             <datalist id="wpadmin-problem-groups">
               {groupsList.map((g) => (
@@ -896,11 +896,11 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.problem_tags')}
             </label>
             <div className="flex items-center gap-2">
-              <div className="flex-1 flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5">
+              <div className="flex-1 flex items-center gap-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-1.5">
                 <Tag className="w-3.5 h-3.5 text-slate-400" />
                 <input
                   type="text"
@@ -919,7 +919,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               <button
                 type="button"
                 onClick={addTag}
-                className="p-2 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 cursor-pointer"
+                className="p-2 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-slate-300 cursor-pointer"
                 title="Add tag"
               >
                 <Plus className="w-4 h-4" />
@@ -930,7 +930,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
                 {form.problem_tags.map((tg) => (
                   <span
                     key={tg}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs font-mono text-slate-700 dark:text-zinc-200"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-900/15 dark:border-white/15 text-xs font-mono text-slate-700 dark:text-slate-200"
                   >
                     #{tg}
                     <button
@@ -949,14 +949,14 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
       </section>
 
       {/* 8. Points, Limits, Allowed Languages & Justice */}
-      <section className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-5 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-6 rounded-2xl tyyoj-glass space-y-5 shadow-xs">
+        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           8. {t('wpadmin.limits_justice_section')}
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.points')}
             </label>
             <input
@@ -964,12 +964,12 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               min={0}
               value={form.points}
               onChange={(e) => setForm({ ...form, points: parseInt(e.target.value) || 0 })}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {t('wpadmin.time_limit')}
             </label>
             <input
@@ -979,13 +979,13 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               max="60"
               value={form.time_limit}
               onChange={(e) => setForm({ ...form, time_limit: parseFloat(e.target.value) || 1.0 })}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {t('wpadmin.memory_limit')}
               </label>
               <span className="text-[11px] font-mono font-bold text-rose-600 dark:text-rose-400">
@@ -999,31 +999,31 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               step={1024}
               value={form.memory_limit}
               onChange={(e) => setForm({ ...form, memory_limit: parseInt(e.target.value) || 65536 })}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer">
+          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer">
             <input
               type="checkbox"
               checked={form.partial_points}
               onChange={(e) => setForm({ ...form, partial_points: e.target.checked })}
-              className="rounded accent-rose-600 w-4 h-4"
+              className="rounded accent-pink-600 w-4 h-4"
             />
-            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               {t('wpadmin.partial_points')}
             </span>
           </label>
-          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer">
+          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer">
             <input
               type="checkbox"
               checked={form.short_circuit}
               onChange={(e) => setForm({ ...form, short_circuit: e.target.checked })}
-              className="rounded accent-rose-600 w-4 h-4"
+              className="rounded accent-pink-600 w-4 h-4"
             />
-            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               {t('wpadmin.short_circuit')}
             </span>
           </label>
@@ -1032,7 +1032,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
         {/* Allowed Languages */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               {t('wpadmin.allowed_languages')}
             </label>
             <button
@@ -1048,15 +1048,15 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
             {ALL_LANGUAGES.map((lang) => (
               <label
                 key={lang.key}
-                className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40"
+                className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-50/60 dark:bg-zinc-950/60 cursor-pointer hover:border-rose-500/40"
               >
                 <input
                   type="checkbox"
                   checked={form.allowed_languages.includes(lang.key)}
                   onChange={() => toggleLanguage(lang.key)}
-                  className="rounded accent-rose-600"
+                  className="rounded accent-pink-600"
                 />
-                <span className="text-xs font-mono font-semibold text-slate-800 dark:text-zinc-200">
+                <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200">
                   {lang.key}
                 </span>
               </label>
@@ -1065,7 +1065,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
         </div>
 
         {/* Persona non gratae */}
-        <div className="pt-2 border-t border-slate-100 dark:border-zinc-800">
+        <div className="pt-2 border-t border-slate-900/10 dark:border-white/10">
           <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400 mb-2">
             <Shield className="w-3.5 h-3.5" />
             <span>Justice & Access Control</span>
@@ -1080,25 +1080,6 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
           />
         </div>
       </section>
-
-      {/* Bottom Save Action Bar */}
-      <div className="flex items-center justify-end gap-3 pb-6">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer"
-        >
-          {t('wpadmin.cancel')}
-        </button>
-        <button
-          type="submit"
-          disabled={saving || !pdfValid}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold shadow-lg shadow-rose-600/20 transition cursor-pointer"
-        >
-          <Save className="w-4 h-4" />
-          {saving ? '...' : isEditing ? t('wpadmin.save_problem') : t('wpadmin.create_problem')}
-        </button>
-      </div>
     </form>
   );
 };

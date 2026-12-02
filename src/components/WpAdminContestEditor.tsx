@@ -611,7 +611,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
 
   const handleDelete = async () => {
     if (!editKey) return;
-    if (!confirm(`Soft-delete contest "${editKey}"? It can be restored later from Recover deleted contests.`)) {
+    if (!confirm(`${t('wpadmin.soft_delete_confirm')} (${editKey})`)) {
       return;
     }
     setSaving(true);
@@ -684,18 +684,18 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+      {/* Top Sticky Action Bar */}
+      <div className="sticky top-20 z-20 tyyoj-glass-header flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer shrink-0"
+            className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             {t('admin.cancel')}
           </button>
-          <h2 className="text-base font-extrabold text-slate-900 dark:text-zinc-100 truncate">
+          <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
             {isEditing ? `${t('admin.edit_contest_full')}: ${editKey}` : t('admin.add_contest_full')}
           </h2>
         </div>
@@ -705,16 +705,16 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             <>
               <Link
                 to={`/contest/${editKey}`}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold whitespace-nowrap"
+                className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                View on site
+                {t('admin.view_on_site')}
               </Link>
               {onManageTranslations && (
                 <button
                   type="button"
                   onClick={() => onManageTranslations(editKey)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg border border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300 text-xs font-bold cursor-pointer whitespace-nowrap"
                 >
                   <Globe className="w-3.5 h-3.5" />
                   VI / EN
@@ -724,10 +724,10 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleDelete}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg border border-rose-500/35 bg-rose-500/12 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Delete
+                {t('admin.delete_btn')}
               </button>
             </>
           )}
@@ -737,17 +737,17 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={() => handleSave('add_another')}
-                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="tyyoj-btn-secondary px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
               >
-                Save & add another
+                {t('orgs.save_add')}
               </button>
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => handleSave('continue')}
-                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="tyyoj-btn-secondary px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
               >
-                Save & continue
+                {t('orgs.save_continue')}
               </button>
             </>
           )}
@@ -755,10 +755,10 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             type="button"
             disabled={saving}
             onClick={() => handleSave('close')}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap"
+            className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
             <Save className="w-4 h-4" />
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? t('settings.saving') : t('admin.save_changes')}
           </button>
         </div>
       </div>
@@ -771,8 +771,8 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
       )}
 
       {/* 1. Basic Info & Roles */}
-      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-5 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           1. {t('admin.contest_roles_sec')}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -785,7 +785,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               value={keyVal}
               onChange={(e) => setKeyVal(e.target.value)}
               placeholder="e.g. tyyoj-spring-2026"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 disabled:opacity-60 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-slate-900/[0.03] dark:bg-white/[0.03] disabled:opacity-60 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -796,7 +796,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. TYYOJ Spring Contest 2026"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
             />
           </div>
         </div>
@@ -826,8 +826,8 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
       </section>
 
       {/* 2. Contest Settings */}
-      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-5 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           2. {t('admin.contest_settings_sec')}
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -856,13 +856,13 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
           ].map((item) => (
             <label
               key={item.label}
-              className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 cursor-pointer text-xs font-medium"
+              className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] cursor-pointer text-xs font-medium"
             >
               <input
                 type="checkbox"
                 checked={item.val}
                 onChange={(e) => item.set(e.target.checked)}
-                className="rounded accent-rose-600"
+                className="rounded accent-pink-600"
               />
               <span>{item.label}</span>
             </label>
@@ -877,7 +877,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               value={timeLimitStr}
               onChange={(e) => setTimeLimitStr(e.target.value)}
               placeholder="e.g. 7200 or 02:00:00"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -888,7 +888,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               max={6}
               value={pointsPrecision}
               onChange={(e) => setPointsPrecision(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -898,7 +898,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               min={0}
               value={frozenLastMinutes}
               onChange={(e) => setFrozenLastMinutes(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -908,11 +908,11 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               onChange={(e) =>
                 setScoreboardVisibility(e.target.value as 'contest' | 'public' | 'users')
               }
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
             >
-              <option value="contest">Contest participants during round</option>
-              <option value="public">Always public</option>
-              <option value="users">Specified scoreboard viewers only</option>
+              <option value="contest">{t('wpadmin.sb_vis_contest')}</option>
+              <option value="public">{t('wpadmin.sb_vis_public')}</option>
+              <option value="users">{t('wpadmin.sb_vis_users')}</option>
             </select>
           </div>
           <div>
@@ -922,7 +922,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               min={0}
               value={scoreboardCacheDuration}
               onChange={(e) => setScoreboardCacheDuration(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -932,7 +932,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               value={ratingFloorStr}
               onChange={(e) => setRatingFloorStr(e.target.value)}
               placeholder="e.g. 1200"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -943,15 +943,15 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               value={maxTeamSizeStr}
               onChange={(e) => setMaxTeamSizeStr(e.target.value)}
               placeholder="Blank = solo/unlimited"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
         </div>
       </section>
 
       {/* 3. Scheduling */}
-      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2 flex items-center gap-1.5">
+      <section className="p-5 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2 flex items-center gap-1.5">
           <Clock className="w-3.5 h-3.5" />
           3. {t('admin.contest_sched_sec')}
         </h3>
@@ -971,7 +971,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                 required={dt.required}
                 value={dt.val}
                 onChange={(e) => dt.set(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+                className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
               />
               <div className="flex items-center gap-1.5">
                 <button
@@ -1004,8 +1004,8 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
       </section>
 
       {/* 4. Details & Media */}
-      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2 flex items-center gap-1.5">
+      <section className="p-5 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2 flex items-center gap-1.5">
           <Tag className="w-3.5 h-3.5" />
           4. {t('admin.contest_details_sec')}
         </h3>
@@ -1017,7 +1017,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               value={ogImage}
               onChange={(e) => setOgImage(e.target.value)}
               placeholder="/media/banner.webp"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -1027,7 +1027,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               value={logoOverrideImage}
               onChange={(e) => setLogoOverrideImage(e.target.value)}
               placeholder="/media/logo.webp"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
         </div>
@@ -1038,7 +1038,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="Brief contest summary for cards and OpenGraph previews..."
-            className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2.5 text-xs"
+            className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-2.5 text-xs"
           />
         </div>
         <div>
@@ -1074,7 +1074,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                 }
               }}
               placeholder="Add tag + Enter (e.g. div2, ioi)"
-              className="flex-1 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+              className="flex-1 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-1.5 text-xs"
             />
             <button
               type="button"
@@ -1096,8 +1096,8 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
       </section>
 
       {/* 5. Format, Exclusions & Judge Bans */}
-      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-5 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           5. {t('admin.contest_format_sec')}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1106,7 +1106,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             <select
               value={formatName}
               onChange={(e) => setFormatName(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             >
               <option value="default">Default (TYYOJ Standard)</option>
               <option value="tyyoj">TYYOJ</option>
@@ -1123,7 +1123,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               rows={3}
               value={formatConfigText}
               onChange={(e) => setFormatConfigText(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 font-mono text-xs"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-2 font-mono text-xs"
             />
           </div>
         </div>
@@ -1171,7 +1171,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono cursor-pointer ${
                       checked
                         ? 'border-rose-500 bg-rose-500/10 text-rose-600'
-                        : 'border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950'
+                        : 'border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03]'
                     }`}
                   >
                     <input
@@ -1195,8 +1195,8 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
       </section>
 
       {/* 6. Access Control, Org & Official Ranking CSV */}
-      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-5 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
           6. {t('admin.contest_access_sec')}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1205,7 +1205,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             <select
               value={organizationId}
               onChange={(e) => setOrganizationId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
             >
               <option value="">-- Global / Site-wide --</option>
               {orgsList.map((o) => (
@@ -1222,7 +1222,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               value={accessCode}
               onChange={(e) => setAccessCode(e.target.value)}
               placeholder="Optional secret code to register"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -1232,63 +1232,63 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               value={rankingAccessCode}
               onChange={(e) => setRankingAccessCode(e.target.value)}
               placeholder="Optional code for public scoreboard"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
         </div>
         <div>
           <label className="block text-xs font-semibold mb-1">
-            Official Ranking CSV (lines: username,score,penalty)
+            {t('wpadmin.official_ranking_csv')}
           </label>
           <textarea
             rows={3}
             value={officialRankingCsv}
             onChange={(e) => setOfficialRankingCsv(e.target.value)}
             placeholder="alice,300,120&#10;bob,250,95"
-            className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2.5 font-mono text-xs"
+            className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-2.5 font-mono text-xs"
           />
         </div>
       </section>
 
       {/* 7. Anti-Cheat & Integrity Protection */}
-      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-100 dark:border-zinc-800 pb-2 flex items-center gap-1.5">
+      <section className="p-5 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2 flex items-center gap-1.5">
           <ShieldAlert className="w-3.5 h-3.5" />
           7. {t('admin.contest_anticheat_sec')}
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 cursor-pointer">
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] cursor-pointer">
             <input
               type="checkbox"
               name="anticheat_enabled"
               checked={anticheatEnabled}
               onChange={(e) => setAnticheatEnabled(e.target.checked)}
-              className="mt-0.5 rounded accent-rose-600"
+              className="mt-0.5 rounded accent-pink-600"
             />
             <span className="space-y-0.5">
-              <span className="block text-xs font-semibold text-slate-900 dark:text-zinc-100">
+              <span className="block text-xs font-semibold text-slate-900 dark:text-white">
                 {t('admin.anticheat_enabled')}
               </span>
-              <span className="block text-[11px] text-slate-500 dark:text-zinc-400">
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                 {t('admin.anticheat_enabled_hint')}
               </span>
             </span>
           </label>
 
-          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 cursor-pointer">
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] cursor-pointer">
             <input
               type="checkbox"
               name="anticheat_auto_ban"
               checked={anticheatAutoBan}
               onChange={(e) => setAnticheatAutoBan(e.target.checked)}
-              className="mt-0.5 rounded accent-rose-600"
+              className="mt-0.5 rounded accent-pink-600"
             />
             <span className="space-y-0.5">
-              <span className="block text-xs font-semibold text-slate-900 dark:text-zinc-100">
+              <span className="block text-xs font-semibold text-slate-900 dark:text-white">
                 {t('admin.anticheat_auto_ban')}
               </span>
-              <span className="block text-[11px] text-slate-500 dark:text-zinc-400">
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                 {t('admin.anticheat_auto_ban_hint')}
               </span>
             </span>
@@ -1297,7 +1297,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
 
         <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 transition-opacity ${anticheatEnabled ? '' : 'opacity-70'}`}>
           <div>
-            <label className="block text-xs font-semibold mb-1 text-slate-800 dark:text-zinc-200">
+            <label className="block text-xs font-semibold mb-1 text-slate-800 dark:text-slate-200">
               {t('admin.anticheat_similarity_threshold')}
             </label>
             <input
@@ -1308,15 +1308,15 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               step={0.05}
               value={anticheatSimilarityThreshold}
               onChange={(e) => setAnticheatSimilarityThreshold(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white"
             />
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
               {t('admin.anticheat_similarity_hint')}
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1 text-slate-800 dark:text-zinc-200">
+            <label className="block text-xs font-semibold mb-1 text-slate-800 dark:text-slate-200">
               {t('admin.anticheat_flag_threshold')}
             </label>
             <input
@@ -1327,15 +1327,15 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               step={1}
               value={anticheatFlagThreshold}
               onChange={(e) => setAnticheatFlagThreshold(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white"
             />
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
               {t('admin.anticheat_flag_hint')}
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1 text-slate-800 dark:text-zinc-200">
+            <label className="block text-xs font-semibold mb-1 text-slate-800 dark:text-slate-200">
               {t('admin.anticheat_ban_duration')}
             </label>
             <input
@@ -1346,9 +1346,9 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               step={1}
               value={anticheatBanDurationMinutes}
               onChange={(e) => setAnticheatBanDurationMinutes(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white"
             />
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
               {t('admin.anticheat_ban_duration_hint')}
             </p>
           </div>
@@ -1356,24 +1356,24 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
       </section>
 
       {/* 8. Inline Contest Problems Table */}
-      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-5 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/10 dark:border-white/10 pb-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
             8. {t('admin.contest_problems_sec')}
           </h3>
           <button
             type="button"
             onClick={addProblemRow}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add another Problem
+            {t('wpadmin.add_contest_problem')}
           </button>
         </div>
 
         <div className="w-full overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+            <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-500 uppercase border-b border-slate-900/10 dark:border-white/10">
               <tr>
                 <th className="py-2 px-2 whitespace-nowrap">Order</th>
                 <th className="py-2 px-2 whitespace-nowrap">Problem</th>
@@ -1386,7 +1386,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                 <th className="py-2 px-2 whitespace-nowrap text-center">Delete?</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
               {problems.map((row, idx) => (
                 <tr key={row._uid} className={row._delete ? 'opacity-40 line-through' : ''}>
                   <td className="py-2 px-2 whitespace-nowrap">
@@ -1394,14 +1394,14 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                       <button
                         type="button"
                         onClick={() => moveProblemRow(idx, -1)}
-                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                        className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
                       >
                         <ArrowUp className="w-3 h-3" />
                       </button>
                       <button
                         type="button"
                         onClick={() => moveProblemRow(idx, 1)}
-                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                        className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
                       >
                         <ArrowDown className="w-3 h-3" />
                       </button>
@@ -1413,7 +1413,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                           next[idx].order_index = Number(e.target.value);
                           setProblems(next);
                         }}
-                        className="w-12 rounded border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-1.5 py-1 text-xs font-mono"
+                        className="w-12 rounded border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-1.5 py-1 text-xs font-mono"
                       />
                     </div>
                   </td>
@@ -1425,7 +1425,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                         next[idx].code = e.target.value;
                         setProblems(next);
                       }}
-                      className="w-full rounded border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-xs font-mono"
+                      className="w-full rounded border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2 py-1 text-xs font-mono"
                     >
                       <option value="">-- Select Problem --</option>
                       {problemsLookup.map((p) => (
@@ -1448,7 +1448,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                         next[idx].label = e.target.value;
                         setProblems(next);
                       }}
-                      className="w-16 rounded border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-xs font-mono"
+                      className="w-16 rounded border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2 py-1 text-xs font-mono"
                     />
                   </td>
                   <td className="py-2 px-2">
@@ -1461,7 +1461,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                         next[idx].points = Number(e.target.value);
                         setProblems(next);
                       }}
-                      className="w-20 rounded border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-xs font-mono"
+                      className="w-20 rounded border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2 py-1 text-xs font-mono"
                     />
                   </td>
                   <td className="py-2 px-2 text-center">
@@ -1497,7 +1497,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                         next[idx].max_submissions = e.target.value;
                         setProblems(next);
                       }}
-                      className="w-16 rounded border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-xs font-mono"
+                      className="w-16 rounded border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2 py-1 text-xs font-mono"
                     />
                   </td>
                   <td className="py-2 px-2">
@@ -1510,7 +1510,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                         next[idx].output_prefix_override = Number(e.target.value);
                         setProblems(next);
                       }}
-                      className="w-16 rounded border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-xs font-mono"
+                      className="w-16 rounded border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2 py-1 text-xs font-mono"
                     />
                   </td>
                   <td className="py-2 px-2 text-center">
@@ -1539,18 +1539,18 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
       </section>
 
       {/* 9. Inline Contest Announcements */}
-      <section className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-2">
+      <section className="p-5 sm:p-6 rounded-2xl tyyoj-glass space-y-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/10 dark:border-white/10 pb-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
             9. {t('admin.contest_announcements_sec')}
           </h3>
           <button
             type="button"
             onClick={addAnnouncementRow}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 dark:bg-zinc-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
+            className="tyyoj-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add Announcement
+            {t('wpadmin.add_contest_announcement')}
           </button>
         </div>
 
@@ -1558,7 +1558,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
           {announcements.map((ann, idx) => (
             <div
               key={ann._uid}
-              className={`p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-2 ${
+              className={`p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] space-y-2 ${
                 ann._delete ? 'opacity-40' : ''
               }`}
             >
@@ -1572,7 +1572,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                     next[idx].title = e.target.value;
                     setAnnouncements(next);
                   }}
-                  className="flex-1 min-w-[200px] rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs font-semibold"
+                  className="flex-1 min-w-[200px] rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2.5 py-1.5 text-xs font-semibold"
                 />
                 <input
                   type="datetime-local"
@@ -1582,7 +1582,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                     next[idx].date = e.target.value;
                     setAnnouncements(next);
                   }}
-                  className="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs font-mono"
+                  className="rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2.5 py-1.5 text-xs font-mono"
                 />
                 <label className="inline-flex items-center gap-1 text-xs text-rose-600 font-semibold cursor-pointer">
                   <input
@@ -1606,7 +1606,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                   next[idx].content = e.target.value;
                   setAnnouncements(next);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 text-xs"
+                className="w-full rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 p-2 text-xs"
               />
             </div>
           ))}

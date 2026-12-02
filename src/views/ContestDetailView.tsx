@@ -33,6 +33,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
+import { ModalShell } from '../components/ModalShell';
 import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { UserAvatar } from '../components/UserAvatar';
@@ -242,16 +243,6 @@ interface AnticheatBanItem {
   is_active?: boolean;
 }
 
-interface AnticheatSecurityEventItem {
-  id: number;
-  user_id?: number | null;
-  username: string;
-  problem_code?: string | null;
-  event_type: string;
-  details?: string | null;
-  created_at: string;
-}
-
 interface AnticheatOverviewData {
   config?: {
     anticheat_enabled?: boolean;
@@ -263,11 +254,9 @@ interface AnticheatOverviewData {
   summary?: {
     open_flags?: number;
     active_bans?: number;
-    security_events_count?: number;
   };
   flags: AnticheatFlagItem[];
   bans: AnticheatBanItem[];
-  security_events: AnticheatSecurityEventItem[];
 }
 
 type DetailTab = 'info' | 'rankings' | 'statistics' | 'submissions' | 'anticheat';
@@ -277,11 +266,6 @@ function normalizeAnticheatResponse(rawJson: unknown): AnticheatOverviewData {
   const data = (root.data && typeof root.data === 'object' ? root.data : root) as Record<string, unknown>;
   const rawFlags = Array.isArray(data.flags) ? data.flags : [];
   const rawBans = Array.isArray(data.bans) ? data.bans : [];
-  const rawEvents = Array.isArray(data.security_events)
-    ? data.security_events
-    : Array.isArray(data.events)
-      ? data.events
-      : [];
 
   return {
     config:
@@ -325,18 +309,6 @@ function normalizeAnticheatResponse(rawJson: unknown): AnticheatOverviewData {
         banned_at: typeof b.banned_at === 'string' ? b.banned_at : null,
         expires_at: String(b.expires_at ?? b.banned_until ?? ''),
         is_active: typeof b.is_active === 'boolean' ? b.is_active : undefined,
-      };
-    }),
-    security_events: rawEvents.map((item) => {
-      const ev = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-      return {
-        id: Number(ev.id ?? 0),
-        user_id: typeof ev.user_id === 'number' ? ev.user_id : null,
-        username: String(ev.username ?? ''),
-        problem_code: typeof ev.problem_code === 'string' ? ev.problem_code : null,
-        event_type: String(ev.event_type ?? ''),
-        details: typeof ev.details === 'string' ? ev.details : null,
-        created_at: String(ev.created_at ?? ''),
       };
     }),
   };
@@ -418,15 +390,15 @@ export const ContestDetailView: React.FC = () => {
       });
       const json = await res.json();
       if (!res.ok) {
-        setAnticheatError(json?.error || 'Failed to load anti-cheat telemetry');
+        setAnticheatError(json?.error || t('anticheat.load_error'));
         return;
       }
       setAnticheatError(null);
       setAnticheatData(normalizeAnticheatResponse(json));
     } catch {
-      setAnticheatError('Network error while loading anti-cheat monitor');
+      setAnticheatError(t('anticheat.network_error'));
     }
-  }, [key, token]);
+  }, [key, token, t]);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -446,15 +418,15 @@ export const ContestDetailView: React.FC = () => {
       const res = await fetch(`/api/v2/contest/${key}?lang=${globalLang}`, { headers });
       const json = await res.json();
       if (!res.ok) {
-        setLoadError(json.error || 'Contest unavailable');
+        setLoadError(json.error || t('contest.load_unavailable'));
         return;
       }
       setLoadError(null);
       setContest(json.data);
     } catch {
-      setLoadError('Network error while loading contest');
+      setLoadError(t('contest.load_network_err'));
     }
-  }, [key, token, globalLang]);
+  }, [key, token, globalLang, t]);
 
   const loadScoreboard = useCallback(async () => {
     if (!key) return;
@@ -468,15 +440,15 @@ export const ContestDetailView: React.FC = () => {
       const res = await fetch(`/api/v2/contest/${key}/scoreboard${qstr}`, { headers });
       const json = await res.json();
       if (!res.ok) {
-        setScoreboardError(json.error || 'Scoreboard locked');
+        setScoreboardError(json.error || t('contest.scoreboard_locked'));
         return;
       }
       setScoreboardError(null);
       setScoreboard(json.data);
     } catch {
-      setScoreboardError('Failed to fetch scoreboard');
+      setScoreboardError(t('contest.scoreboard_err'));
     }
-  }, [key, token, sbEngine, rankingCode]);
+  }, [key, token, sbEngine, rankingCode, t]);
 
   const loadClarifications = useCallback(async () => {
     if (!key) return;
@@ -500,14 +472,14 @@ export const ContestDetailView: React.FC = () => {
         const json = await res.json();
         if (!active) return;
         if (!res.ok) {
-          setLoadError(json.error || 'Contest unavailable');
+          setLoadError(json.error || t('contest.load_unavailable'));
           return;
         }
         setLoadError(null);
         setContest(json.data);
       })
       .catch(() => {
-        if (active) setLoadError('Network error while loading contest');
+        if (active) setLoadError(t('contest.load_network_err'));
       });
 
     fetch(`/api/v2/contest/${key}/clarifications`, { headers })
@@ -520,7 +492,7 @@ export const ContestDetailView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [key, token, globalLang]);
+  }, [key, token, globalLang, t]);
 
   useEffect(() => {
     if (!key) return;
@@ -537,14 +509,14 @@ export const ContestDetailView: React.FC = () => {
           const json = await res.json();
           if (!active) return;
           if (!res.ok) {
-            setScoreboardError(json.error || 'Scoreboard locked');
+            setScoreboardError(json.error || t('contest.scoreboard_locked'));
             return;
           }
           setScoreboardError(null);
           setScoreboard(json.data);
         })
         .catch(() => {
-          if (active) setScoreboardError('Failed to fetch scoreboard');
+          if (active) setScoreboardError(t('contest.scoreboard_err'));
         });
     } else if (activeTab === 'statistics') {
       fetch(`/api/v2/contest/${key}/statistics`, { headers })
@@ -566,20 +538,20 @@ export const ContestDetailView: React.FC = () => {
           const json = await r.json();
           if (!active) return;
           if (!r.ok) {
-            setAnticheatError(json?.error || 'Failed to load anti-cheat telemetry');
+            setAnticheatError(json?.error || t('anticheat.load_error'));
             return;
           }
           setAnticheatError(null);
           setAnticheatData(normalizeAnticheatResponse(json));
         })
         .catch(() => {
-          if (active) setAnticheatError('Network error while loading anti-cheat monitor');
+          if (active) setAnticheatError(t('anticheat.network_error'));
         });
     }
     return () => {
       active = false;
     };
-  }, [activeTab, key, token, sbEngine, rankingCode, canManageAnticheat]);
+  }, [activeTab, key, token, sbEngine, rankingCode, canManageAnticheat, t]);
 
   useQuery({
     queryKey: ['contest-detail-sync', key, activeTab],
@@ -623,10 +595,6 @@ export const ContestDetailView: React.FC = () => {
         void loadAnticheat();
         notify(t('anticheat.toast_ban'), true);
       },
-      contest_security_event: () => {
-        void loadAnticheat();
-        notify(t('anticheat.toast_security_event'), true);
-      },
     },
     [['contest-detail-sync', key, 'anticheat']]
   );
@@ -656,9 +624,9 @@ export const ContestDetailView: React.FC = () => {
       });
       const json = await res.json();
       if (!res.ok) {
-        notify(json.error || 'Registration failed', true);
+        notify(json.error || t('contest.reg_err'), true);
       } else {
-        notify(json.message || 'Registered successfully');
+        notify(json.message || t('contest.reg_ok'));
         setRegModalOpen(false);
         await loadContest();
       }
@@ -673,7 +641,7 @@ export const ContestDetailView: React.FC = () => {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) {
-      notify('Failed to download contest data ZIP', true);
+      notify(t('contest.download_err'), true);
       return;
     }
     const blob = await res.blob();
@@ -693,15 +661,15 @@ export const ContestDetailView: React.FC = () => {
     });
     const d = await res.json();
     if (res.ok) {
-      notify(d.message || 'All contest problems made public');
+      notify(d.message || t('contest.public_ok'));
     } else {
-      notify(d.error || 'Action failed', true);
+      notify(d.error || t('contest.action_err'), true);
     }
   };
 
   const handleCloneContest = async () => {
     if (!key || !token) return;
-    const newKey = prompt('Enter new key for cloned contest (leave empty for auto-generated):', `${key}_copy`);
+    const newKey = prompt(t('contest.clone_prompt'), `${key}_copy`);
     if (newKey === null) return;
     const res = await fetch(`/api/v2/admin/contests/${key}/clone`, {
       method: 'POST',
@@ -713,10 +681,10 @@ export const ContestDetailView: React.FC = () => {
     });
     const d = await res.json();
     if (res.ok && d.key) {
-      notify(d.message || 'Contest cloned');
+      notify(d.message || t('contest.clone_ok'));
       navigate(`/contest/${d.key}`);
     } else {
-      notify(d.error || 'Failed to clone contest', true);
+      notify(d.error || t('contest.clone_err'), true);
     }
   };
 
@@ -728,11 +696,11 @@ export const ContestDetailView: React.FC = () => {
     });
     const d = await res.json();
     if (res.ok) {
-      notify(d.message || 'Ratings recalculated');
+      notify(d.message || t('contest.rate_ok'));
       loadContest();
       if (activeTab === 'rankings') loadScoreboard();
     } else {
-      notify(d.error || 'Rating recalculation failed', true);
+      notify(d.error || t('contest.rate_err'), true);
     }
   };
 
@@ -751,11 +719,11 @@ export const ContestDetailView: React.FC = () => {
       setAnnModalOpen(false);
       setAnnTitle('');
       setAnnContent('');
-      notify('Announcement published');
+      notify(t('contest.ann_ok'));
       loadContest();
     } else {
       const d = await res.json();
-      notify(d.error || 'Failed to add announcement', true);
+      notify(d.error || t('contest.ann_err'), true);
     }
   };
 
@@ -775,11 +743,11 @@ export const ContestDetailView: React.FC = () => {
     });
     if (res.ok) {
       setClarQuestion('');
-      notify('Clarification question submitted');
+      notify(t('contest.clar_sent'));
       loadClarifications();
     } else {
       const d = await res.json();
-      notify(d.error || 'Failed to submit clarification', true);
+      notify(d.error || t('contest.clar_err'), true);
     }
   };
 
@@ -796,11 +764,11 @@ export const ContestDetailView: React.FC = () => {
     if (res.ok) {
       setAnsweringClarId(null);
       setClarAnswerText('');
-      notify('Clarification answered');
+      notify(t('contest.clar_answered'));
       loadClarifications();
     } else {
       const d = await res.json();
-      notify(d.error || 'Failed to answer clarification', true);
+      notify(d.error || t('contest.clar_answer_err'), true);
     }
   };
 
@@ -821,7 +789,7 @@ export const ContestDetailView: React.FC = () => {
         notify(t('anticheat.action_dismissed'));
         await loadAnticheat();
       } else {
-        notify(d.error || 'Failed to dismiss flag', true);
+        notify(d.error || t('anticheat.dismiss_err'), true);
       }
     } finally {
       setAnticheatBusy(false);
@@ -852,7 +820,7 @@ export const ContestDetailView: React.FC = () => {
         notify(t('anticheat.action_banned'));
         await loadAnticheat();
       } else {
-        notify(d.error || 'Failed to ban contestant', true);
+        notify(d.error || t('anticheat.ban_err'), true);
       }
     } finally {
       setAnticheatBusy(false);
@@ -876,7 +844,7 @@ export const ContestDetailView: React.FC = () => {
         notify(t('anticheat.action_unbanned'));
         await loadAnticheat();
       } else {
-        notify(d.error || 'Failed to unban contestant', true);
+        notify(d.error || t('anticheat.unban_err'), true);
       }
     } finally {
       setAnticheatBusy(false);
@@ -886,24 +854,26 @@ export const ContestDetailView: React.FC = () => {
   if (loadError) {
     return (
       <div className="max-w-2xl mx-auto py-16 px-4 text-center space-y-4">
-        <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-rose-500/10 text-rose-500">
-          <Lock className="w-7 h-7" />
+        <div className="tyyoj-glass rounded-2xl p-8 space-y-4">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-pink-500/12 text-pink-500">
+            <Lock className="w-7 h-7" />
+          </div>
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{loadError}</h1>
+          <Link
+            to="/contests"
+            className="tyyoj-btn-primary inline-flex items-center gap-2 px-4 min-h-[38px] rounded-lg text-sm font-semibold"
+          >
+            {t('contest.back_to_list')}
+          </Link>
         </div>
-        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-zinc-100">{loadError}</h1>
-        <Link
-          to="/contests"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold"
-        >
-          Back to Contests
-        </Link>
       </div>
     );
   }
 
   if (!contest) {
     return (
-      <div className="py-16 text-center text-sm text-slate-500 dark:text-zinc-400">
-        Loading contest <span className="font-mono font-bold">{key}</span>...
+      <div className="py-16 text-center text-sm text-slate-600 dark:text-slate-300">
+        {t('contest.loading')} <span className="font-mono font-bold">{key}</span>...
       </div>
     );
   }
@@ -914,7 +884,7 @@ export const ContestDetailView: React.FC = () => {
     nowMs < startMs ? 'upcoming' : nowMs <= endMs ? 'running' : 'ended';
 
   return (
-    <div className="space-y-6 py-6">
+    <div className="space-y-6 py-8">
       {toastMsg && (
         <div
           className={`fixed bottom-4 right-4 z-50 px-4 py-3 rounded-xl border text-xs font-semibold shadow-lg ${
@@ -928,49 +898,49 @@ export const ContestDetailView: React.FC = () => {
       )}
 
       {/* Header Card */}
-      <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="tyyoj-glass rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0">
             {contest.logo_override_image ? (
               <img
                 src={contest.logo_override_image}
                 alt={contest.name}
-                className="w-14 h-14 rounded-2xl object-cover border border-slate-200 dark:border-zinc-800 shrink-0"
+                className="w-14 h-14 rounded-2xl object-cover border border-slate-900/10 dark:border-white/15 shrink-0"
               />
             ) : (
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center text-amber-500 shrink-0">
                 <Trophy className="w-7 h-7" />
               </div>
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-zinc-100 break-words">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white break-words">
                   {contest.name}
                 </h1>
                 {contest.org_short_name && contest.org_slug && (
                   <Link
                     to={`/organization/${contest.org_slug}`}
-                    className="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-xs font-mono font-bold"
+                    className="px-2 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 text-xs font-mono font-bold"
                   >
                     [{contest.org_short_name}]
                   </Link>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
-                <span className="font-mono text-slate-500">{contest.key}</span>
-                <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 font-mono uppercase">
+                <span className="font-mono text-slate-600 dark:text-slate-300">{contest.key}</span>
+                <span className="px-2 py-0.5 rounded tyyoj-glass-subtle font-mono uppercase">
                   {contest.format_name || contest.format}
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded font-semibold ${
                     contest.is_rated
-                      ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                      : 'bg-slate-200 dark:bg-zinc-800 text-slate-500'
+                      ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                      : 'bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {contest.is_rated ? t('contests.rated_badge') : t('contests.unrated_badge')}
                 </span>
-                <span className="inline-flex items-center gap-1 text-slate-500">
+                <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 tabular-nums-meta">
                   <Users className="w-3.5 h-3.5" />
                   {contest.participant_count} {t('contests.participants')}
                 </span>
@@ -989,7 +959,7 @@ export const ContestDetailView: React.FC = () => {
                         setRegMode(status === 'ended' && !contest.disallow_virtual ? 'virtual' : 'live');
                         setRegModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm cursor-pointer"
+                      className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
                       {status === 'ended' && !contest.disallow_virtual
@@ -1002,7 +972,7 @@ export const ContestDetailView: React.FC = () => {
                           setRegMode('spectate');
                           setRegModalOpen(true);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+                        className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         {t('contests.spectate')}
@@ -1010,7 +980,7 @@ export const ContestDetailView: React.FC = () => {
                     )}
                   </>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
+                  <span className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     {contest.my_registration?.spectate
                       ? t('contests.spectate')
@@ -1026,7 +996,7 @@ export const ContestDetailView: React.FC = () => {
               <>
                 <button
                   onClick={() => navigate(`/admin?tab=contests&edit_contest=${contest.key}`)}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
+                  className="tyyoj-btn-secondary inline-flex items-center gap-1 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                 >
                   <Edit className="w-3.5 h-3.5 text-amber-500" />
                   {t('contest.btn_edit')}
@@ -1034,9 +1004,9 @@ export const ContestDetailView: React.FC = () => {
                 {(contest.can_manage_translations ?? contest.can_edit) && (
                   <button
                     onClick={() => setIsTranslationModalOpen(true)}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
+                    className="tyyoj-btn-secondary inline-flex items-center gap-1 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                   >
-                    <Globe className="w-3.5 h-3.5 text-blue-500" />
+                    <Globe className="w-3.5 h-3.5 text-sky-500" />
                     VI/EN
                   </button>
                 )}
@@ -1045,7 +1015,7 @@ export const ContestDetailView: React.FC = () => {
             {Boolean(token && user && contest.can_clone) && (
               <button
                 onClick={handleCloneContest}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
+                className="tyyoj-btn-secondary inline-flex items-center gap-1 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
                 {t('contest.btn_clone')}
@@ -1054,7 +1024,7 @@ export const ContestDetailView: React.FC = () => {
             {Boolean(token && user && contest.can_rate && contest.is_rated) && (
               <button
                 onClick={handleRateContest}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 min-h-[38px] rounded-lg border border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300 text-xs font-bold cursor-pointer hover:bg-sky-500/20 transition"
               >
                 <Award className="w-3.5 h-3.5" />
                 {t('contest.btn_rate')}
@@ -1063,9 +1033,9 @@ export const ContestDetailView: React.FC = () => {
             {Boolean(token && user && canAccessAdminPanel(user) && contest.can_edit) && (
               <Link
                 to={`/admin?tab=contests&edit_contest=${contest.key}`}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold"
+                className="tyyoj-btn-secondary inline-flex items-center gap-1 px-3 min-h-[38px] rounded-lg text-xs font-semibold"
               >
-                <Shield className="w-3.5 h-3.5 text-rose-500" />
+                <Shield className="w-3.5 h-3.5 text-pink-500" />
                 {t('contest.btn_admin')}
               </Link>
             )}
@@ -1076,10 +1046,10 @@ export const ContestDetailView: React.FC = () => {
         <div
           className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-semibold ${
             status === 'running'
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+              ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
               : status === 'upcoming'
-                ? 'bg-amber-500/10 border-amber-500/20 text-amber-700 dark:text-amber-300'
-                : 'bg-slate-100 dark:bg-zinc-800/70 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300'
+                ? 'bg-amber-500/12 border-amber-500/25 text-amber-700 dark:text-amber-300'
+                : 'tyyoj-glass-subtle text-slate-600 dark:text-slate-300'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -1087,24 +1057,24 @@ export const ContestDetailView: React.FC = () => {
             {status === 'running' && (
               <span>
                 {t('contest.countdown_running')}:{' '}
-                <span className="font-mono font-bold">{formatDuration(endMs - nowMs)}</span>
+                <span className="font-mono font-bold tabular-nums-meta">{formatDuration(endMs - nowMs)}</span>
               </span>
             )}
             {status === 'upcoming' && (
               <span>
                 {t('contest.countdown_upcoming')}:{' '}
-                <span className="font-mono font-bold">{formatDuration(startMs - nowMs)}</span>
+                <span className="font-mono font-bold tabular-nums-meta">{formatDuration(startMs - nowMs)}</span>
               </span>
             )}
             {status === 'ended' && <span>{t('contest.countdown_ended')}</span>}
           </div>
-          <div className="font-mono text-[11px] opacity-85">
+          <div className="font-mono text-[11px] opacity-85 tabular-nums-meta">
             {new Date(contest.start_time).toLocaleString()} → {new Date(contest.end_time).toLocaleString()}
           </div>
         </div>
 
         {contest.is_currently_frozen && (
-          <div className="px-4 py-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300 flex items-center gap-2 font-medium">
+          <div className="px-4 py-2.5 rounded-xl bg-sky-500/12 border border-sky-500/25 text-xs text-sky-700 dark:text-sky-300 flex items-center gap-2 font-medium">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{t('contests.freeze_notice')}</span>
           </div>
@@ -1112,7 +1082,7 @@ export const ContestDetailView: React.FC = () => {
       </div>
 
       {/* Sub-Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2">
+      <div className="flex flex-wrap gap-2 tyyoj-glass-subtle p-1.5 rounded-xl">
         {(
           [
             { id: 'info', label: t('contest.tab_info'), icon: Trophy },
@@ -1130,10 +1100,10 @@ export const ContestDetailView: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 active
-                  ? 'bg-rose-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                  ? 'bg-pink-600 text-white shadow-sm'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -1147,13 +1117,13 @@ export const ContestDetailView: React.FC = () => {
       {activeTab === 'info' && (
         <div className="space-y-6">
           {contest.requires_access_code_unlock && (
-            <div className="p-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-4">
+            <div className="p-6 rounded-2xl border border-amber-500/35 bg-amber-500/12 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h3 className="text-sm font-bold text-amber-800 dark:text-amber-300">
                   {t('contest.access_code_prompt')}
                 </h3>
-                <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
-                  Problems and full details unlock once you register with the contest access code.
+                <p className="text-xs text-amber-700 dark:text-amber-300/90 mt-1">
+                  {t('contest.access_code_unlock_desc')}
                 </p>
               </div>
               {token && (
@@ -1162,7 +1132,7 @@ export const ContestDetailView: React.FC = () => {
                     setRegMode('live');
                     setRegModalOpen(true);
                   }}
-                  className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                  className="px-4 min-h-[38px] rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer"
                 >
                   {t('contests.register')}
                 </button>
@@ -1171,30 +1141,30 @@ export const ContestDetailView: React.FC = () => {
           )}
 
           {contest.description && (
-            <div className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+            <div className="tyyoj-glass rounded-2xl p-6">
               <MathMarkdown content={contest.description} />
             </div>
           )}
 
           {/* Problems Table */}
           {contest.show_problems && (
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+            <div className="tyyoj-glass rounded-2xl overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03]">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('contest.problems_heading')}
                 </h2>
                 {Boolean(token && user && contest.can_edit) && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       to="/problems"
-                      className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800"
+                      className="tyyoj-btn-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold"
                     >
                       {t('contest.btn_all_problems')}
                     </Link>
                     {(contest.can_download_data ?? contest.can_edit) && (
                       <button
                         onClick={handleDownloadData}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                        className="tyyoj-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
                         {t('contest.btn_download_data')}
@@ -1203,7 +1173,7 @@ export const ContestDetailView: React.FC = () => {
                     {(contest.can_publish_problems ?? contest.can_edit) && (
                       <button
                         onClick={handleMakeProblemsPublic}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
                       >
                         {t('contest.btn_make_public')}
                       </button>
@@ -1214,7 +1184,7 @@ export const ContestDetailView: React.FC = () => {
 
               <div className="w-full overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+                  <thead className="bg-slate-900/[0.025] dark:bg-white/[0.025] text-slate-600 dark:text-slate-300 uppercase border-b border-slate-900/10 dark:border-white/10">
                     <tr>
                       <th className="py-2.5 px-4 whitespace-nowrap">{t('contest.problem_col_label')}</th>
                       <th className="py-2.5 px-4 whitespace-nowrap">{t('contest.problem_col_name')}</th>
@@ -1226,17 +1196,17 @@ export const ContestDetailView: React.FC = () => {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                     {contest.problems.map((p) => (
-                      <tr key={p.code} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                        <td className="py-3 px-4 font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                      <tr key={p.code} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                        <td className="py-3 px-4 font-mono font-bold text-pink-600 dark:text-pink-400 whitespace-nowrap">
                           {p.label || p.letter}
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
                               to={`/problem/${p.code}?contest=${contest.key}`}
-                              className="font-semibold text-slate-900 dark:text-zinc-100 hover:text-rose-600 dark:hover:text-rose-400 hover:underline"
+                              className="font-semibold text-slate-900 dark:text-white hover:text-pink-600 dark:hover:text-pink-400 hover:underline"
                             >
                               {p.name}
                             </Link>
@@ -1244,22 +1214,23 @@ export const ContestDetailView: React.FC = () => {
                               <DifficultyRatingBadge rating={p.difficulty_rating} size="sm" />
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums-meta">
                             {p.time_limit}s / {Math.ceil(p.memory_limit / 1024)}MB
-                            {p.max_submissions !== null && ` • max ${p.max_submissions} subs`}
+                            {p.max_submissions !== null &&
+                              ` • ${t('contest.max_subs_prefix')} ${p.max_submissions} ${t('contest.max_subs_suffix')}`}
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold whitespace-nowrap">
+                        <td className="py-3 px-4 text-right font-mono font-semibold whitespace-nowrap tabular-nums-meta">
                           {p.points}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           {p.is_solved ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-bold tabular-nums-meta">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               AC ({p.my_best_score})
                             </span>
                           ) : p.my_attempts > 0 ? (
-                            <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 font-mono">
+                            <span className="px-2 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 font-mono tabular-nums-meta">
                               {p.my_best_score} ({p.my_attempts}x)
                             </span>
                           ) : (
@@ -1270,8 +1241,8 @@ export const ContestDetailView: React.FC = () => {
                     ))}
                     {contest.problems.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="py-6 text-center text-slate-400">
-                          No problems configured for this contest yet.
+                        <td colSpan={4} className="py-6 text-center text-slate-500 dark:text-slate-400">
+                          {t('contest.empty_problems')}
                         </td>
                       </tr>
                     )}
@@ -1282,16 +1253,16 @@ export const ContestDetailView: React.FC = () => {
           )}
 
           {/* Announcements */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-zinc-100">
+              <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <Bell className="w-4 h-4 text-amber-500" />
                 {t('contest.announcements')}
               </h3>
               {Boolean(token && user && (contest.can_post_announcement ?? contest.can_edit)) && (
                 <button
                   onClick={() => setAnnModalOpen(true)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 dark:bg-zinc-800 text-white text-xs font-semibold cursor-pointer"
+                  className="tyyoj-btn-primary inline-flex items-center gap-1 px-3 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {t('contest.add_announcement')}
@@ -1300,15 +1271,10 @@ export const ContestDetailView: React.FC = () => {
             </div>
             <div className="space-y-3">
               {contest.announcements.map((a) => (
-                <div
-                  key={a.id}
-                  className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60"
-                >
+                <div key={a.id} className="p-4 rounded-xl tyyoj-glass-subtle">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                    <span className="font-bold text-xs text-slate-900 dark:text-zinc-100">
-                      {a.title}
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-400">
+                    <span className="font-bold text-xs text-slate-900 dark:text-white">{a.title}</span>
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums-meta">
                       {new Date(a.date).toLocaleString()}
                     </span>
                   </div>
@@ -1316,16 +1282,16 @@ export const ContestDetailView: React.FC = () => {
                 </div>
               ))}
               {contest.announcements.length === 0 && (
-                <p className="text-xs text-slate-400">No announcements posted yet.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{t('contest.empty_announcements')}</p>
               )}
             </div>
           </div>
 
           {/* Clarifications Q&A */}
           {contest.use_clarifications && (
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
-              <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-zinc-100">
-                <MessageSquare className="w-4 h-4 text-blue-500" />
+            <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
+              <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                <MessageSquare className="w-4 h-4 text-sky-500" />
                 {t('contest.clarifications')}
               </h3>
 
@@ -1335,9 +1301,9 @@ export const ContestDetailView: React.FC = () => {
                     <select
                       value={clarProblemCode}
                       onChange={(e) => setClarProblemCode(e.target.value)}
-                      className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                      className="tyyoj-select min-h-[38px] rounded-lg px-3 text-xs"
                     >
-                      <option value="">General / Contest-wide</option>
+                      <option value="">{t('contest.clar_general')}</option>
                       {contest.problems.map((p) => (
                         <option key={p.code} value={p.code}>
                           {p.label || p.code} — {p.name}
@@ -1350,14 +1316,14 @@ export const ContestDetailView: React.FC = () => {
                       value={clarQuestion}
                       onChange={(e) => setClarQuestion(e.target.value)}
                       placeholder={t('contest.ask_clarification')}
-                      className="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                      className="tyyoj-input flex-1 min-w-[200px] min-h-[38px] rounded-lg px-3 text-xs"
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-semibold cursor-pointer"
+                      className="tyyoj-btn-primary inline-flex items-center gap-1 px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      Send
+                      {t('contest.clar_send_btn')}
                     </button>
                   </div>
                 </form>
@@ -1365,27 +1331,24 @@ export const ContestDetailView: React.FC = () => {
 
               <div className="space-y-3">
                 {clarifications.map((cl) => (
-                  <div
-                    key={cl.id}
-                    className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-2 text-xs"
-                  >
+                  <div key={cl.id} className="p-3.5 rounded-xl tyyoj-glass-subtle space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold">
+                      <span className="font-semibold text-slate-900 dark:text-white">
                         @{cl.author}
                         {cl.problem_code && (
-                          <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 font-mono text-[10px]">
+                          <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-900/5 dark:bg-white/10 font-mono text-[10px]">
                             {cl.problem_code}
                           </span>
                         )}
                       </span>
-                      <span className="text-[11px] font-mono text-slate-400">
-                        {cl.is_public ? 'Public' : 'Private'}
+                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        {cl.is_public ? t('contest.clar_public') : t('contest.clar_private')}
                       </span>
                     </div>
-                    <p className="text-slate-700 dark:text-zinc-200">{cl.question}</p>
+                    <p className="text-slate-700 dark:text-slate-200">{cl.question}</p>
                     {cl.answer ? (
                       <div className="pl-3 border-l-2 border-emerald-500 text-emerald-700 dark:text-emerald-300">
-                        <span className="font-bold">Answer:</span> {cl.answer}
+                        <span className="font-bold">{t('contest.clar_answer_label')}</span> {cl.answer}
                       </div>
                     ) : (
                       Boolean(token && user && (contest.can_answer_clarification ?? contest.can_edit)) && (
@@ -1396,22 +1359,23 @@ export const ContestDetailView: React.FC = () => {
                                 type="text"
                                 value={clarAnswerText}
                                 onChange={(e) => setClarAnswerText(e.target.value)}
-                                placeholder="Write answer..."
-                                className="flex-1 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1 text-xs"
+                                placeholder={t('contest.clar_answer_ph')}
+                                className="tyyoj-input flex-1 min-h-[34px] rounded-lg px-2.5 text-xs"
                               />
                               <label className="inline-flex items-center gap-1 text-xs">
                                 <input
                                   type="checkbox"
                                   checked={clarAnswerPublic}
                                   onChange={(e) => setClarAnswerPublic(e.target.checked)}
+                                  className="accent-pink-600"
                                 />
-                                Public
+                                {t('contest.clar_public')}
                               </label>
                               <button
                                 onClick={() => handleAnswerClarification(cl.id)}
-                                className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
                               >
-                                Save
+                                {t('contest.clar_save')}
                               </button>
                             </div>
                           ) : (
@@ -1420,7 +1384,7 @@ export const ContestDetailView: React.FC = () => {
                                 setAnsweringClarId(cl.id);
                                 setClarAnswerText('');
                               }}
-                              className="text-blue-600 hover:underline font-semibold cursor-pointer"
+                              className="text-pink-600 dark:text-pink-400 hover:underline font-semibold cursor-pointer"
                             >
                               {t('contest.answer_clarification')}
                             </button>
@@ -1431,7 +1395,7 @@ export const ContestDetailView: React.FC = () => {
                   </div>
                 ))}
                 {clarifications.length === 0 && (
-                  <p className="text-xs text-slate-400">No clarifications yet.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{t('contest.empty_clars')}</p>
                 )}
               </div>
             </div>
@@ -1442,17 +1406,17 @@ export const ContestDetailView: React.FC = () => {
       {/* TAB 2: RANKINGS */}
       {activeTab === 'rankings' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+          <div className="tyyoj-glass rounded-2xl flex flex-wrap items-center justify-between gap-2 p-4">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-slate-500 font-semibold mr-1">{t('contest.scoring')}:</span>
+              <span className="text-slate-600 dark:text-slate-300 font-semibold mr-1">{t('contest.scoring')}:</span>
               {['', 'tyyoj', 'icpc', 'ioi', 'legacy_ioi', 'atcoder', 'ecoo'].map((eng) => (
                 <button
                   key={eng || 'auto'}
                   onClick={() => setSbEngine(eng)}
-                  className={`px-2.5 py-1 rounded-lg font-mono font-semibold uppercase cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-lg font-mono font-semibold uppercase cursor-pointer transition ${
                     sbEngine === eng
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300'
+                      ? 'bg-pink-600 text-white shadow-xs'
+                      : 'tyyoj-glass-subtle text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10'
                   }`}
                 >
                   {eng || contest.format_name || 'default'}
@@ -1465,72 +1429,79 @@ export const ContestDetailView: React.FC = () => {
                   type="text"
                   value={rankingCode}
                   onChange={(e) => setRankingCode(e.target.value)}
-                  placeholder="Ranking access code"
-                  className="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1 text-xs font-mono"
+                  placeholder={t('contest.ranking_code_ph')}
+                  className="tyyoj-input min-h-[34px] rounded-lg px-2.5 text-xs font-mono"
                 />
                 <button
                   onClick={loadScoreboard}
-                  className="px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
+                  className="tyyoj-btn-primary px-3 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer"
                 >
-                  Unlock
+                  {t('contest.unlock_btn')}
                 </button>
               </div>
             )}
           </div>
 
           {scoreboardError ? (
-            <div className="p-8 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-center text-sm text-amber-700 dark:text-amber-300">
+            <div className="p-8 rounded-2xl border border-amber-500/35 bg-amber-500/12 text-center text-sm text-amber-700 dark:text-amber-300">
               {scoreboardError}
             </div>
           ) : (
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+            <div className="tyyoj-glass rounded-2xl overflow-hidden">
               <div className="w-full overflow-x-auto">
                 <table className="w-full text-left text-xs font-mono">
-                  <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+                  <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 uppercase border-b border-slate-900/10 dark:border-white/10">
                     <tr>
                       <th className="py-3 px-3 whitespace-nowrap">#</th>
                       <th className="py-3 px-4 whitespace-nowrap">{t('rankings.user')}</th>
                       <th className="py-3 px-3 text-right whitespace-nowrap">{t('rankings.points')}</th>
-                      <th className="py-3 px-3 text-right whitespace-nowrap">Penalty</th>
+                      <th className="py-3 px-3 text-right whitespace-nowrap">{t('contest.penalty_col')}</th>
                       {(scoreboard?.problems || []).map((p) => (
                         <th key={p.code} className="py-3 px-3 text-center whitespace-nowrap">
-                          <Link to={`/problem/${p.code}?contest=${contest.key}`} className="hover:text-rose-500">
+                          <Link to={`/problem/${p.code}?contest=${contest.key}`} className="hover:text-pink-500">
                             {p.label}
                           </Link>
                         </th>
                       ))}
-                      <th className="py-3 px-3 text-right whitespace-nowrap">Δ Rating</th>
+                      <th className="py-3 px-3 text-right whitespace-nowrap">{t('contest.delta_rating')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-slate-900/10 dark:divide-white/10 tabular-nums-meta">
                     {(scoreboard?.standings || []).map((row) => (
-                      <tr key={row.username} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                        <td className="py-3 px-3 font-bold text-slate-500 whitespace-nowrap">{row.rank}</td>
+                      <tr key={row.username} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                        <td className="py-3 px-3 font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {row.rank}
+                        </td>
                         <td className="py-3 px-4 font-sans whitespace-nowrap">
-                          <Link to={`/user/${row.username}`} className="inline-flex items-center gap-2 font-semibold hover:text-rose-500">
+                          <Link
+                            to={`/user/${row.username}`}
+                            className="inline-flex items-center gap-2 font-semibold hover:text-pink-500"
+                          >
                             <UserAvatar username={row.username} avatarUrl={row.avatar_url} size="xs" />
                             <span>{row.username}</span>
                           </Link>
                           {row.org_short_name && (
-                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-mono font-bold">
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 text-[10px] font-mono font-bold">
                               [{row.org_short_name}]
                             </span>
                           )}
                           {row.is_virtual && (
-                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 text-[10px]">
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 text-[10px]">
                               V
                             </span>
                           )}
                         </td>
-                        <td className="py-3 px-3 text-right font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">
+                        <td className="py-3 px-3 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap">
                           {row.total_points}
                         </td>
-                        <td className="py-3 px-3 text-right text-slate-500 whitespace-nowrap">{row.penalty}m</td>
+                        <td className="py-3 px-3 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {row.penalty}m
+                        </td>
                         {(scoreboard?.problems || []).map((p) => {
                           const cell = row.problem_scores?.[p.code];
                           if (!cell) {
                             return (
-                              <td key={p.code} className="py-3 px-3 text-center text-slate-300 dark:text-zinc-700">
+                              <td key={p.code} className="py-3 px-3 text-center text-slate-400 dark:text-slate-600">
                                 —
                               </td>
                             );
@@ -1540,12 +1511,12 @@ export const ContestDetailView: React.FC = () => {
                               <span
                                 className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
                                   cell.frozen
-                                    ? 'bg-blue-500/10 text-blue-600'
+                                    ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
                                     : cell.solved
-                                      ? 'bg-emerald-500/10 text-emerald-600'
+                                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                                       : cell.points > 0
-                                        ? 'bg-amber-500/10 text-amber-600'
-                                        : 'bg-rose-500/10 text-rose-600'
+                                        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                                        : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
                                 }`}
                               >
                                 {cell.frozen ? '?' : cell.points}
@@ -1555,7 +1526,13 @@ export const ContestDetailView: React.FC = () => {
                         })}
                         <td className="py-3 px-3 text-right whitespace-nowrap">
                           {row.rating_delta !== null && row.rating_delta !== undefined ? (
-                            <span className={row.rating_delta >= 0 ? 'text-emerald-600 font-bold' : 'text-rose-500 font-bold'}>
+                            <span
+                              className={
+                                row.rating_delta >= 0
+                                  ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                                  : 'text-rose-500 font-bold'
+                              }
+                            >
                               {row.rating_delta >= 0 ? `+${row.rating_delta}` : row.rating_delta}
                             </span>
                           ) : (
@@ -1566,8 +1543,8 @@ export const ContestDetailView: React.FC = () => {
                     ))}
                     {(scoreboard?.standings || []).length === 0 && (
                       <tr>
-                        <td colSpan={5 + (scoreboard?.problems?.length || 0)} className="py-8 text-center text-slate-400">
-                          No participants or submissions recorded yet.
+                        <td colSpan={5 + (scoreboard?.problems?.length || 0)} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                          {t('contest.empty_standings')}
                         </td>
                       </tr>
                     )}
@@ -1582,27 +1559,29 @@ export const ContestDetailView: React.FC = () => {
       {/* TAB 3: STATISTICS */}
       {activeTab === 'statistics' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+          <div className="tyyoj-glass rounded-2xl overflow-hidden">
             <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+                <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 uppercase border-b border-slate-900/10 dark:border-white/10">
                   <tr>
-                    <th className="py-3 px-4 whitespace-nowrap">Problem</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">Total Submissions</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">AC Count</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">AC Rate</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">Avg Score</th>
+                    <th className="py-3 px-4 whitespace-nowrap">{t('contest.problem_col_name')}</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('contest.stats_total_subs')}</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('contest.stats_ac_count')}</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('contest.stats_ac_rate')}</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('contest.stats_avg_score')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 font-mono">
+                <tbody className="divide-y divide-slate-900/10 dark:divide-white/10 font-mono tabular-nums-meta">
                   {(stats?.problems || []).map((p) => (
-                    <tr key={p.code}>
+                    <tr key={p.code} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
                       <td className="py-3 px-4 font-sans font-semibold whitespace-nowrap">
-                        <span className="font-mono text-rose-500 mr-2">{p.label}</span>
+                        <span className="font-mono text-pink-500 mr-2">{p.label}</span>
                         {p.name}
                       </td>
                       <td className="py-3 px-4 text-right">{p.total_submissions}</td>
-                      <td className="py-3 px-4 text-right text-emerald-600 font-bold">{p.ac_count}</td>
+                      <td className="py-3 px-4 text-right text-emerald-600 dark:text-emerald-400 font-bold">
+                        {p.ac_count}
+                      </td>
                       <td className="py-3 px-4 text-right">{p.ac_rate}%</td>
                       <td className="py-3 px-4 text-right">{p.avg_points.toFixed(1)}</td>
                     </tr>
@@ -1613,26 +1592,30 @@ export const ContestDetailView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-2">
-              <h4 className="text-xs font-bold uppercase text-slate-500">Verdicts</h4>
+            <div className="tyyoj-glass rounded-2xl p-5 space-y-2.5">
+              <h4 className="text-xs font-bold uppercase text-slate-600 dark:text-slate-300">
+                {t('contest.stats_verdicts')}
+              </h4>
               <div className="flex flex-wrap gap-2">
                 {(stats?.verdicts || []).map((v) => (
                   <span
                     key={v.verdict}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-xs font-mono font-semibold"
+                    className="tyyoj-glass-subtle px-2.5 py-1 rounded-lg text-xs font-mono font-semibold tabular-nums-meta"
                   >
                     {v.verdict}: {v.count}
                   </span>
                 ))}
               </div>
             </div>
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-2">
-              <h4 className="text-xs font-bold uppercase text-slate-500">Languages</h4>
+            <div className="tyyoj-glass rounded-2xl p-5 space-y-2.5">
+              <h4 className="text-xs font-bold uppercase text-slate-600 dark:text-slate-300">
+                {t('contest.stats_languages')}
+              </h4>
               <div className="flex flex-wrap gap-2">
                 {(stats?.languages || []).map((l) => (
                   <span
                     key={l.language}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-xs font-mono font-semibold"
+                    className="tyyoj-glass-subtle px-2.5 py-1 rounded-lg text-xs font-mono font-semibold tabular-nums-meta"
                   >
                     {l.language}: {l.count}
                   </span>
@@ -1645,10 +1628,10 @@ export const ContestDetailView: React.FC = () => {
 
       {/* TAB 4: SUBMISSIONS */}
       {activeTab === 'submissions' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+        <div className="tyyoj-glass rounded-2xl overflow-hidden">
           <div className="w-full overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
-              <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+              <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 uppercase border-b border-slate-900/10 dark:border-white/10">
                 <tr>
                   <th className="py-3 px-4 whitespace-nowrap">#</th>
                   <th className="py-3 px-4 whitespace-nowrap">{t('submissions.user')}</th>
@@ -1659,17 +1642,21 @@ export const ContestDetailView: React.FC = () => {
                   <th className="py-3 px-4 text-right whitespace-nowrap">{t('submissions.submitted_at')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+              <tbody className="divide-y divide-slate-900/10 dark:divide-white/10 tabular-nums-meta">
                 {submissions.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                    <td className="py-3 px-4 text-slate-500 whitespace-nowrap">#{s.id}</td>
+                  <tr key={s.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                    <td className="py-3 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <Link to={`/submission/${s.id}`} className="hover:underline">
+                        #{s.id}
+                      </Link>
+                    </td>
                     <td className="py-3 px-4 font-sans font-semibold whitespace-nowrap">
-                      <Link to={`/user/${s.username}`} className="hover:text-rose-500">
+                      <Link to={`/user/${s.username}`} className="hover:text-pink-500">
                         {s.username}
                       </Link>
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <Link to={`/problem/${s.problem}?contest=${contest.key}`} className="text-rose-500 font-bold">
+                      <Link to={`/problem/${s.problem}?contest=${contest.key}`} className="text-pink-500 font-bold">
                         {s.problem}
                       </Link>
                     </td>
@@ -1678,15 +1665,15 @@ export const ContestDetailView: React.FC = () => {
                       <VerdictBadge verdict={s.verdict} variant="table" />
                     </td>
                     <td className="py-3 px-4 text-right font-bold whitespace-nowrap">{s.points}</td>
-                    <td className="py-3 px-4 text-right text-slate-400 whitespace-nowrap">
+                    <td className="py-3 px-4 text-right text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {new Date(s.submitted_at).toLocaleString()}
                     </td>
                   </tr>
                 ))}
                 {submissions.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-400">
-                      No contest submissions recorded yet.
+                    <td colSpan={7} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                      {t('contest.empty_submissions')}
                     </td>
                   </tr>
                 )}
@@ -1699,26 +1686,24 @@ export const ContestDetailView: React.FC = () => {
       {/* TAB 5: ANTI-CHEAT MONITOR (ORGANIZERS & STAFF) */}
       {activeTab === 'anticheat' && canManageAnticheat && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-rose-500" />
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-pink-500" />
                   <span>{t('anticheat.title')}</span>
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                  {t('anticheat.subtitle')}
-                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{t('anticheat.subtitle')}</p>
               </div>
               {!(anticheatData?.config?.anticheat_enabled ?? contest.anticheat_enabled ?? true) && (
-                <span className="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold">
+                <span className="px-3 py-1 rounded-full bg-amber-500/12 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold">
                   {t('anticheat.engine_disabled')}
                 </span>
               )}
             </div>
 
             {anticheatError && (
-              <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+              <div className="p-3 rounded-xl border border-rose-500/35 bg-rose-500/12 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{anticheatError}</span>
               </div>
@@ -1728,7 +1713,6 @@ export const ContestDetailView: React.FC = () => {
             {(() => {
               const flagsList = anticheatData?.flags ?? [];
               const bansList = anticheatData?.bans ?? [];
-              const eventsList = anticheatData?.security_events ?? [];
               const openFlagsCount =
                 anticheatData?.summary?.open_flags ??
                 flagsList.filter((f) => f.status === 'open').length;
@@ -1753,48 +1737,38 @@ export const ContestDetailView: React.FC = () => {
                 anticheatData?.config?.anticheat_ban_duration_minutes ??
                 contest.anticheat_ban_duration_minutes ??
                 60;
-              const eventsCount =
-                anticheatData?.summary?.security_events_count ?? eventsList.length;
 
               return (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
-                    <div className="text-[11px] font-semibold uppercase text-slate-500 dark:text-zinc-400">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-xl tyyoj-glass-subtle">
+                    <div className="text-[11px] font-semibold uppercase text-slate-600 dark:text-slate-300">
                       {t('anticheat.summary_open_flags')}
                     </div>
-                    <div className="text-xl font-extrabold font-mono text-rose-600 dark:text-rose-400 mt-1">
+                    <div className="text-xl font-extrabold font-mono text-pink-600 dark:text-pink-400 mt-1 tabular-nums-meta">
                       {openFlagsCount}
                     </div>
                   </div>
-                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
-                    <div className="text-[11px] font-semibold uppercase text-slate-500 dark:text-zinc-400">
+                  <div className="p-3.5 rounded-xl tyyoj-glass-subtle">
+                    <div className="text-[11px] font-semibold uppercase text-slate-600 dark:text-slate-300">
                       {t('anticheat.summary_active_bans')}
                     </div>
-                    <div className="text-xl font-extrabold font-mono text-amber-600 dark:text-amber-400 mt-1">
+                    <div className="text-xl font-extrabold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums-meta">
                       {activeBansCount}
                     </div>
                   </div>
-                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
-                    <div className="text-[11px] font-semibold uppercase text-slate-500 dark:text-zinc-400">
+                  <div className="p-3.5 rounded-xl tyyoj-glass-subtle">
+                    <div className="text-[11px] font-semibold uppercase text-slate-600 dark:text-slate-300">
                       {t('anticheat.summary_threshold')}
                     </div>
-                    <div className="text-xl font-extrabold font-mono text-slate-900 dark:text-zinc-100 mt-1">
+                    <div className="text-xl font-extrabold font-mono text-slate-900 dark:text-white mt-1 tabular-nums-meta">
                       {Math.round(simThreshold * 100)}%
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums-meta">
                       {t('anticheat.summary_autoban')}:{' '}
                       <span className={autoBanEnabled ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'font-semibold'}>
                         {autoBanEnabled ? t('anticheat.autoban_on') : t('anticheat.autoban_off')}
                       </span>{' '}
                       ({flagThreshold} / {banMinutes}m)
-                    </div>
-                  </div>
-                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
-                    <div className="text-[11px] font-semibold uppercase text-slate-500 dark:text-zinc-400">
-                      {t('anticheat.summary_events')}
-                    </div>
-                    <div className="text-xl font-extrabold font-mono text-blue-600 dark:text-blue-400 mt-1">
-                      {eventsCount}
                     </div>
                   </div>
                 </div>
@@ -1803,16 +1777,16 @@ export const ContestDetailView: React.FC = () => {
           </div>
 
           {/* Flagged Submissions Table + Expandable Side-by-Side Comparison */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-rose-500" />
+          <div className="tyyoj-glass rounded-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-pink-500" />
                 {t('anticheat.flags_title')}
               </h3>
             </div>
             <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+                <thead className="bg-slate-900/[0.025] dark:bg-white/[0.025] text-slate-600 dark:text-slate-300 uppercase border-b border-slate-900/10 dark:border-white/10">
                   <tr>
                     <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_problem')}</th>
                     <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_flagged_user')}</th>
@@ -1824,32 +1798,36 @@ export const ContestDetailView: React.FC = () => {
                     <th className="py-3 px-4 whitespace-nowrap text-right">{t('anticheat.col_actions')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                   {(anticheatData?.flags || []).map((flag) => {
                     const simPct = Math.round(flag.similarity * 100);
                     const isExpanded = expandedFlagId === flag.id;
                     return (
-                      <tr key={flag.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                      <tr key={flag.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono font-bold">
+                          <span className="px-2 py-0.5 rounded bg-pink-500/12 text-pink-600 dark:text-pink-400 font-mono font-bold">
                             {flag.problem_label ? `${flag.problem_label} (${flag.problem_code})` : flag.problem_code}
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <Link to={`/user/${flag.username}`} className="font-semibold text-slate-900 dark:text-zinc-100 hover:text-rose-500">
+                          <Link to={`/user/${flag.username}`} className="font-semibold text-slate-900 dark:text-white hover:text-pink-500">
                             {flag.username}
                           </Link>
-                          <span className="ml-1.5 font-mono text-[11px] text-slate-400">#{flag.submission_id}</span>
+                          <span className="ml-1.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            #{flag.submission_id}
+                          </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <Link to={`/user/${flag.matched_username}`} className="font-semibold text-slate-700 dark:text-zinc-200 hover:text-rose-500">
+                          <Link to={`/user/${flag.matched_username}`} className="font-semibold text-slate-700 dark:text-slate-200 hover:text-pink-500">
                             {flag.matched_username}
                           </Link>
                           {flag.matched_submission_id && (
-                            <span className="ml-1.5 font-mono text-[11px] text-slate-400">#{flag.matched_submission_id}</span>
+                            <span className="ml-1.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                              #{flag.matched_submission_id}
+                            </span>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-center whitespace-nowrap">
+                        <td className="py-3 px-4 text-center whitespace-nowrap tabular-nums-meta">
                           <span
                             className={`px-2 py-0.5 rounded-full font-mono font-bold ${
                               simPct >= 90
@@ -1865,10 +1843,10 @@ export const ContestDetailView: React.FC = () => {
                           <span
                             className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
                               flag.status === 'open'
-                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
                                 : flag.status === 'dismissed'
-                                  ? 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
-                                  : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                  ? 'bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                                  : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
                             }`}
                           >
                             {flag.status === 'open'
@@ -1880,7 +1858,7 @@ export const ContestDetailView: React.FC = () => {
                                   : flag.status}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-400 whitespace-nowrap">
+                        <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums-meta">
                           {flag.created_at ? new Date(flag.created_at).toLocaleString() : '—'}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -1888,9 +1866,9 @@ export const ContestDetailView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setExpandedFlagId(isExpanded ? null : flag.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-[11px] font-semibold cursor-pointer"
+                              className="tyyoj-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
                             >
-                              <Code2 className="w-3.5 h-3.5 text-blue-500" />
+                              <Code2 className="w-3.5 h-3.5 text-sky-500" />
                               {isExpanded ? t('anticheat.hide_code') : t('anticheat.compare_code')}
                             </button>
                             {flag.status === 'open' && (
@@ -1898,7 +1876,7 @@ export const ContestDetailView: React.FC = () => {
                                 type="button"
                                 disabled={anticheatBusy}
                                 onClick={() => handleDismissFlag(flag.id)}
-                                className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-50 text-[11px] font-semibold cursor-pointer"
+                                className="tyyoj-btn-secondary px-2.5 py-1 rounded-lg disabled:opacity-50 text-[11px] font-semibold cursor-pointer"
                               >
                                 {t('anticheat.dismiss_flag')}
                               </button>
@@ -1919,7 +1897,7 @@ export const ContestDetailView: React.FC = () => {
                   })}
                   {(anticheatData?.flags || []).length === 0 && (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-slate-400">
+                      <td colSpan={8} className="py-8 text-center text-slate-500 dark:text-slate-400">
                         {t('anticheat.empty_flags')}
                       </td>
                     </tr>
@@ -1932,10 +1910,10 @@ export const ContestDetailView: React.FC = () => {
               const selectedFlag = (anticheatData?.flags || []).find((f) => f.id === expandedFlagId);
               if (!selectedFlag) return null;
               return (
-                <div className="border-t border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-950/70 p-4 space-y-3">
+                <div className="border-t border-slate-900/10 dark:border-white/10 tyyoj-glass-subtle p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
-                      <Code2 className="w-4 h-4 text-blue-500" />
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <Code2 className="w-4 h-4 text-sky-500" />
                       <span>
                         {selectedFlag.problem_code} — {selectedFlag.username} (#{selectedFlag.submission_id}) vs{' '}
                         {selectedFlag.matched_username} (#{selectedFlag.matched_submission_id ?? '—'}) •{' '}
@@ -1945,7 +1923,7 @@ export const ContestDetailView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setExpandedFlagId(null)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 text-[11px] font-semibold cursor-pointer"
+                      className="tyyoj-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                       {t('anticheat.hide_code')}
@@ -1953,18 +1931,18 @@ export const ContestDetailView: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div className="min-w-0 space-y-1.5">
-                      <div className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                      <div className="text-xs font-semibold text-pink-600 dark:text-pink-400">
                         {t('anticheat.flagged_submission')}: {selectedFlag.username} (#{selectedFlag.submission_id})
                       </div>
-                      <pre className="p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-900 text-slate-100 dark:bg-zinc-950 font-mono text-xs overflow-x-auto max-h-80 whitespace-pre">
+                      <pre className="p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900 text-slate-100 dark:bg-slate-950 font-mono text-xs overflow-x-auto max-h-80 whitespace-pre">
                         <code>{selectedFlag.source_code || t('anticheat.source_unavailable')}</code>
                       </pre>
                     </div>
                     <div className="min-w-0 space-y-1.5">
-                      <div className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                      <div className="text-xs font-semibold text-sky-600 dark:text-sky-400">
                         {t('anticheat.matched_submission')}: {selectedFlag.matched_username} (#{selectedFlag.matched_submission_id ?? '—'})
                       </div>
-                      <pre className="p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-900 text-slate-100 dark:bg-zinc-950 font-mono text-xs overflow-x-auto max-h-80 whitespace-pre">
+                      <pre className="p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900 text-slate-100 dark:bg-slate-950 font-mono text-xs overflow-x-auto max-h-80 whitespace-pre">
                         <code>{selectedFlag.matched_source_code || t('anticheat.source_unavailable')}</code>
                       </pre>
                     </div>
@@ -1975,16 +1953,16 @@ export const ContestDetailView: React.FC = () => {
           </div>
 
           {/* Temporary Contest Bans Table */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+          <div className="tyyoj-glass rounded-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03]">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Ban className="w-4 h-4 text-amber-500" />
                 {t('anticheat.bans_title')}
               </h3>
             </div>
             <div className="w-full overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
+                <thead className="bg-slate-900/[0.025] dark:bg-white/[0.025] text-slate-600 dark:text-slate-300 uppercase border-b border-slate-900/10 dark:border-white/10">
                   <tr>
                     <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_user')}</th>
                     <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_reason')}</th>
@@ -1993,27 +1971,27 @@ export const ContestDetailView: React.FC = () => {
                     <th className="py-3 px-4 whitespace-nowrap text-right">{t('anticheat.col_actions')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                   {(anticheatData?.bans || []).map((ban) => {
                     const expiresMs = ban.expires_at ? new Date(ban.expires_at).getTime() : 0;
                     const remainingMs = expiresMs - nowMs;
                     const isExpired = !expiresMs || remainingMs <= 0;
                     return (
-                      <tr key={`${ban.user_id}-${ban.expires_at}`} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                      <tr key={`${ban.user_id}-${ban.expires_at}`} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
                         <td className="py-3 px-4 font-semibold whitespace-nowrap">
-                          <Link to={`/user/${ban.username}`} className="text-slate-900 dark:text-zinc-100 hover:text-rose-500">
+                          <Link to={`/user/${ban.username}`} className="text-slate-900 dark:text-white hover:text-pink-500">
                             {ban.username}
                           </Link>
                         </td>
-                        <td className="py-3 px-4 text-slate-600 dark:text-zinc-300 max-w-md">
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300 max-w-md">
                           {ban.reason || '—'}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-bold whitespace-nowrap">
+                        <td className="py-3 px-4 text-right font-mono font-bold whitespace-nowrap tabular-nums-meta">
                           {ban.flag_count}
                         </td>
-                        <td className="py-3 px-4 font-mono whitespace-nowrap">
+                        <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">
                           {isExpired ? (
-                            <span className="text-slate-400">{t('anticheat.ban_expired')}</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('anticheat.ban_expired')}</span>
                           ) : (
                             <span className="text-amber-600 dark:text-amber-400 font-semibold">
                               {formatDuration(remainingMs)} ({new Date(ban.expires_at).toLocaleString()})
@@ -2025,7 +2003,7 @@ export const ContestDetailView: React.FC = () => {
                             type="button"
                             disabled={anticheatBusy}
                             onClick={() => handleUnbanUser(ban.user_id)}
-                            className="px-3 py-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 text-[11px] font-semibold cursor-pointer"
+                            className="px-3 py-1 rounded-lg border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 text-[11px] font-semibold cursor-pointer"
                           >
                             {t('anticheat.unban')}
                           </button>
@@ -2035,63 +2013,8 @@ export const ContestDetailView: React.FC = () => {
                   })}
                   {(anticheatData?.bans || []).length === 0 && (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400">
+                      <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
                         {t('anticheat.empty_bans')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Security Events Log */}
-          <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                <Eye className="w-4 h-4 text-blue-500" />
-                {t('anticheat.events_title')}
-              </h3>
-            </div>
-            <div className="w-full overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-zinc-950/60 text-slate-500 uppercase border-b border-slate-200 dark:border-zinc-800">
-                  <tr>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_user')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_problem')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_event_type')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_details')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('anticheat.col_time')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                  {(anticheatData?.security_events || []).map((ev) => (
-                    <tr key={ev.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-                      <td className="py-3 px-4 font-semibold whitespace-nowrap">
-                        <Link to={`/user/${ev.username}`} className="text-slate-900 dark:text-zinc-100 hover:text-rose-500">
-                          {ev.username}
-                        </Link>
-                      </td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap">
-                        {ev.problem_code || '—'}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono font-semibold">
-                          {ev.event_type}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-zinc-300 max-w-md">
-                        {ev.details || '—'}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-slate-400 whitespace-nowrap">
-                        {ev.created_at ? new Date(ev.created_at).toLocaleString() : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                  {(anticheatData?.security_events || []).length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400">
-                        {t('anticheat.empty_events')}
                       </td>
                     </tr>
                   )}
@@ -2103,101 +2026,93 @@ export const ContestDetailView: React.FC = () => {
       )}
 
       {/* Registration Modal */}
-      {regModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-md max-w-[calc(100vw-2rem)] p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 dark:text-zinc-100">{contest.name}</h3>
-              <button onClick={() => setRegModalOpen(false)} className="text-slate-400 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleRegisterSubmit} className="space-y-4 text-xs">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400">
-                {t('contest.register_terms')}
-              </div>
-              {contest.access_code_required && (
-                <div>
-                  <label className="block font-semibold mb-1">{t('contest.access_code_prompt')} *</label>
-                  <input
-                    type="text"
-                    required
-                    value={regAccessCode}
-                    onChange={(e) => setRegAccessCode(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono"
-                  />
-                </div>
-              )}
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRegModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={regSubmitting}
-                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
-                >
-                  {regSubmitting ? 'Joining...' : 'Confirm'}
-                </button>
-              </div>
-            </form>
+      <ModalShell
+        isOpen={regModalOpen}
+        onClose={() => setRegModalOpen(false)}
+        icon={<Trophy className="w-4 h-4 text-pink-500" />}
+        title={contest.name}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleRegisterSubmit} className="p-6 space-y-4 text-xs">
+          <div className="p-3 rounded-xl tyyoj-glass-subtle text-slate-700 dark:text-slate-300">
+            {t('contest.register_terms')}
           </div>
-        </div>
-      )}
+          {contest.access_code_required && (
+            <div>
+              <label className="block font-semibold mb-1">{t('contest.access_code_prompt')} *</label>
+              <input
+                type="text"
+                required
+                value={regAccessCode}
+                onChange={(e) => setRegAccessCode(e.target.value)}
+                className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 font-mono"
+              />
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRegModalOpen(false)}
+              className="tyyoj-btn-secondary px-4 min-h-[38px] rounded-lg font-semibold cursor-pointer"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={regSubmitting}
+              className="tyyoj-btn-primary px-5 min-h-[38px] rounded-lg font-semibold cursor-pointer"
+            >
+              {regSubmitting ? t('contest.reg_joining') : t('contest.reg_confirm')}
+            </button>
+          </div>
+        </form>
+      </ModalShell>
 
       {/* Announcement Modal */}
-      {annModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg max-w-[calc(100vw-2rem)] p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 dark:text-zinc-100">{t('contest.add_announcement')}</h3>
-              <button onClick={() => setAnnModalOpen(false)} className="text-slate-400 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAddAnnouncement} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-semibold mb-1">Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={annTitle}
-                  onChange={(e) => setAnnTitle(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Message (Markdown)</label>
-                <textarea
-                  rows={4}
-                  value={annContent}
-                  onChange={(e) => setAnnContent(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2.5"
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAnnModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-rose-600 text-white font-bold cursor-pointer"
-                >
-                  Publish
-                </button>
-              </div>
-            </form>
+      <ModalShell
+        isOpen={annModalOpen}
+        onClose={() => setAnnModalOpen(false)}
+        icon={<Bell className="w-4 h-4 text-amber-500" />}
+        title={t('contest.add_announcement')}
+        maxWidthClass="max-w-lg"
+      >
+        <form onSubmit={handleAddAnnouncement} className="p-6 space-y-3 text-xs">
+          <div>
+            <label className="block font-semibold mb-1">{t('contest.ann_title_label')} *</label>
+            <input
+              type="text"
+              required
+              value={annTitle}
+              onChange={(e) => setAnnTitle(e.target.value)}
+              className="tyyoj-input w-full min-h-[38px] rounded-lg px-3"
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="block font-semibold mb-1">{t('contest.ann_body_label')}</label>
+            <textarea
+              rows={4}
+              value={annContent}
+              onChange={(e) => setAnnContent(e.target.value)}
+              className="tyyoj-textarea w-full rounded-lg p-2.5"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAnnModalOpen(false)}
+              className="tyyoj-btn-secondary px-4 min-h-[38px] rounded-lg font-semibold cursor-pointer"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              className="tyyoj-btn-primary px-5 min-h-[38px] rounded-lg font-semibold cursor-pointer"
+            >
+              {t('contest.ann_publish_btn')}
+            </button>
+          </div>
+        </form>
+      </ModalShell>
 
       {isTranslationModalOpen && (
         <TranslationModal

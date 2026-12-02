@@ -73,7 +73,7 @@ export const ChunkedUploadProgress: React.FC<ChunkedUploadProgressProps> = ({
         return (
           <div
             key={item.localId}
-            className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/90 dark:bg-zinc-950/90 p-3.5 shadow-xs space-y-2"
+            className="rounded-xl border border-slate-900/10 dark:border-white/10 tyyoj-glass-subtle p-3.5 shadow-xs space-y-2"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -86,12 +86,12 @@ export const ChunkedUploadProgress: React.FC<ChunkedUploadProgressProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <FileUp className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
                       {item.filename}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-                    <span className="font-semibold text-slate-700 dark:text-zinc-300">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
                       {statusLabel}
                     </span>
                     <span className="font-mono">
@@ -111,14 +111,14 @@ export const ChunkedUploadProgress: React.FC<ChunkedUploadProgressProps> = ({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs font-bold font-mono text-slate-800 dark:text-zinc-200 w-10 text-right">
+                <span className="text-xs font-bold font-mono text-slate-800 dark:text-slate-200 w-10 text-right">
                   {item.percentage}%
                 </span>
                 {isActive && (
                   <button
                     type="button"
                     onClick={() => onCancel(item.localId)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-zinc-700 text-[11px] font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-800 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-900/15 dark:border-white/15 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-zinc-800 transition cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                     <span>{t('upload.cancel')}</span>
@@ -128,7 +128,7 @@ export const ChunkedUploadProgress: React.FC<ChunkedUploadProgressProps> = ({
                   <button
                     type="button"
                     onClick={() => onRetry(item.localId)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-semibold transition cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-[11px] font-semibold transition cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>{t('upload.retry')}</span>

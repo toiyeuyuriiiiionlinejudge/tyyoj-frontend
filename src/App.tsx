@@ -14,6 +14,7 @@ import { LanguageProvider } from './context/I18nContext.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { Footer } from './components/Footer.tsx';
+import { TwilightBackdrop } from './components/TwilightBackdrop.tsx';
 import { CustomScriptExecutor } from './components/CustomScriptExecutor.tsx';
 import { HomeView } from './views/HomeView.tsx';
 import { ProblemsView } from './views/ProblemsView.tsx';
@@ -93,11 +94,11 @@ const UserPreferencesSync: React.FC = () => {
 
 const RouteFallback: React.FC = () => (
   <div className="py-8 space-y-4 animate-pulse" aria-busy="true" aria-label="Loading">
-    <div className="h-8 w-56 rounded-lg bg-slate-200 dark:bg-zinc-800" />
-    <div className="h-28 rounded-xl bg-slate-200/70 dark:bg-zinc-800/70" />
+    <div className="h-9 w-64 rounded-xl tyyoj-glass" />
+    <div className="h-32 rounded-2xl tyyoj-glass" />
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div className="h-36 rounded-xl bg-slate-200/60 dark:bg-zinc-800/60" />
-      <div className="h-36 rounded-xl bg-slate-200/60 dark:bg-zinc-800/60" />
+      <div className="h-40 rounded-2xl tyyoj-glass" />
+      <div className="h-40 rounded-2xl tyyoj-glass" />
     </div>
   </div>
 );
@@ -110,11 +111,12 @@ export const App: React.FC = () => {
           <LanguageProvider>
             <UserPreferencesSync />
             <BrowserRouter>
+              <TwilightBackdrop />
               <CustomScriptExecutor />
               <CommandPalette />
-              <div className="flex-1 flex flex-col min-h-screen w-full overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+              <div className="relative z-10 flex-1 flex flex-col min-h-screen w-full overflow-x-hidden text-slate-900 dark:text-slate-100 transition-colors duration-200">
                 <Navbar />
-                <main className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <main className="flex-1 min-w-0 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
                   <Suspense fallback={<RouteFallback />}>
                     <Routes>
                       <Route path="/" element={<HomeView />} />

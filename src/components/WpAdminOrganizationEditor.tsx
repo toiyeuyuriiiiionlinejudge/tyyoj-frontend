@@ -225,26 +225,26 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
 
   if (loading) {
     return (
-      <div className="p-8 text-center text-sm text-slate-500">
-        Loading organization form for <span className="font-mono font-bold">{editSlug}</span>...
+      <div className="tyyoj-glass rounded-2xl p-8 text-center text-sm text-slate-600 dark:text-slate-300">
+        {t('admin.loading_workspace')} <span className="font-mono font-bold">{editSlug}</span>...
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
-        <div className="flex items-center gap-3">
+      <div className="sticky top-20 z-20 tyyoj-glass-header flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
+            className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             {t('wpadmin.cancel')}
           </button>
-          <h2 className="text-base font-extrabold text-slate-900 dark:text-zinc-100">
-            {isEditing ? `Change organization: ${editSlug}` : t('admin.add_org')}
+          <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+            {isEditing ? `${t('orgs.edit_org')}: ${editSlug}` : t('admin.add_org')}
           </h2>
         </div>
 
@@ -253,17 +253,17 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
             <button
               type="button"
               onClick={() => onManageTranslations(editSlug)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg border border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300 text-xs font-bold cursor-pointer"
             >
               <Globe className="w-3.5 h-3.5" />
-              Manage Translations (VI / EN)
+              {t('admin.title_translations')}
             </button>
           )}
           <button
             type="button"
             disabled={saving}
             onClick={() => submitOrg('add_another')}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
+            className="tyyoj-btn-secondary px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
           >
             {t('orgs.save_add')}
           </button>
@@ -271,7 +271,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
             type="button"
             disabled={saving}
             onClick={() => submitOrg('continue')}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
+            className="tyyoj-btn-secondary px-3.5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
           >
             {t('orgs.save_continue')}
           </button>
@@ -279,7 +279,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
             type="button"
             disabled={saving}
             onClick={() => submitOrg('close')}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm cursor-pointer"
+            className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
           >
             <Save className="w-4 h-4" />
             {t('orgs.save')}
@@ -294,7 +294,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
         </div>
       )}
 
-      <div className="p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-5 shadow-xs">
+      <div className="p-6 rounded-2xl tyyoj-glass space-y-5 shadow-xs">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold mb-1">Organization title *</label>
@@ -303,7 +303,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
             />
           </div>
           <div>
@@ -314,7 +314,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
               disabled={isEditing}
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 disabled:opacity-60 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-slate-900/[0.03] dark:bg-white/[0.03] disabled:opacity-60 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -325,7 +325,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
               value={shortName}
               onChange={(e) => setShortName(e.target.value)}
               placeholder="e.g. TYY"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
         </div>
@@ -357,7 +357,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
               step="any"
               value={paidCredit}
               onChange={(e) => setPaidCredit(Number(e.target.value) || 0)}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -366,7 +366,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
               type="text"
               readOnly
               value={consumedCredit}
-              className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-500"
+              className="w-full rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-100 dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-500"
             />
           </div>
           <div>
@@ -377,7 +377,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
               value={maxSizeInput}
               onChange={(e) => setMaxSizeInput(e.target.value)}
               placeholder="Unlimited"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
         </div>
@@ -390,7 +390,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
               value={logoOverrideImage}
               onChange={(e) => setLogoOverrideImage(e.target.value)}
               placeholder="https://... or /media/logo.webp"
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -399,7 +399,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
               type="text"
               value={accessCode}
               onChange={(e) => setAccessCode(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono"
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono"
             />
           </div>
           <div>
@@ -408,7 +408,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
               type="text"
               readOnly
               value={creationDate ? new Date(creationDate).toLocaleString() : 'Set on save'}
-              className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-500"
+              className="w-full rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-100 dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-500"
             />
           </div>
         </div>
@@ -440,7 +440,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
         />
 
         {/* QUOTA GRANTS Inline Table */}
-        <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+        <div className="space-y-3 pt-2 border-t border-slate-900/10 dark:border-white/10">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
               {t('orgs.quota_grants')}
@@ -468,13 +468,13 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
           </div>
 
           {quotaGrants.length === 0 ? (
-            <div className="text-xs text-slate-400 italic py-2">
-              No quota grants configured.
+            <div className="text-xs text-slate-500 dark:text-slate-400 italic py-2">
+              {t('wpadmin.no_quota_grants')}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-zinc-800">
+            <div className="overflow-x-auto rounded-xl border border-slate-900/10 dark:border-white/10">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-zinc-950 font-semibold border-b border-slate-200 dark:border-zinc-800">
+                <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] font-semibold border-b border-slate-900/10 dark:border-white/10">
                   <tr>
                     <th className="p-2.5">{t('orgs.start_date')}</th>
                     <th className="p-2.5">{t('orgs.end_date')}</th>
@@ -483,7 +483,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
                     <th className="p-2.5 text-center">Delete?</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
                   {quotaGrants.map((g, idx) => (
                     <tr key={g._uid} className={g._delete ? 'opacity-50 bg-rose-500/5' : ''}>
                       <td className="p-2">
@@ -496,7 +496,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
                             next[idx] = { ...next[idx], start_date: e.target.value };
                             setQuotaGrants(next);
                           }}
-                          className="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-xs font-mono"
+                          className="rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2 py-1 text-xs font-mono"
                         />
                       </td>
                       <td className="p-2">
@@ -509,7 +509,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
                             next[idx] = { ...next[idx], end_date: e.target.value };
                             setQuotaGrants(next);
                           }}
-                          className="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-xs font-mono"
+                          className="rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2 py-1 text-xs font-mono"
                         />
                       </td>
                       <td className="p-2">
@@ -524,7 +524,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
                             };
                             setQuotaGrants(next);
                           }}
-                          className="w-24 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-xs font-mono"
+                          className="w-24 rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2 py-1 text-xs font-mono"
                         />
                       </td>
                       <td className="p-2">
@@ -540,7 +540,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
                             };
                             setQuotaGrants(next);
                           }}
-                          className="w-24 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1 text-xs font-mono"
+                          className="w-24 rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-2 py-1 text-xs font-mono"
                         />
                       </td>
                       <td className="p-2 text-center">
@@ -563,11 +563,11 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
         </div>
 
         {isEditing && editSlug && (
-          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 flex justify-between items-center">
+          <div className="pt-4 border-t border-slate-900/10 dark:border-white/10 flex justify-between items-center">
             <button
               type="button"
               onClick={async () => {
-                if (!confirm(`Delete organization ${editSlug}?`)) return;
+                if (!confirm(`${t('admin.confirm_delete_org')} ${editSlug}?`)) return;
                 const res = await fetch(`/api/v2/admin/organizations/${editSlug}`, {
                   method: 'DELETE',
                   headers: { Authorization: `Bearer ${token}` },
@@ -576,10 +576,10 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
                   onDeleted(editSlug);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 min-h-[38px] rounded-lg border border-rose-500/35 bg-rose-500/12 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
-              Delete Organization
+              {t('admin.delete_org_btn')}
             </button>
           </div>
         )}

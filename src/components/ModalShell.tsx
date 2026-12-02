@@ -46,7 +46,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -54,18 +54,18 @@ export const ModalShell: React.FC<ModalShellProps> = ({
       aria-modal="true"
     >
       <div
-        className={`w-full ${maxWidthClass} rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200`}
+        className={`w-full ${maxWidthClass} rounded-2xl tyyoj-glass-modal overflow-hidden`}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-800">
-          <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-zinc-100 min-w-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/10 dark:border-white/10">
+          <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white min-w-0">
             {icon}
             <span className="truncate">{title}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
-            className="text-slate-400 hover:text-slate-900 dark:hover:text-zinc-100 cursor-pointer"
+            aria-label="Close"
+            className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

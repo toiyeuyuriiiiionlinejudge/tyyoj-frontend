@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';
 import { useAuth } from '../context/useAuth';
+import { useI18n } from '../context/useI18n';
 import { canUploadMedia as canUploadMediaPerm } from '../utils/permissions';
 
 interface MartorMarkdownEditorProps {
@@ -67,6 +68,7 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
   rows = 12,
 }) => {
   const { token, user } = useAuth();
+  const { t } = useI18n();
   const canUploadMedia = canUploadMediaPerm(token, user);
   const [activeMode, setActiveMode] = useState<'editor' | 'preview'>('editor');
   const [uploading, setUploading] = useState(false);
@@ -123,33 +125,33 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 overflow-hidden shadow-xs">
+    <div className="rounded-2xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 overflow-hidden shadow-xs">
       {/* Top Tabs + Formatting Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800">
-        <div className="inline-flex rounded-xl p-0.5 bg-slate-200/70 dark:bg-zinc-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-900/[0.03] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10">
+        <div className="inline-flex rounded-xl p-0.5 bg-slate-900/5 dark:bg-white/10">
           <button
             type="button"
             onClick={() => setActiveMode('editor')}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
               activeMode === 'editor'
-                ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                ? 'tyyoj-glass text-pink-600 dark:text-pink-400 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Edit3 className="w-3.5 h-3.5" />
-            Editor
+            {t('editor.tab_editor')}
           </button>
           <button
             type="button"
             onClick={() => setActiveMode('preview')}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
               activeMode === 'preview'
-                ? 'bg-white dark:bg-zinc-700 text-rose-600 dark:text-rose-400 shadow-xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                ? 'tyyoj-glass text-pink-600 dark:text-pink-400 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
-            Preview
+            {t('editor.tab_preview')}
           </button>
         </div>
 
@@ -163,7 +165,7 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
                   type="button"
                   onClick={() => insertSnippet(act.prefix, act.suffix, act.fallbackText)}
                   title={act.label}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-200/80 dark:hover:bg-zinc-800 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-zinc-800 transition cursor-pointer"
                 >
                   {act.text ? (
                     <span className="text-rose-600 dark:text-rose-400 font-bold">{act.text}</span>
@@ -191,11 +193,11 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
                   type="button"
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
-                  title="Upload local image"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition cursor-pointer disabled:opacity-50"
+                  title={t('editor.upload_image_title')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-pink-500/12 text-pink-600 dark:text-pink-400 hover:bg-pink-500/20 transition cursor-pointer disabled:opacity-50"
                 >
                   <Upload className="w-3 h-3" />
-                  {uploading ? '...' : 'Upload'}
+                  {uploading ? '...' : t('editor.upload_image')}
                 </button>
               </>
             )}
@@ -211,14 +213,14 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full p-4 bg-white dark:bg-zinc-950 font-mono text-xs sm:text-sm text-slate-900 dark:text-zinc-100 focus:outline-none resize-y min-h-[240px]"
+          className="w-full p-4 bg-white/75 dark:bg-slate-900/75 font-mono text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none resize-y min-h-[240px]"
         />
       ) : (
-        <div className="p-5 min-h-[240px] max-h-[520px] overflow-y-auto bg-white dark:bg-zinc-950">
+        <div className="p-5 min-h-[240px] max-h-[520px] overflow-y-auto bg-white/75 dark:bg-slate-900/75">
           {value.trim() ? (
             <MathMarkdown content={value} />
           ) : (
-            <p className="text-xs text-slate-400 italic">Nothing to preview yet.</p>
+            <p className="text-xs text-slate-400 italic">{t('editor.empty_preview')}</p>
           )}
         </div>
       )}

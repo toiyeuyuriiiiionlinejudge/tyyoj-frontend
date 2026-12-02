@@ -149,12 +149,12 @@ const RESOLUTION_MODE_META: Record<
   nginx_container_dns: {
     labelKey: 'cf.resolution_nginx_dns',
     badgeCls:
-      'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-zinc-200 border-slate-300/80 dark:border-zinc-600',
+      'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-zinc-600',
   },
   nginx_container_bridge: {
     labelKey: 'cf.resolution_nginx_bridge',
     badgeCls:
-      'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-zinc-200 border-slate-300/80 dark:border-zinc-600',
+      'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-zinc-600',
   },
   host_gateway_fallback: {
     labelKey: 'cf.resolution_host_gateway',
@@ -164,7 +164,7 @@ const RESOLUTION_MODE_META: Record<
   env_override: {
     labelKey: 'cf.resolution_env_override',
     badgeCls:
-      'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-zinc-200 border-slate-300/80 dark:border-zinc-600',
+      'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-zinc-600',
   },
 };
 
@@ -183,7 +183,7 @@ function getResolutionModeMeta(
     return {
       label: normalized,
       badgeCls:
-        'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-zinc-200 border-slate-300/80 dark:border-zinc-600',
+        'bg-slate-200/75 dark:bg-zinc-700/80 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-zinc-600',
     };
   }
   return {
@@ -392,7 +392,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
     }
     return {
       label: t('cf.status_stopped'),
-      cls: 'bg-slate-200/70 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-300 dark:border-zinc-700',
+      cls: 'bg-slate-200/70 dark:bg-zinc-800 text-slate-700 dark:text-slate-300 border-slate-900/15 dark:border-white/15',
     };
   };
 
@@ -422,7 +422,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
   return (
     <div className="space-y-6 min-w-0 max-w-full">
       {/* Status & Lifecycle Bar */}
-      <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm space-y-3.5">
+      <div className="p-5 rounded-2xl tyyoj-glass shadow-sm space-y-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0 flex-1">
             <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
@@ -430,14 +430,14 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
             </div>
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">{t('cf.title')}</h2>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('cf.title')}</h2>
                 <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.cls}`}>
                   {badge.label}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">{t('cf.subtitle')}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t('cf.subtitle')}</p>
               {rt.uptime && (
-                <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 break-words [overflow-wrap:anywhere]">
+                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-words [overflow-wrap:anywhere]">
                   {t('cf.uptime_label')}: {rt.uptime} · health: {rt.health}
                 </p>
               )}
@@ -453,7 +453,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
             <button
               type="button"
               onClick={() => setShowPreviewModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 bg-slate-50 dark:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-700 cursor-pointer"
             >
               <FileCode2 className="w-3.5 h-3.5" />
               {t('cf.preview_yml')}
@@ -465,7 +465,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                 setShowLogsDrawer(next);
                 if (next) void fetchLogs();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 bg-slate-50 dark:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-700 cursor-pointer"
             >
               <Terminal className="w-3.5 h-3.5" />
               {t('cf.view_logs')}
@@ -484,7 +484,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
 
         {/* Podman Network & Upstream Origin Reachability Telemetry */}
         {showTelemetryRow && (
-          <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex flex-col gap-2 min-w-0">
+          <div className="pt-3 border-t border-slate-900/10 dark:border-white/10 flex flex-col gap-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               {hasOriginReachability && (
                 <span
@@ -508,15 +508,15 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
               {primaryNetwork && (
                 <span
                   title={rt.networks && rt.networks.length > 0 ? rt.networks.join(', ') : primaryNetwork}
-                  className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] border border-slate-200 dark:border-zinc-700 bg-slate-100/80 dark:bg-zinc-800/80 text-slate-700 dark:text-zinc-200 max-w-full min-w-0"
+                  className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] border border-slate-900/15 dark:border-white/15 bg-slate-100/80 dark:bg-zinc-800/80 text-slate-700 dark:text-slate-200 max-w-full min-w-0"
                 >
-                  <Network className="w-3 h-3 text-slate-500 dark:text-zinc-400 shrink-0" />
-                  <span className="font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                  <Network className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
+                  <span className="font-medium text-slate-500 dark:text-slate-400 shrink-0">
                     {t('cf.network_label')}:
                   </span>
                   <code className="font-mono font-semibold break-all">{primaryNetwork}</code>
                   {extraNetworkCount > 0 && (
-                    <span className="font-mono text-[10px] text-slate-500 dark:text-zinc-400">
+                    <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                       +{extraNetworkCount}
                     </span>
                   )}
@@ -524,11 +524,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
               )}
 
               {(nginxContainer || resolutionMeta) && (
-                <span className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-200 max-w-full min-w-0">
-                  <Server className="w-3 h-3 text-slate-500 dark:text-zinc-400 shrink-0" />
+                <span className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] border border-slate-900/15 dark:border-white/15 bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-slate-200 max-w-full min-w-0">
+                  <Server className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
                   {nginxContainer && (
                     <>
-                      <span className="font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                      <span className="font-medium text-slate-500 dark:text-slate-400 shrink-0">
                         {t('cf.nginx_label')}:
                       </span>
                       <code className="font-mono font-semibold break-all">{nginxContainer}</code>
@@ -551,10 +551,10 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] min-w-0">
                 {originUrl && (
                   <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-                    <span className="font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                    <span className="font-medium text-slate-500 dark:text-slate-400 shrink-0">
                       {t('cf.origin_label')}:
                     </span>
-                    <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 font-mono break-all max-w-full">
+                    <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300 font-mono break-all max-w-full">
                       {originUrl}
                     </code>
                   </span>
@@ -578,7 +578,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
 
       {/* Collapsible Container Logs Drawer */}
       {showLogsDrawer && (
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-950 text-zinc-200 space-y-3">
+        <div className="p-4 rounded-2xl border border-slate-900/10 dark:border-white/10 bg-slate-950 text-zinc-200 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold font-mono text-zinc-300">
               tyyoj-cloudflared logs (tail 100)
@@ -610,20 +610,20 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
       {/* Configuration Form */}
       <form onSubmit={handleSave} className="space-y-5">
         {/* Master Enable Switch & Credentials Section */}
-        <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-zinc-800">
+        <div className="p-5 rounded-2xl tyyoj-glass space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-900/10 dark:border-white/10">
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.enabled}
                 onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-                className="w-4 h-4 accent-rose-600 rounded"
+                className="w-4 h-4 accent-pink-600 rounded"
               />
               <div>
-                <div className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('cf.enable_label')}
                 </div>
-                <div className="text-xs text-slate-500 dark:text-zinc-400">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
                   {t('cf.enable_hint')}
                 </div>
               </div>
@@ -636,7 +636,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                   form.auth_mode === 'token'
                     ? 'bg-rose-600 text-white'
-                    : 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300'
+                    : 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
                 {t('cf.mode_token')}
@@ -647,7 +647,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                   form.auth_mode === 'credentials'
                     ? 'bg-rose-600 text-white'
-                    : 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300'
+                    : 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
                 {t('cf.mode_credentials')}
@@ -657,7 +657,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                 {t('cf.tunnel_id_label')}
               </label>
               <input
@@ -665,14 +665,14 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                 value={form.tunnel_id}
                 onChange={(e) => setForm({ ...form, tunnel_id: e.target.value })}
                 placeholder="optional-uuid-or-name"
-                className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+                className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white"
               />
             </div>
 
             {form.auth_mode === 'token' ? (
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400">
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                     {t('cf.token_label')}
                   </label>
                   <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
@@ -686,12 +686,12 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                     value={tunnelTokenInput}
                     onChange={(e) => setTunnelTokenInput(e.target.value)}
                     placeholder={form.has_token ? '•••••••••••••••• (leave blank to keep stored)' : 'eyJhIjoi...'}
-                    className="flex-1 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+                    className="flex-1 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white"
                   />
                   <button
                     type="button"
                     onClick={() => setShowToken((p) => !p)}
-                    className="p-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200 cursor-pointer"
+                    className="p-2 rounded-xl border border-slate-900/15 dark:border-white/15 text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200 cursor-pointer"
                   >
                     {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -710,7 +710,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
             ) : (
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-zinc-400">
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                     {t('cf.credentials_label')}
                   </label>
                   <div className="flex items-center gap-2">
@@ -731,7 +731,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   value={credentialsInput}
                   onChange={(e) => setCredentialsInput(e.target.value)}
                   placeholder='{"AccountTag":"...","TunnelSecret":"...","TunnelID":"..."}'
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white"
                 />
                 {form.has_credentials && (
                   <label className="inline-flex items-center gap-1.5 mt-1 text-[11px] text-rose-600 dark:text-rose-400 cursor-pointer">
@@ -749,23 +749,23 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
         </div>
 
         {/* Collapsible: Transport & Edge */}
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+        <div className="rounded-2xl tyyoj-glass overflow-hidden">
           <button
             type="button"
             onClick={() => setShowTransport((p) => !p)}
-            className="w-full flex items-center justify-between px-5 py-3.5 text-left text-sm font-bold text-slate-900 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-800/50 cursor-pointer"
+            className="w-full flex items-center justify-between px-5 py-3.5 text-left text-sm font-bold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-zinc-800/50 cursor-pointer"
           >
             <span>{t('cf.section_transport')}</span>
             <ChevronDown className={`w-4 h-4 transition-transform ${showTransport ? 'rotate-180' : ''}`} />
           </button>
           {showTransport && (
-            <div className="p-5 pt-2 border-t border-slate-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div className="p-5 pt-2 border-t border-slate-900/10 dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">protocol</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">protocol</label>
                 <select
                   value={form.protocol}
                   onChange={(e) => setForm({ ...form, protocol: e.target.value as CloudflaredConfigData['protocol'] })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-slate-900 dark:text-white"
                 >
                   <option value="auto">auto</option>
                   <option value="quic">quic</option>
@@ -773,11 +773,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">edge-ip-version</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">edge-ip-version</label>
                 <select
                   value={form.edge_ip_version}
                   onChange={(e) => setForm({ ...form, edge_ip_version: e.target.value as CloudflaredConfigData['edge_ip_version'] })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-slate-900 dark:text-white"
                 >
                   <option value="auto">auto</option>
                   <option value="4">4 (IPv4)</option>
@@ -785,7 +785,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">ha-connections (1-8)</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">ha-connections (1-8)</label>
                 <input
                   type="number"
                   min={1}
@@ -794,15 +794,15 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   onChange={(e) =>
                     setForm({ ...form, ha_connections: parseFiniteNumber(e.target.value, DEFAULT_FORM.ha_connections) })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">loglevel</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">loglevel</label>
                 <select
                   value={form.loglevel}
                   onChange={(e) => setForm({ ...form, loglevel: e.target.value as CloudflaredConfigData['loglevel'] })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-slate-900 dark:text-white"
                 >
                   {['debug', 'info', 'warn', 'error', 'fatal'].map((lvl) => (
                     <option key={lvl} value={lvl}>{lvl}</option>
@@ -810,11 +810,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">transport-loglevel</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">transport-loglevel</label>
                 <select
                   value={form.transport_loglevel}
                   onChange={(e) => setForm({ ...form, transport_loglevel: e.target.value as CloudflaredConfigData['transport_loglevel'] })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-slate-900 dark:text-white"
                 >
                   {['debug', 'info', 'warn', 'error', 'fatal'].map((lvl) => (
                     <option key={lvl} value={lvl}>{lvl}</option>
@@ -822,7 +822,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">grace-period (s)</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">grace-period (s)</label>
                 <input
                   type="number"
                   min={1}
@@ -834,11 +834,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       grace_period_seconds: parseFiniteNumber(e.target.value, DEFAULT_FORM.grace_period_seconds),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">retries</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">retries</label>
                 <input
                   type="number"
                   min={0}
@@ -847,11 +847,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   onChange={(e) =>
                     setForm({ ...form, retries: parseFiniteNumber(e.target.value, DEFAULT_FORM.retries) })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">metrics port</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">metrics port</label>
                 <input
                   type="number"
                   min={1024}
@@ -860,7 +860,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   onChange={(e) =>
                     setForm({ ...form, metrics_port: parseFiniteNumber(e.target.value, DEFAULT_FORM.metrics_port) })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap gap-5 pt-1">
@@ -894,19 +894,19 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
         </div>
 
         {/* Collapsible: Origin Request Tuning */}
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+        <div className="rounded-2xl tyyoj-glass overflow-hidden">
           <button
             type="button"
             onClick={() => setShowOriginReq((p) => !p)}
-            className="w-full flex items-center justify-between px-5 py-3.5 text-left text-sm font-bold text-slate-900 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-800/50 cursor-pointer"
+            className="w-full flex items-center justify-between px-5 py-3.5 text-left text-sm font-bold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-zinc-800/50 cursor-pointer"
           >
             <span>{t('cf.section_origin')}</span>
             <ChevronDown className={`w-4 h-4 transition-transform ${showOriginReq ? 'rotate-180' : ''}`} />
           </button>
           {showOriginReq && (
-            <div className="p-5 pt-2 border-t border-slate-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div className="p-5 pt-2 border-t border-slate-900/10 dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">connectTimeout (s)</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">connectTimeout (s)</label>
                 <input
                   type="number"
                   min={1}
@@ -918,11 +918,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       connect_timeout_seconds: parseFiniteNumber(e.target.value, DEFAULT_FORM.connect_timeout_seconds),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">tlsTimeout (s)</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">tlsTimeout (s)</label>
                 <input
                   type="number"
                   min={1}
@@ -934,11 +934,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       tls_timeout_seconds: parseFiniteNumber(e.target.value, DEFAULT_FORM.tls_timeout_seconds),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">tcpKeepAlive (s)</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">tcpKeepAlive (s)</label>
                 <input
                   type="number"
                   min={1}
@@ -950,11 +950,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       tcp_keepalive_seconds: parseFiniteNumber(e.target.value, DEFAULT_FORM.tcp_keepalive_seconds),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">keepAliveConnections</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">keepAliveConnections</label>
                 <input
                   type="number"
                   min={1}
@@ -966,11 +966,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       keepalive_connections: parseFiniteNumber(e.target.value, DEFAULT_FORM.keepalive_connections),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">keepAliveTimeout (s)</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">keepAliveTimeout (s)</label>
                 <input
                   type="number"
                   min={1}
@@ -985,34 +985,34 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       ),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">originServerName</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">originServerName</label>
                 <input
                   type="text"
                   value={form.origin_server_name}
                   onChange={(e) => setForm({ ...form, origin_server_name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">httpHostHeader</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">httpHostHeader</label>
                 <input
                   type="text"
                   value={form.http_host_header}
                   onChange={(e) => setForm({ ...form, http_host_header: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-zinc-400 mb-1">proxyAddress</label>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">proxyAddress</label>
                 <input
                   type="text"
                   value={form.proxy_address}
                   onChange={(e) => setForm({ ...form, proxy_address: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 font-mono text-slate-900 dark:text-zinc-100"
+                  className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 font-mono text-slate-900 dark:text-white"
                 />
               </div>
               <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap gap-5 pt-1">
@@ -1038,11 +1038,11 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
         </div>
 
         {/* Ordered Ingress Rules Builder */}
-        <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3">
+        <div className="p-5 rounded-2xl tyyoj-glass space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('cf.section_ingress')}</h3>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">{t('cf.ingress_hint')}</p>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('cf.section_ingress')}</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t('cf.ingress_hint')}</p>
             </div>
             <button
               type="button"
@@ -1055,7 +1055,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                   ],
                 }))
               }
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-800 dark:text-zinc-200 cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               {t('cf.add_rule')}
@@ -1066,7 +1066,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
             {form.ingress_rules.map((rule, idx) => (
               <div
                 key={idx}
-                className="p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 space-y-2 text-xs"
+                className="p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] space-y-2 text-xs"
               >
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
                   <div className="md:col-span-4">
@@ -1075,7 +1075,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       value={rule.hostname}
                       onChange={(e) => updateRule(idx, { hostname: e.target.value })}
                       placeholder="hostname (e.g. oj.example.com)"
-                      className="w-full rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 font-mono"
+                      className="w-full rounded-lg border border-slate-900/15 dark:border-white/15 tyyoj-glass px-2.5 py-1.5 font-mono"
                     />
                   </div>
                   <div className="md:col-span-3">
@@ -1084,7 +1084,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       value={rule.path}
                       onChange={(e) => updateRule(idx, { path: e.target.value })}
                       placeholder="path (optional e.g. /api/*)"
-                      className="w-full rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 font-mono"
+                      className="w-full rounded-lg border border-slate-900/15 dark:border-white/15 tyyoj-glass px-2.5 py-1.5 font-mono"
                     />
                   </div>
                   <div className="md:col-span-3">
@@ -1093,7 +1093,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       value={rule.service}
                       onChange={(e) => updateRule(idx, { service: e.target.value })}
                       placeholder="http://tyyoj-nginx:7729"
-                      className="w-full rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 font-mono"
+                      className="w-full rounded-lg border border-slate-900/15 dark:border-white/15 tyyoj-glass px-2.5 py-1.5 font-mono"
                     />
                   </div>
                   <div className="md:col-span-2 flex items-center justify-end gap-1">
@@ -1101,7 +1101,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       type="button"
                       disabled={idx === 0}
                       onClick={() => moveRule(idx, -1)}
-                      className="p-1.5 rounded bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 disabled:opacity-30 cursor-pointer"
+                      className="p-1.5 rounded bg-white dark:bg-zinc-800 border border-slate-900/15 dark:border-white/15 disabled:opacity-30 cursor-pointer"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
@@ -1109,7 +1109,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                       type="button"
                       disabled={idx === form.ingress_rules.length - 1}
                       onClick={() => moveRule(idx, 1)}
-                      className="p-1.5 rounded bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 disabled:opacity-30 cursor-pointer"
+                      className="p-1.5 rounded bg-white dark:bg-zinc-800 border border-slate-900/15 dark:border-white/15 disabled:opacity-30 cursor-pointer"
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
@@ -1137,7 +1137,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/20 disabled:opacity-50 cursor-pointer active:scale-[0.98]"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold shadow-lg shadow-pink-500/20 disabled:opacity-50 cursor-pointer active:scale-[0.98]"
           >
             <Save className="w-4 h-4" />
             {saving ? t('cf.saving') : t('cf.save_apply')}
@@ -1148,9 +1148,9 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
       {/* Preview config.yml Modal */}
       {showPreviewModal && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+          <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl tyyoj-glass shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-900/10 dark:border-white/10">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 {t('cf.preview_yml')} (/var/cloudflared/config.yml)
               </h3>
               <div className="flex items-center gap-2">
@@ -1171,7 +1171,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
                 </button>
               </div>
             </div>
-            <pre className="p-4 overflow-y-auto text-xs font-mono text-slate-800 dark:text-emerald-300 bg-slate-50 dark:bg-zinc-950 whitespace-pre-wrap">
+            <pre className="p-4 overflow-y-auto text-xs font-mono text-slate-800 dark:text-emerald-300 bg-slate-900/[0.03] dark:bg-white/[0.03] whitespace-pre-wrap">
               {form.config_yml_preview}
             </pre>
           </div>

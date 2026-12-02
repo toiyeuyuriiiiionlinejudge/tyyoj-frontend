@@ -189,7 +189,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
           href={f.relative_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="block w-12 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-950 shrink-0"
+          className="block w-12 h-12 rounded-xl overflow-hidden border border-slate-900/15 dark:border-white/15 bg-slate-100 dark:bg-zinc-950 shrink-0"
         >
           <img src={f.relative_url} alt={f.original_filename} className="w-full h-full object-cover" />
         </a>
@@ -217,7 +217,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
       );
     }
     return (
-      <div className="w-12 h-12 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-800 text-slate-500 flex items-center justify-center shrink-0">
+      <div className="w-12 h-12 rounded-xl border border-slate-900/15 dark:border-white/15 bg-slate-100 dark:bg-zinc-800 text-slate-500 flex items-center justify-center shrink-0">
         <FileIcon className="w-5 h-5" />
       </div>
     );
@@ -233,11 +233,11 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
     <div className="space-y-6">
       {/* 1. Storage Quota & Tier Header */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 shadow-xs">
+        <div className="p-5 rounded-2xl tyyoj-glass space-y-3 shadow-xs">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <HardDrive className="w-5 h-5 text-rose-500" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('media.quota_title')}</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('media.quota_title')}</h3>
             </div>
             {quota && (
               <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${getTierBadgeClass(quota.admin_tier)}`}>
@@ -258,7 +258,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-mono text-slate-600 dark:text-zinc-400">
+              <div className="flex items-center justify-between text-xs font-mono text-slate-600 dark:text-slate-400">
                 <span>
                   {formatBytes(usedBytes)} / {quotaBytes !== null ? formatBytes(quotaBytes) : '—'} ({usagePct}%)
                 </span>
@@ -279,11 +279,11 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
         </div>
 
         {/* 2. Customizable Media Base URL Panel */}
-        <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 shadow-xs">
+        <div className="p-5 rounded-2xl tyyoj-glass space-y-3 shadow-xs">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Globe className="w-5 h-5 text-blue-500" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('media.base_url_title')}</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('media.base_url_title')}</h3>
             </div>
             {!isOwner && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-semibold text-slate-500">
@@ -299,23 +299,23 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
                 type="text"
                 value={baseUrlInput}
                 onChange={(e) => setBaseUrlDraft(e.target.value)}
-                placeholder="https://cdn.example.com or http://localhost:7729"
-                className="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500"
+                placeholder={t('admin.media_base_ph')}
+                className="flex-1 min-w-[200px] rounded-xl border border-slate-900/15 dark:border-white/15 bg-slate-900/[0.03] dark:bg-white/[0.03] px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
               />
               <button
                 type="submit"
                 disabled={savingBaseUrl}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer disabled:opacity-50"
               >
                 {savingBaseUrl ? '...' : t('media.save_base_url')}
               </button>
             </form>
           ) : (
-            <div className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-xs font-mono text-slate-700 dark:text-zinc-300">
+            <div className="px-3 py-2 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] text-xs font-mono text-slate-700 dark:text-slate-300">
               {data?.effective_base_url || 'http://localhost:7729'}
             </div>
           )}
-          <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
             {t('media.active_origin')}: <span className="font-mono font-semibold">{data?.effective_base_url || '—'}</span>
           </p>
         </div>
@@ -338,7 +338,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
         className={`rounded-2xl border-2 border-dashed p-8 text-center transition ${
           dragOver
             ? 'border-rose-500 bg-rose-500/5'
-            : 'border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/60'
+            : 'border-slate-900/15 dark:border-white/15 tyyoj-glass/60'
         }`}
       >
         <input
@@ -359,14 +359,14 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
             <Upload className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-sm font-bold text-slate-900 dark:text-zinc-100">{t('media.drop_title')}</p>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{t('media.drop_subtitle')}</p>
+            <p className="text-sm font-bold text-slate-900 dark:text-white">{t('media.drop_title')}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('media.drop_subtitle')}</p>
           </div>
           <button
             type="button"
             disabled={hasActiveUploads}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>{hasActiveUploads ? t('media.uploading') : t('media.select_files')}</span>
@@ -383,9 +383,9 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
       />
 
       {/* 4. Uploaded Files Table with Relative & Absolute URLs */}
-      <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto shadow-xs">
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+      <div className="rounded-2xl tyyoj-glass overflow-x-auto shadow-xs">
+        <div className="px-4 py-3 border-b border-slate-900/10 dark:border-white/10 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
             {t('media.library_title')} ({files.length})
           </h3>
         </div>
@@ -395,7 +395,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
           <div className="py-10 text-center text-xs text-slate-400">{t('media.empty')}</div>
         ) : (
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800 font-semibold uppercase tracking-wider">
+            <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
               <tr>
                 <th className="py-3 px-4">{t('media.col_file')}</th>
                 <th className="py-3 px-4">{t('media.col_size')}</th>
@@ -404,28 +404,28 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
                 <th className="py-3 px-4 text-right">{t('media.col_actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
               {files.map((f) => (
                 <tr key={f.id} className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 align-top">
                   <td className="py-3 px-4">
                     <div className="flex items-start gap-3">
                       {renderPreview(f)}
                       <div className="space-y-1 min-w-0">
-                        <div className="font-bold text-slate-900 dark:text-zinc-100 truncate max-w-[220px]" title={f.original_filename}>
+                        <div className="font-bold text-slate-900 dark:text-white truncate max-w-[220px]" title={f.original_filename}>
                           {f.original_filename}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-500 bg-slate-100 dark:bg-zinc-950 px-1.5 py-0.5 rounded border border-slate-200 dark:border-zinc-800 break-all max-w-[240px]">
+                        <div className="text-[10px] font-mono text-slate-500 bg-slate-100 dark:bg-zinc-950 px-1.5 py-0.5 rounded border border-slate-900/10 dark:border-white/10 break-all max-w-[240px]">
                           {f.id}
                         </div>
                         <div className="text-[10px] font-mono text-slate-400">{f.content_type}</div>
                       </div>
                     </div>
                   </td>
-                  <td className="py-3 px-4 font-mono text-slate-700 dark:text-zinc-300 whitespace-nowrap">
+                  <td className="py-3 px-4 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
                     {formatBytes(f.file_size)}
                   </td>
                   <td className="py-3 px-4 whitespace-nowrap">
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200">{f.uploader_username}</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">{f.uploader_username}</span>
                     <div className="text-[10px] text-slate-400 mt-0.5">
                       {new Date(f.created_at).toLocaleString()}
                     </div>
@@ -435,13 +435,13 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
                       <span className="text-[10px] font-semibold uppercase text-slate-500 w-16 shrink-0">
                         {t('media.relative_url')}:
                       </span>
-                      <code className="flex-1 text-[11px] font-mono bg-slate-100 dark:bg-zinc-950 px-2 py-1 rounded border border-slate-200 dark:border-zinc-800 truncate max-w-[220px]">
+                      <code className="flex-1 text-[11px] font-mono bg-slate-100 dark:bg-zinc-950 px-2 py-1 rounded border border-slate-900/10 dark:border-white/10 truncate max-w-[220px]">
                         {f.relative_url}
                       </code>
                       <button
                         type="button"
                         onClick={() => handleCopy(`rel-${f.id}`, f.relative_url)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-[10px] font-semibold cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-[10px] font-semibold cursor-pointer shrink-0"
                         title={t('media.copy')}
                       >
                         {copiedKey === `rel-${f.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
@@ -452,13 +452,13 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
                       <span className="text-[10px] font-semibold uppercase text-slate-500 w-16 shrink-0">
                         {t('media.absolute_url')}:
                       </span>
-                      <code className="flex-1 text-[11px] font-mono bg-slate-100 dark:bg-zinc-950 px-2 py-1 rounded border border-slate-200 dark:border-zinc-800 truncate max-w-[220px]">
+                      <code className="flex-1 text-[11px] font-mono bg-slate-100 dark:bg-zinc-950 px-2 py-1 rounded border border-slate-900/10 dark:border-white/10 truncate max-w-[220px]">
                         {f.absolute_url}
                       </code>
                       <button
                         type="button"
                         onClick={() => handleCopy(`abs-${f.id}`, f.absolute_url)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-[10px] font-semibold cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-[10px] font-semibold cursor-pointer shrink-0"
                         title={t('media.copy')}
                       >
                         {copiedKey === `abs-${f.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
@@ -471,7 +471,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
                       href={f.relative_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200 transition"
+                      className="inline-flex items-center p-1.5 rounded-lg border border-slate-900/15 dark:border-white/15 text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200 transition"
                       title="Open"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />

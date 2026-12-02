@@ -1,6 +1,6 @@
 /**
- * @file Standalone sandboxed Live IDE view with custom stdin, compiler picker,
- * configurable limits, and real-time output metrics.
+ * @file Standalone sandboxed Live IDE workbench with Scenic Twilight Glass split panes,
+ * custom stdin, compiler picker, configurable limits, and real-time output metrics.
  */
 
 import React, { useState } from 'react';
@@ -166,12 +166,12 @@ export const LiveIdeView: React.FC = () => {
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || 'Failed to run code');
+        setErrorMsg(data.error || t('auth.invalid_request'));
       } else {
         setResult(data);
       }
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Network error occurred');
+      setErrorMsg(err instanceof Error ? err.message : t('auth.server_error'));
     } finally {
       setRunning(false);
     }
@@ -183,40 +183,40 @@ export const LiveIdeView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-zinc-800 pb-5">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-              <Terminal className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-zinc-100">{t('ide.title')}</h1>
-              <p className="text-sm text-slate-500 dark:text-zinc-400">{t('ide.subtitle')}</p>
-            </div>
+    <div className="space-y-6 py-4 sm:py-6">
+      {/* Frosted IDE Header Bar */}
+      <div className="rounded-2xl tyyoj-glass p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-pink-500/12 text-pink-600 dark:text-pink-300 border border-pink-500/25 shrink-0">
+            <Terminal className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+              {t('ide.title')}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">{t('ide.subtitle')}</p>
           </div>
         </div>
 
-        {/* Language selector & run button */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={language}
             onChange={(e) => handleLanguageChange(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3.5 py-2 text-sm font-semibold text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-rose-500"
+            className="tyyoj-select font-semibold"
           >
             <option value="CPP14">C++14 (GCC 14)</option>
             <option value="C11">C11 (GCC 14)</option>
             <option value="PAS">Free Pascal (.pas)</option>
             <option value="PP">Free Pascal (.pp)</option>
-            <option value="PY3">Python 3 (3.12)</option>
+            <option value="PY3">Python 3 (3.13)</option>
             <option value="JAVA">Java 21 (OpenJDK)</option>
           </select>
 
           <button
+            type="button"
             onClick={handleRun}
             disabled={running || !code.trim() || !token}
-            className="flex items-center gap-2 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold text-sm shadow-md shadow-rose-600/20 transition active:scale-[0.98] cursor-pointer"
+            className="tyyoj-btn-primary px-5"
           >
             <Play className={`w-4 h-4 ${running ? 'animate-spin' : ''}`} />
             <span>{running ? t('ide.running') : !token ? t('auth.signin') : t('ide.run')}</span>
@@ -225,38 +225,41 @@ export const LiveIdeView: React.FC = () => {
       </div>
 
       {!token && (
-        <div className="flex items-center gap-2 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-sm">
+        <div className="flex items-center gap-2 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs sm:text-sm">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{t('auth.signin')} to execute code with the isolated Live IDE container runner.</span>
+          <span>
+            {t('auth.signin')} {t('ide.signin_notice')}
+          </span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="flex items-center gap-2 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-400 text-sm">
+        <div className="flex items-center gap-2 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs sm:text-sm">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* Main Grid: Code Editor on Left, Stdin/Stdout on Right */}
+      {/* Main Split Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Editor Area (8 cols) */}
+        {/* Left: CodeMirror Editor & Resource Sliders */}
         <div className="lg:col-span-7 min-w-0 flex flex-col space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              {language} Source Code
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              {language} · {t('ide.source_label')}
             </span>
             <button
+              type="button"
               onClick={() => setCode(DEFAULT_CODE_TEMPLATES[language] || '')}
-              className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200 transition cursor-pointer"
-              title="Reset template"
+              className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
+              title={t('ide.reset')}
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
+              <span>{t('ide.reset')}</span>
             </button>
           </div>
 
-          <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+          <div className="rounded-2xl overflow-hidden tyyoj-glass">
             <CodeMirror
               value={code}
               height="520px"
@@ -266,11 +269,13 @@ export const LiveIdeView: React.FC = () => {
             />
           </div>
 
-          {/* Limits Controls */}
-          <div className="p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="p-4 rounded-2xl tyyoj-glass grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">
-                {t('ide.time_limit')}: <span className="text-rose-600 dark:text-rose-400 font-bold">{timeLimit}s</span>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                {t('ide.time_limit')}:{' '}
+                <span className="text-pink-600 dark:text-pink-300 font-bold tabular-nums-meta">
+                  {timeLimit}s
+                </span>
               </label>
               <input
                 type="range"
@@ -279,12 +284,15 @@ export const LiveIdeView: React.FC = () => {
                 step="0.5"
                 value={timeLimit}
                 onChange={(e) => setTimeLimit(parseFloat(e.target.value))}
-                className="w-full accent-rose-600"
+                className="w-full accent-pink-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 mb-1">
-                {t('ide.memory_limit')}: <span className="text-rose-600 dark:text-rose-400 font-bold">{memoryLimit} MB</span>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                {t('ide.memory_limit')}:{' '}
+                <span className="text-pink-600 dark:text-pink-300 font-bold tabular-nums-meta">
+                  {memoryLimit} MB
+                </span>
               </label>
               <input
                 type="range"
@@ -292,85 +300,85 @@ export const LiveIdeView: React.FC = () => {
                 max="512"
                 step="16"
                 value={memoryLimit}
-                onChange={(e) => setMemoryLimit(parseInt(e.target.value))}
-                className="w-full accent-rose-600"
+                onChange={(e) => setMemoryLimit(parseInt(e.target.value, 10))}
+                className="w-full accent-pink-500"
               />
             </div>
           </div>
         </div>
 
-        {/* Stdin & Stdout Panels (5 cols) */}
+        {/* Right: Stdin & Stdout Panels */}
         <div className="lg:col-span-5 min-w-0 flex flex-col space-y-4">
-          {/* Stdin */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 px-1">
               {t('ide.stdin')}
             </label>
             <textarea
               value={stdin}
               onChange={(e) => setStdin(e.target.value)}
-              rows={4}
-              placeholder="Provide standard input here..."
-              className="w-full rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 font-mono text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-rose-500 resize-y"
+              rows={5}
+              placeholder={t('ide.stdin_placeholder')}
+              className="w-full tyyoj-textarea font-mono text-sm resize-y rounded-2xl"
             />
           </div>
 
-          {/* Execution Result & Stdout */}
           <div className="flex-1 min-w-0 flex flex-col space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between px-1">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 {t('ide.stdout')}
               </label>
               {result && (
                 <button
+                  type="button"
                   onClick={handleCopyOutput}
-                  className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                  <span>{copied ? t('ide.copied') : t('ide.copy')}</span>
                 </button>
               )}
             </div>
 
             {result ? (
               <div className="space-y-3">
-                {/* Metrics header */}
-                <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-2">
+                <div className="p-3.5 rounded-2xl tyyoj-glass flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">{t('ide.verdict')}:</span>
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {t('ide.verdict')}:
+                    </span>
                     <VerdictBadge verdict={result.status} variant="pill" />
                   </div>
-                  <div className="flex items-center gap-4 text-xs font-mono text-slate-600 dark:text-zinc-300">
+                  <div className="flex items-center gap-4 text-xs font-mono tabular-nums-meta text-slate-600 dark:text-slate-300">
                     <span className="flex items-center gap-1" title={t('ide.runtime')}>
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <Clock className="w-3.5 h-3.5 text-sky-500" />
                       {result.time_used.toFixed(2)}s / {result.applied_time_limit}s
                     </span>
                     <span className="flex items-center gap-1" title={t('ide.memory')}>
-                      <Cpu className="w-3.5 h-3.5 text-slate-400" />
+                      <Cpu className="w-3.5 h-3.5 text-purple-500" />
                       {(result.memory_used / 1024).toFixed(1)}MB / {result.applied_memory_limit}MB
                     </span>
                   </div>
                 </div>
 
-                {/* Stdout display */}
-                <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 font-mono text-xs overflow-x-auto min-h-[140px] max-h-[220px]">
+                <div className="rounded-2xl tyyoj-glass p-3.5 font-mono text-xs overflow-x-auto min-h-[160px] max-h-[260px]">
                   {result.stdout ? (
-                    <pre className="text-slate-900 dark:text-zinc-100 whitespace-pre-wrap">{result.stdout}</pre>
+                    <pre className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap">{result.stdout}</pre>
                   ) : (
-                    <span className="text-slate-400 italic">(stdout empty)</span>
+                    <span className="text-slate-400 italic">{t('ide.stdout_empty')}</span>
                   )}
                 </div>
 
-                {/* Stderr display (if any) */}
                 {result.stderr && (
-                  <div className="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-3.5 font-mono text-xs overflow-x-auto max-h-[180px]">
-                    <div className="text-[11px] font-bold uppercase text-rose-500 mb-1">{t('ide.stderr')}</div>
-                    <pre className="text-rose-600 dark:text-rose-400 whitespace-pre-wrap">{result.stderr}</pre>
+                  <div className="rounded-2xl border border-rose-500/25 bg-rose-500/8 p-3.5 font-mono text-xs overflow-x-auto max-h-[200px]">
+                    <div className="text-[11px] font-bold uppercase text-rose-500 mb-1">
+                      {t('ide.stderr')}
+                    </div>
+                    <pre className="text-rose-700 dark:text-rose-300 whitespace-pre-wrap">{result.stderr}</pre>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="h-64 flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/50 text-slate-400 text-sm">
+              <div className="h-64 flex flex-col items-center justify-center rounded-2xl tyyoj-glass-subtle border-dashed text-slate-500 dark:text-slate-400 text-sm">
                 <Terminal className="w-8 h-8 mb-2 opacity-50" />
                 <span>{t('ide.empty_output')}</span>
               </div>

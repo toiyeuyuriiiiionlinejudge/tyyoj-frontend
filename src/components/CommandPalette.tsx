@@ -191,14 +191,14 @@ export const CommandPalette: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-label={t('palette.title')}
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-slate-950/50 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) setOpen(false);
       }}
     >
-      <div className="w-full max-w-xl rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-2xl overflow-hidden">
-        <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-slate-200 dark:border-zinc-800">
-          <Search className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" />
+      <div className="w-full max-w-xl rounded-2xl tyyoj-glass-modal overflow-hidden">
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-900/10 dark:border-white/10">
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -222,25 +222,25 @@ export const CommandPalette: React.FC = () => {
               }
             }}
             placeholder={t('palette.placeholder')}
-            className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none"
+            className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none"
           />
           <button
             type="button"
             onClick={() => setOpen(false)}
             aria-label={t('palette.close')}
-            className="p-1 rounded text-slate-400 hover:text-slate-700 dark:text-zinc-500 dark:hover:text-zinc-200 cursor-pointer"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="max-h-80 overflow-y-auto py-1.5 divide-y divide-slate-100 dark:divide-zinc-900">
+        <div className="max-h-80 overflow-y-auto py-1.5 divide-y divide-slate-900/5 dark:divide-white/5">
           {items.length === 0 ? (
-            <div className="px-4 py-8 text-center text-xs text-slate-500 dark:text-zinc-400">
+            <div className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
               {t('palette.noResults')}
             </div>
           ) : (
-            <ul role="listbox" className="px-1.5 space-y-0.5">
+            <ul role="listbox" className="px-2 space-y-0.5">
               {items.map((item, idx) => {
                 const selected = idx === safeActiveIndex;
                 return (
@@ -251,8 +251,8 @@ export const CommandPalette: React.FC = () => {
                       onClick={() => handleSelect(item)}
                       className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-sm cursor-pointer active:scale-[0.99] ${
                         selected
-                          ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-200'
-                          : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-900'
+                          ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-200'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8'
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
@@ -263,7 +263,7 @@ export const CommandPalette: React.FC = () => {
                         {typeof item.difficultyRating === 'number' && (
                           <DifficultyRatingBadge rating={item.difficultyRating} size="sm" />
                         )}
-                        <span className="text-[11px] font-mono text-slate-400 dark:text-zinc-500">
+                        <span className="text-[11px] font-mono tabular-nums-meta text-slate-400 dark:text-slate-400">
                           {item.subtitle || item.path}
                         </span>
                       </span>
@@ -275,7 +275,7 @@ export const CommandPalette: React.FC = () => {
           )}
         </div>
 
-        <div className="flex items-center justify-between px-3.5 py-2 border-t border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/60 text-[11px] text-slate-500 dark:text-zinc-400">
+        <div className="flex items-center justify-between px-4 py-2 border-t border-slate-900/10 dark:border-white/10 bg-slate-100/60 dark:bg-black/25 text-[11px] text-slate-500 dark:text-slate-400">
           <span>{t('palette.hint')}</span>
           <span className="font-mono">Esc</span>
         </div>
