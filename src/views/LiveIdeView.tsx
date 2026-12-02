@@ -1,231 +1,888 @@
 /**
- * @file Standalone sandboxed Live IDE workbench with Scenic Twilight Glass split panes,
- * custom stdin, compiler picker, configurable limits, and real-time output metrics.
+ * @file Full-viewport Scenic Twilight Glass Live IDE Workbench (`/liveide`):
+ * Multi-tab persisted scratchpads, resizable horizontal/vertical split panes,
+ * starter templates, file upload/download, Ctrl+' shortcut, multi-testcase batch
+ * runner (up to 10 cases), line-by-line diff viewer, and clickable compiler errors.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
+import { EditorState } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
+import { indentUnit } from '@codemirror/language';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
-import { Play, RotateCcw, Copy, Check, Clock, Cpu, Terminal, AlertCircle } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  Clock,
+  Columns2,
+  Copy,
+  Cpu,
+  Download,
+  FileCode2,
+  ListChecks,
+  Pencil,
+  Play,
+  Plus,
+  RotateCcw,
+  Rows2,
+  SlidersHorizontal,
+  Terminal,
+  Upload,
+  X,
+} from 'lucide-react';
 import { VerdictBadge } from '../components/VerdictBadge';
+import { LIVEIDE_HANDOFF_STORAGE_KEY } from '../components/MathMarkdown';
 import { useAuth } from '../context/useAuth';
-import { useTheme } from '../context/useTheme';
 import { useI18n } from '../context/useI18n';
+import { useTheme } from '../context/useTheme';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
+import {
+  DEFAULT_CODE_TEMPLATES,
+  IDE_LANGUAGE_OPTIONS,
+  QUICK_TEMPLATES,
+  computeLineDiff,
+  defaultFilenameForLanguage,
+  detectLanguageFromFilename,
+  parseDiagnosticLocations,
+} from '../utils/liveIdeUtils';
 
-const DEFAULT_CODE_TEMPLATES: Record<string, string> = {
-  CPP14: `#include <iostream>
-using namespace std;
+const WORKSPACE_STORAGE_KEY = 'tyyoj_liveide_workspace_v2';
+const MAX_TESTCASES = 10;
 
-int main() {
-    ios_base::sync_with_stdio(false);
-    cin.tie(NULL);
-    
-    long long a, b;
-    if (cin >> a >> b) {
-        cout << (a + b) << "\\n";
-    }
-    return 0;
+interface ScratchTab {
+  id: string;
+  name: string;
+  language: string;
+  code: string;
 }
-`,
-  C11: `#include <stdio.h>
 
-int main() {
-    long long a, b;
-    if (scanf("%lld %lld", &a, &b) == 2) {
-        printf("%lld\\n", a + b);
-    }
-    return 0;
+interface IdeTestCase {
+  id: string;
+  name: string;
+  input: string;
+  expected: string;
 }
-`,
-  PAS: `program Solution;
-var
-    a, b: int64;
-begin
-    if not eof then
-    begin
-        readln(a, b);
-        writeln(a + b);
-    end;
-end.
-`,
-  PP: `program Solution;
-var
-    a, b: int64;
-begin
-    if not eof then
-    begin
-        readln(a, b);
-        writeln(a + b);
-    end;
-end.
-`,
-  PY3: `import sys
 
-def main():
-    lines = sys.stdin.read().split()
-    if len(lines) >= 2:
-        a = int(lines[0])
-        b = int(lines[1])
-        print(a + b)
-
-if __name__ == "__main__":
-    main()
-`,
-  JAVA: `import java.util.Scanner;
-
-public class Main {
-    public static void main(String[] args) {
-        Scanner sc = new Scanner(System.in);
-        if (sc.hasNextLong()) {
-            long a = sc.nextLong();
-            long b = sc.nextLong();
-            System.out.println(a + b);
-        }
-    }
+interface CaseExecutionResult {
+  status: string;
+  stdout: string;
+  stderr: string;
+  compile_output: string;
+  time_ms: number;
+  memory_kb: number;
+  exit_code: number;
+  applied_time_limit: number;
+  applied_memory_limit: number;
+  matched?: boolean;
 }
-`,
+
+interface IdeSettingsState {
+  fontSize: number;
+  tabWidth: 2 | 4;
+  wordWrap: boolean;
+  timeLimit: number;
+  memoryLimit: number;
+  splitDirection: 'horizontal' | 'vertical';
+  splitPct: number;
+}
+
+interface PersistedWorkspace {
+  tabs: ScratchTab[];
+  activeTabId: string;
+  testcases: IdeTestCase[];
+  activeTestId: string;
+  settings: IdeSettingsState;
+}
+
+const DEFAULT_SETTINGS: IdeSettingsState = {
+  fontSize: 14,
+  tabWidth: 4,
+  wordWrap: false,
+  timeLimit: 2.0,
+  memoryLimit: 256,
+  splitDirection: 'horizontal',
+  splitPct: 54,
 };
+
+function createInitialWorkspace(preferredLang: string): PersistedWorkspace {
+  const safeLang = DEFAULT_CODE_TEMPLATES[preferredLang] ? preferredLang : 'CPP14';
+  const defaultTab: ScratchTab = {
+    id: 'tab-1',
+    name: defaultFilenameForLanguage(safeLang),
+    language: safeLang,
+    code: DEFAULT_CODE_TEMPLATES[safeLang],
+  };
+  const defaultTest: IdeTestCase = {
+    id: 'tc-1',
+    name: 'Test 1',
+    input: '12 30',
+    expected: '42',
+  };
+
+  let base: PersistedWorkspace = {
+    tabs: [defaultTab],
+    activeTabId: defaultTab.id,
+    testcases: [defaultTest],
+    activeTestId: defaultTest.id,
+    settings: DEFAULT_SETTINGS,
+  };
+
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(WORKSPACE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PersistedWorkspace>;
+        if (Array.isArray(parsed.tabs) && parsed.tabs.length > 0) {
+          base.tabs = parsed.tabs.slice(0, 12);
+          base.activeTabId =
+            parsed.activeTabId && base.tabs.some((tb) => tb.id === parsed.activeTabId)
+              ? parsed.activeTabId
+              : base.tabs[0].id;
+        }
+        if (Array.isArray(parsed.testcases) && parsed.testcases.length > 0) {
+          base.testcases = parsed.testcases.slice(0, MAX_TESTCASES);
+          base.activeTestId =
+            parsed.activeTestId && base.testcases.some((tc) => tc.id === parsed.activeTestId)
+              ? parsed.activeTestId
+              : base.testcases[0].id;
+        }
+        if (parsed.settings && typeof parsed.settings === 'object') {
+          base.settings = {
+            ...DEFAULT_SETTINGS,
+            ...parsed.settings,
+            fontSize: Math.max(12, Math.min(20, Number(parsed.settings.fontSize) || 14)),
+            tabWidth: parsed.settings.tabWidth === 2 ? 2 : 4,
+            timeLimit: Math.max(0.5, Math.min(5.0, Number(parsed.settings.timeLimit) || 2.0)),
+            memoryLimit: Math.max(16, Math.min(512, Number(parsed.settings.memoryLimit) || 256)),
+            splitDirection:
+              parsed.settings.splitDirection === 'vertical' ? 'vertical' : 'horizontal',
+            splitPct: Math.max(28, Math.min(72, Number(parsed.settings.splitPct) || 54)),
+          };
+        }
+      }
+
+      const handoffRaw = localStorage.getItem(LIVEIDE_HANDOFF_STORAGE_KEY);
+      if (handoffRaw) {
+        const handoff = JSON.parse(handoffRaw) as {
+          input?: string;
+          expected?: string;
+          problem_code?: string;
+          language?: string;
+        };
+        localStorage.removeItem(LIVEIDE_HANDOFF_STORAGE_KEY);
+        const tcId = `tc-sample-${Date.now()}`;
+        const importedCase: IdeTestCase = {
+          id: tcId,
+          name: handoff.problem_code ? `${handoff.problem_code}` : 'Sample',
+          input: typeof handoff.input === 'string' ? handoff.input : '',
+          expected: typeof handoff.expected === 'string' ? handoff.expected : '',
+        };
+        const withoutOldDup = base.testcases.slice(0, MAX_TESTCASES - 1);
+        base = {
+          ...base,
+          testcases: [importedCase, ...withoutOldDup],
+          activeTestId: tcId,
+        };
+        if (handoff.language && DEFAULT_CODE_TEMPLATES[handoff.language.toUpperCase()]) {
+          const targetLang = handoff.language.toUpperCase();
+          const curIdx = base.tabs.findIndex((tb) => tb.id === base.activeTabId);
+          if (curIdx >= 0 && DEFAULT_CODE_TEMPLATES[base.tabs[curIdx].language] === base.tabs[curIdx].code) {
+            base.tabs[curIdx] = {
+              ...base.tabs[curIdx],
+              language: targetLang,
+              name: defaultFilenameForLanguage(targetLang),
+              code: DEFAULT_CODE_TEMPLATES[targetLang],
+            };
+          }
+        }
+      }
+    } catch {
+      // ignore corrupted localStorage state
+    }
+  }
+
+  return base;
+}
 
 export const LiveIdeView: React.FC = () => {
   const { token, user } = useAuth();
   const { resolvedTheme } = useTheme();
   const { t } = useI18n();
 
-  const preferredLang =
-    user?.default_language && DEFAULT_CODE_TEMPLATES[user.default_language]
-      ? user.default_language
-      : 'CPP14';
-  const [selectedLang, setSelectedLang] = useState<string | null>(null);
-  const [customCode, setCustomCode] = useState<string | null>(null);
-  const language = selectedLang ?? preferredLang;
-  const code = customCode ?? (DEFAULT_CODE_TEMPLATES[language] || DEFAULT_CODE_TEMPLATES.CPP14);
-  const setCode = (next: string) => setCustomCode(next);
-  const [stdin, setStdin] = useState<string>('12 30');
-  const [timeLimit, setTimeLimit] = useState<number>(2.0);
-  const [memoryLimit, setMemoryLimit] = useState<number>(256);
+  const initialState = useMemo(() => {
+    const pref =
+      user?.default_language && DEFAULT_CODE_TEMPLATES[user.default_language]
+        ? user.default_language
+        : 'CPP14';
+    return createInitialWorkspace(pref);
+  }, [user?.default_language]);
 
-  const [running, setRunning] = useState<boolean>(false);
+  const [tabs, setTabs] = useState<ScratchTab[]>(() => initialState.tabs);
+  const [activeTabId, setActiveTabId] = useState<string>(() => initialState.activeTabId);
+  const [testcases, setTestcases] = useState<IdeTestCase[]>(() => initialState.testcases);
+  const [activeTestId, setActiveTestId] = useState<string>(() => initialState.activeTestId);
+  const [settings, setSettings] = useState<IdeSettingsState>(() => initialState.settings);
+
+  const [renamingTabId, setRenamingTabId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState<string>('');
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [consoleTab, setConsoleTab] = useState<'output' | 'diff' | 'stderr'>('output');
+
+  const [resultsByTestId, setResultsByTestId] = useState<Record<string, CaseExecutionResult>>({});
+  const [runningMode, setRunningMode] = useState<'single' | 'all' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [result, setResult] = useState<{
-    status: string;
-    stdout: string;
-    stderr: string;
-    time_used: number;
-    memory_used: number;
-    applied_time_limit: number;
-    applied_memory_limit: number;
-  } | null>(null);
+  const [draggingSplit, setDraggingSplit] = useState(false);
+
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const fileUploadRef = useRef<HTMLInputElement | null>(null);
+  const templatesRef = useRef<HTMLDivElement | null>(null);
+  const settingsRef = useRef<HTMLDivElement | null>(null);
+  const editorViewRef = useRef<EditorView | null>(null);
 
   const { isCopied, copy } = useCopyToClipboard(2000);
-  const copied = isCopied('stdout');
+  const copiedStdout = isCopied('ide-stdout');
+
+  const activeTab = useMemo(
+    () => tabs.find((tb) => tb.id === activeTabId) || tabs[0],
+    [tabs, activeTabId],
+  );
+  const activeTest = useMemo(
+    () => testcases.find((tc) => tc.id === activeTestId) || testcases[0],
+    [testcases, activeTestId],
+  );
+  const activeResult = activeTest ? resultsByTestId[activeTest.id] ?? null : null;
+
+  // Persist workspace automatically
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        WORKSPACE_STORAGE_KEY,
+        JSON.stringify({ tabs, activeTabId, testcases, activeTestId, settings }),
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [tabs, activeTabId, testcases, activeTestId, settings]);
+
+  // Close popovers on outside pointer click
+  useEffect(() => {
+    const onDown = (ev: MouseEvent) => {
+      const target = ev.target as Node;
+      if (templatesRef.current && !templatesRef.current.contains(target)) {
+        setTemplatesOpen(false);
+      }
+      if (settingsRef.current && !settingsRef.current.contains(target)) {
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, []);
+
+  // Resizable split drag listener
+  useEffect(() => {
+    if (!draggingSplit) return;
+    const onMove = (ev: MouseEvent) => {
+      const box = splitContainerRef.current;
+      if (!box) return;
+      const rect = box.getBoundingClientRect();
+      if (settings.splitDirection === 'horizontal') {
+        if (rect.width <= 0) return;
+        const pct = ((ev.clientX - rect.left) / rect.width) * 100;
+        setSettings((prev) => ({
+          ...prev,
+          splitPct: Math.max(28, Math.min(72, Math.round(pct))),
+        }));
+      } else {
+        if (rect.height <= 0) return;
+        const pct = ((ev.clientY - rect.top) / rect.height) * 100;
+        setSettings((prev) => ({
+          ...prev,
+          splitPct: Math.max(28, Math.min(72, Math.round(pct))),
+        }));
+      }
+    };
+    const onUp = () => setDraggingSplit(false);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [draggingSplit, settings.splitDirection]);
+
+  const updateActiveTab = useCallback(
+    (updater: (prev: ScratchTab) => ScratchTab) => {
+      setTabs((prev) => prev.map((tb) => (tb.id === activeTab.id ? updater(tb) : tb)));
+    },
+    [activeTab.id],
+  );
 
   const handleLanguageChange = (newLang: string) => {
-    setSelectedLang(newLang);
-    if (customCode === null || Object.values(DEFAULT_CODE_TEMPLATES).includes(customCode)) {
-      setCustomCode(DEFAULT_CODE_TEMPLATES[newLang] || '');
+    updateActiveTab((prev) => {
+      const isUntouchedDefault = Object.values(DEFAULT_CODE_TEMPLATES).includes(prev.code);
+      const isDefaultName = /^main\.(cpp|c|py|pas|pp)|Main\.java$/i.test(prev.name);
+      return {
+        ...prev,
+        language: newLang,
+        name: isDefaultName ? defaultFilenameForLanguage(newLang) : prev.name,
+        code: isUntouchedDefault ? DEFAULT_CODE_TEMPLATES[newLang] || prev.code : prev.code,
+      };
+    });
+  };
+
+  const handleCreateTab = () => {
+    const nextNum = tabs.length + 1;
+    const newId = `tab-${Date.now()}`;
+    const lang = activeTab.language;
+    const ext =
+      IDE_LANGUAGE_OPTIONS.find((o) => o.value === lang)?.ext || 'cpp';
+    const newTab: ScratchTab = {
+      id: newId,
+      name: `scratch${nextNum}.${ext}`,
+      language: lang,
+      code: DEFAULT_CODE_TEMPLATES[lang] || '',
+    };
+    setTabs((prev) => [...prev, newTab]);
+    setActiveTabId(newId);
+  };
+
+  const handleCloseTab = (tabId: string) => {
+    if (tabs.length <= 1) return;
+    const idx = tabs.findIndex((tb) => tb.id === tabId);
+    const nextTabs = tabs.filter((tb) => tb.id !== tabId);
+    setTabs(nextTabs);
+    if (activeTabId === tabId) {
+      const fallback = nextTabs[Math.max(0, idx - 1)] || nextTabs[0];
+      setActiveTabId(fallback.id);
     }
   };
 
-  const getLanguageExtension = () => {
-    if (language.startsWith('CPP') || language.startsWith('C')) {
-      return [cpp()];
+  const commitRename = (tabId: string) => {
+    const trimmed = renameDraft.trim();
+    if (trimmed) {
+      setTabs((prev) => prev.map((tb) => (tb.id === tabId ? { ...tb, name: trimmed } : tb)));
     }
-    if (language.startsWith('PY')) {
-      return [python()];
-    }
-    return [];
+    setRenamingTabId(null);
   };
 
-  const handleRun = async () => {
-    if (!code.trim()) return;
-    setRunning(true);
+  const handleUploadSource = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return;
+      const detectedLang = detectLanguageFromFilename(file.name) || activeTab.language;
+      updateActiveTab((prev) => ({
+        ...prev,
+        name: file.name,
+        language: detectedLang,
+        code: reader.result as string,
+      }));
+    };
+    reader.readAsText(file);
+  };
+
+  const handleDownloadSource = () => {
+    const blob = new Blob([activeTab.code], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = activeTab.name || defaultFilenameForLanguage(activeTab.language);
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleRunActiveTest = useCallback(async () => {
+    if (!activeTab?.code.trim() || !token || !activeTest) return;
+    setRunningMode('single');
     setErrorMsg(null);
 
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
       const res = await fetch('/api/v2/ide/run', {
         method: 'POST',
-        headers,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
-          language,
-          code,
-          input: stdin,
-          time_limit: Number(timeLimit),
-          memory_limit: Number(memoryLimit),
+          language: activeTab.language,
+          code: activeTab.code,
+          input: activeTest.input,
+          time_limit: settings.timeLimit,
+          memory_limit: settings.memoryLimit,
         }),
       });
-
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || t('auth.invalid_request'));
+        return;
+      }
+
+      const timeMs =
+        typeof data.time_ms === 'number'
+          ? data.time_ms
+          : Math.round((Number(data.time_used) || 0) * 1000);
+      const memoryKb =
+        typeof data.memory_kb === 'number'
+          ? data.memory_kb
+          : Number(data.memory_used) || 0;
+      const stdout = String(data.stdout ?? '');
+      const diffCheck =
+        activeTest.expected.trim().length > 0
+          ? computeLineDiff(activeTest.expected, stdout).exactMatch
+          : undefined;
+
+      const entry: CaseExecutionResult = {
+        status: String(data.status || 'OK'),
+        stdout,
+        stderr: String(data.stderr ?? ''),
+        compile_output: String(data.compile_output ?? ''),
+        time_ms: timeMs,
+        memory_kb: memoryKb,
+        exit_code: typeof data.exit_code === 'number' ? data.exit_code : 0,
+        applied_time_limit: Number(data.applied_time_limit) || settings.timeLimit,
+        applied_memory_limit: Number(data.applied_memory_limit) || settings.memoryLimit,
+        matched: diffCheck,
+      };
+
+      setResultsByTestId((prev) => ({ ...prev, [activeTest.id]: entry }));
+      if (entry.status === 'CE' || (entry.status !== 'OK' && (entry.stderr || entry.compile_output))) {
+        setConsoleTab('stderr');
+      } else if (diffCheck === false) {
+        setConsoleTab('diff');
       } else {
-        setResult(data);
+        setConsoleTab('output');
       }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : t('auth.server_error'));
     } finally {
-      setRunning(false);
+      setRunningMode(null);
+    }
+  }, [activeTab, activeTest, settings.memoryLimit, settings.timeLimit, t, token]);
+
+  const handleRunAllTests = useCallback(async () => {
+    if (!activeTab?.code.trim() || !token || testcases.length === 0) return;
+    setRunningMode('all');
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch('/api/v2/ide/run', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          language: activeTab.language,
+          code: activeTab.code,
+          time_limit: settings.timeLimit,
+          memory_limit: settings.memoryLimit,
+          tests: testcases.map((tc) => ({
+            id: tc.id,
+            input: tc.input,
+            expected: tc.expected.length > 0 ? tc.expected : undefined,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || t('auth.invalid_request'));
+        return;
+      }
+
+      if (Array.isArray(data.results)) {
+        const nextMap: Record<string, CaseExecutionResult> = {};
+        data.results.forEach((item: Record<string, unknown>, idx: number) => {
+          const tc = testcases[idx];
+          const tcId = String(item.id || tc?.id || `tc-${idx}`);
+          nextMap[tcId] = {
+            status: String(item.status || 'OK'),
+            stdout: String(item.stdout ?? ''),
+            stderr: String(item.stderr ?? ''),
+            compile_output: String(item.compile_output ?? data.compile_output ?? ''),
+            time_ms: Number(item.time_ms ?? Math.round((Number(item.time_used) || 0) * 1000)),
+            memory_kb: Number(item.memory_kb ?? item.memory_used ?? 0),
+            exit_code: typeof item.exit_code === 'number' ? item.exit_code : 0,
+            applied_time_limit: Number(data.applied_time_limit) || settings.timeLimit,
+            applied_memory_limit: Number(data.applied_memory_limit) || settings.memoryLimit,
+            matched: typeof item.matched === 'boolean' ? item.matched : undefined,
+          };
+        });
+        setResultsByTestId((prev) => ({ ...prev, ...nextMap }));
+        if (data.status === 'CE') {
+          setConsoleTab('stderr');
+        }
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : t('auth.server_error'));
+    } finally {
+      setRunningMode(null);
+    }
+  }, [activeTab, settings.memoryLimit, settings.timeLimit, t, testcases, token]);
+
+  // Global Ctrl+' shortcut & CodeMirror keymap custom event bridge
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "'") {
+        e.preventDefault();
+        void handleRunActiveTest();
+      }
+    };
+    const onIdeShortcut = () => {
+      void handleRunActiveTest();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('tyyoj:liveide-run-active', onIdeShortcut);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('tyyoj:liveide-run-active', onIdeShortcut);
+    };
+  }, [handleRunActiveTest]);
+
+  const jumpToLine = (lineNum: number, colNum?: number) => {
+    const view = editorViewRef.current;
+    if (!view) return;
+    const clampedLine = Math.max(1, Math.min(lineNum, view.state.doc.lines));
+    const lineInfo = view.state.doc.line(clampedLine);
+    const colOffset = colNum ? Math.min(Math.max(0, colNum - 1), lineInfo.length) : 0;
+    const anchor = lineInfo.from + colOffset;
+    view.dispatch({
+      selection: { anchor },
+      effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
+    });
+    view.focus();
+  };
+
+  const editorExtensions = useMemo(() => {
+    const exts = [];
+    if (activeTab.language.startsWith('CPP') || activeTab.language.startsWith('C')) {
+      exts.push(cpp());
+    } else if (activeTab.language.startsWith('PY')) {
+      exts.push(python());
+    }
+    exts.push(EditorState.tabSize.of(settings.tabWidth));
+    exts.push(indentUnit.of(' '.repeat(settings.tabWidth)));
+    if (settings.wordWrap) {
+      exts.push(EditorView.lineWrapping);
+    }
+    exts.push(
+      EditorView.theme({
+        '&': { fontSize: `${settings.fontSize}px`, height: '100%' },
+        '.cm-scroller': { overflow: 'auto', fontFamily: '"JetBrains Mono", monospace' },
+      }),
+    );
+    exts.push(
+      keymap.of([
+        {
+          key: "Ctrl-'",
+          mac: "Cmd-'",
+          run: () => {
+            window.dispatchEvent(new CustomEvent('tyyoj:liveide-run-active'));
+            return true;
+          },
+        },
+      ]),
+    );
+    return exts;
+  }, [activeTab.language, settings.fontSize, settings.tabWidth, settings.wordWrap]);
+
+  const stderrCombined = useMemo(() => {
+    if (!activeResult) return '';
+    return [activeResult.compile_output, activeResult.stderr]
+      .filter((s) => Boolean(s && s.trim()))
+      .join('\n')
+      .trim();
+  }, [activeResult]);
+
+  const diagnosticLocations = useMemo(
+    () => parseDiagnosticLocations(stderrCombined),
+    [stderrCombined],
+  );
+
+  const diffComputation = useMemo(() => {
+    if (!activeTest || !activeResult || !activeTest.expected.trim()) return null;
+    return computeLineDiff(activeTest.expected, activeResult.stdout);
+  }, [activeResult, activeTest]);
+
+  const addTestCase = () => {
+    if (testcases.length >= MAX_TESTCASES) return;
+    const id = `tc-${Date.now()}`;
+    const idx = testcases.length + 1;
+    setTestcases((prev) => [
+      ...prev,
+      { id, name: `${t('ide.test_prefix')} ${idx}`, input: '', expected: '' },
+    ]);
+    setActiveTestId(id);
+  };
+
+  const removeTestCase = (tcId: string) => {
+    if (testcases.length <= 1) return;
+    const next = testcases.filter((tc) => tc.id !== tcId);
+    setTestcases(next);
+    if (activeTestId === tcId) {
+      setActiveTestId(next[0].id);
     }
   };
 
-  const handleCopyOutput = () => {
-    if (!result?.stdout) return;
-    void copy(result.stdout, 'stdout');
-  };
+  const isHorizontal = settings.splitDirection === 'horizontal';
 
   return (
-    <div className="space-y-6 py-4 sm:py-6">
-      {/* Frosted IDE Header Bar */}
-      <div className="rounded-2xl tyyoj-glass p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-pink-500/12 text-pink-600 dark:text-pink-300 border border-pink-500/25 shrink-0">
-            <Terminal className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-              {t('ide.title')}
+    <div className="w-full max-w-[1680px] mx-auto px-2.5 sm:px-4 py-2.5 lg:h-[calc(100dvh-3.5rem)] min-h-[calc(100dvh-3.5rem)] flex flex-col gap-2.5 min-w-0">
+      {/* Slim Command Studio Header */}
+      <div className="tyyoj-glass rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 min-w-0 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div className="inline-flex items-center gap-2 pr-2 border-r border-slate-300/70 dark:border-white/10">
+            <div className="p-1.5 rounded-lg bg-pink-500/15 text-pink-600 dark:text-pink-300">
+              <Terminal className="w-4 h-4" />
+            </div>
+            <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white whitespace-nowrap">
+              {t('nav.liveide')}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">{t('ide.subtitle')}</p>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
           <select
-            value={language}
+            value={activeTab.language}
             onChange={(e) => handleLanguageChange(e.target.value)}
-            className="tyyoj-select font-semibold"
+            aria-label={t('ide.language')}
+            className="tyyoj-select h-8 min-h-[32px] py-0 text-xs font-semibold"
           >
-            <option value="CPP14">C++14 (GCC 14)</option>
-            <option value="C11">C11 (GCC 14)</option>
-            <option value="PAS">Free Pascal (.pas)</option>
-            <option value="PP">Free Pascal (.pp)</option>
-            <option value="PY3">Python 3 (3.13)</option>
-            <option value="JAVA">Java 21 (OpenJDK)</option>
+            {IDE_LANGUAGE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
+
+          {/* Templates Dropdown */}
+          <div ref={templatesRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setTemplatesOpen((v) => !v);
+                setSettingsOpen(false);
+              }}
+              className="tyyoj-btn-secondary h-8 min-h-[32px] px-2.5 py-0 text-xs"
+            >
+              <FileCode2 className="w-3.5 h-3.5 text-pink-500" />
+              <span className="hidden sm:inline">{t('ide.templates')}</span>
+              <ChevronDown className="w-3 h-3 opacity-70" />
+            </button>
+            {templatesOpen && (
+              <div className="absolute left-0 mt-1.5 w-60 rounded-xl tyyoj-glass-modal p-1.5 z-50 space-y-0.5">
+                {QUICK_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      updateActiveTab((prev) => ({
+                        ...prev,
+                        language: tpl.language,
+                        name: tpl.defaultFilename,
+                        code: tpl.code,
+                      }));
+                      setTemplatesOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-pink-500/12 hover:text-pink-700 dark:hover:text-pink-300 transition cursor-pointer flex items-center justify-between gap-2"
+                  >
+                    <span className="truncate">{t(tpl.labelKey)}</span>
+                    <span className="font-mono text-[10px] opacity-60">{tpl.language}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <input
+            ref={fileUploadRef}
+            type="file"
+            accept=".cpp,.cc,.cxx,.c,.py,.java,.pas,.pp,.txt"
+            className="hidden"
+            onChange={(e) => {
+              handleUploadSource(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileUploadRef.current?.click()}
+            title={t('ide.upload_file')}
+            aria-label={t('ide.upload_file')}
+            className="tyyoj-btn-secondary h-8 min-h-[32px] px-2.5 py-0 text-xs"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">{t('ide.upload_file')}</span>
+          </button>
 
           <button
             type="button"
-            onClick={handleRun}
-            disabled={running || !code.trim() || !token}
-            className="tyyoj-btn-primary px-5"
+            onClick={handleDownloadSource}
+            title={t('ide.download_file')}
+            aria-label={t('ide.download_file')}
+            className="tyyoj-btn-secondary h-8 min-h-[32px] px-2.5 py-0 text-xs"
           >
-            <Play className={`w-4 h-4 ${running ? 'animate-spin' : ''}`} />
-            <span>{running ? t('ide.running') : !token ? t('auth.signin') : t('ide.run')}</span>
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">{t('ide.download_file')}</span>
+          </button>
+        </div>
+
+        {/* Right Controls: Editor Settings, Split Toggle, Run Buttons */}
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div ref={settingsRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsOpen((v) => !v);
+                setTemplatesOpen(false);
+              }}
+              title={t('ide.editor_settings')}
+              aria-label={t('ide.editor_settings')}
+              className="tyyoj-btn-secondary h-8 min-h-[32px] px-2.5 py-0 text-xs"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">{t('ide.editor_settings')}</span>
+            </button>
+            {settingsOpen && (
+              <div className="absolute right-0 mt-1.5 w-72 rounded-xl tyyoj-glass-modal p-4 z-50 space-y-3 text-xs">
+                <div>
+                  <div className="flex justify-between font-semibold mb-1">
+                    <span>{t('ide.font_size')}</span>
+                    <span className="font-mono text-pink-600 dark:text-pink-300">{settings.fontSize}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={12}
+                    max={20}
+                    step={1}
+                    value={settings.fontSize}
+                    onChange={(e) =>
+                      setSettings((prev) => ({ ...prev, fontSize: Number(e.target.value) }))
+                    }
+                    className="w-full accent-pink-500"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{t('ide.tab_width')}</span>
+                  <div className="inline-flex rounded-lg p-0.5 bg-slate-900/5 dark:bg-white/10">
+                    {([2, 4] as const).map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => setSettings((prev) => ({ ...prev, tabWidth: w }))}
+                        className={`px-2.5 py-0.5 rounded-md font-mono font-bold cursor-pointer ${
+                          settings.tabWidth === w
+                            ? 'bg-pink-600 text-white dark:bg-pink-400 dark:text-[#070b14]'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {w}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="font-semibold">{t('ide.word_wrap')}</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.wordWrap}
+                    onChange={(e) =>
+                      setSettings((prev) => ({ ...prev, wordWrap: e.target.checked }))
+                    }
+                    className="accent-pink-500 w-4 h-4 rounded"
+                  />
+                </label>
+
+                <div className="pt-2 border-t border-slate-900/10 dark:border-white/10 space-y-2.5">
+                  <div>
+                    <div className="flex justify-between font-semibold mb-1">
+                      <span>{t('ide.time_limit')}</span>
+                      <span className="font-mono text-pink-600 dark:text-pink-300">{settings.timeLimit}s</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={5.0}
+                      step={0.5}
+                      value={settings.timeLimit}
+                      onChange={(e) =>
+                        setSettings((prev) => ({ ...prev, timeLimit: Number(e.target.value) }))
+                      }
+                      className="w-full accent-pink-500"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between font-semibold mb-1">
+                      <span>{t('ide.memory_limit')}</span>
+                      <span className="font-mono text-pink-600 dark:text-pink-300">{settings.memoryLimit} MB</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={16}
+                      max={512}
+                      step={16}
+                      value={settings.memoryLimit}
+                      onChange={(e) =>
+                        setSettings((prev) => ({ ...prev, memoryLimit: Number(e.target.value) }))
+                      }
+                      className="w-full accent-pink-500"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setSettings((prev) => ({
+                ...prev,
+                splitDirection: prev.splitDirection === 'horizontal' ? 'vertical' : 'horizontal',
+              }))
+            }
+            title={isHorizontal ? t('ide.split_vertical') : t('ide.split_horizontal')}
+            aria-label={isHorizontal ? t('ide.split_vertical') : t('ide.split_horizontal')}
+            className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/65 dark:bg-white/8 border border-slate-300/80 dark:border-white/12 text-slate-700 dark:text-slate-200 hover:border-pink-400 transition cursor-pointer"
+          >
+            {isHorizontal ? <Rows2 className="w-4 h-4" /> : <Columns2 className="w-4 h-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleRunAllTests()}
+            disabled={runningMode !== null || !activeTab.code.trim() || !token}
+            className="tyyoj-btn-secondary h-8 min-h-[32px] px-3 py-0 text-xs font-semibold"
+          >
+            <ListChecks className={`w-3.5 h-3.5 ${runningMode === 'all' ? 'animate-spin' : 'text-pink-500'}`} />
+            <span>{runningMode === 'all' ? t('ide.running') : t('ide.run_all_tests')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleRunActiveTest()}
+            disabled={runningMode !== null || !activeTab.code.trim() || !token}
+            className="tyyoj-btn-primary h-8 min-h-[32px] px-3.5 py-0 text-xs"
+          >
+            <Play className={`w-3.5 h-3.5 ${runningMode === 'single' ? 'animate-spin' : ''}`} />
+            <span>
+              {runningMode === 'single'
+                ? t('ide.running')
+                : !token
+                  ? t('auth.signin')
+                  : t('ide.run_shortcut')}
+            </span>
           </button>
         </div>
       </div>
 
       {!token && (
-        <div className="flex items-center gap-2 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs sm:text-sm">
+        <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs shrink-0">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>
             {t('auth.signin')} {t('ide.signin_notice')}
@@ -234,157 +891,427 @@ export const LiveIdeView: React.FC = () => {
       )}
 
       {errorMsg && (
-        <div className="flex items-center gap-2 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs sm:text-sm">
+        <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-500/12 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs shrink-0">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* Main Split Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: CodeMirror Editor & Resource Sliders */}
-        <div className="lg:col-span-7 min-w-0 flex flex-col space-y-4">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              {language} · {t('ide.source_label')}
-            </span>
+      {/* Resizable Studio Workbench */}
+      <div
+        ref={splitContainerRef}
+        className={`flex-1 min-h-0 flex flex-col ${isHorizontal ? 'lg:flex-row' : ''} gap-2.5 lg:gap-0 min-w-0`}
+      >
+        {/* Editor Pane (Left or Top) */}
+        <section
+          className="tyyoj-glass rounded-2xl overflow-hidden flex flex-col min-w-0 min-h-[360px] lg:min-h-0"
+          style={{ flexBasis: `${settings.splitPct}%`, flexGrow: 0, flexShrink: 0 }}
+        >
+          {/* Multi-Tab Scratchpad Bar */}
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-900/[0.03] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10 shrink-0">
+            <div className="flex items-center gap-1 overflow-x-auto min-w-0 py-0.5">
+              {tabs.map((tb) => {
+                const isActive = tb.id === activeTab.id;
+                return (
+                  <div
+                    key={tb.id}
+                    className={`group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono border transition shrink-0 ${
+                      isActive
+                        ? 'bg-pink-500/14 dark:bg-pink-400/16 text-pink-700 dark:text-pink-200 border-pink-500/30 font-semibold'
+                        : 'bg-transparent border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-900/5 dark:hover:bg-white/8'
+                    }`}
+                  >
+                    {renamingTabId === tb.id ? (
+                      <input
+                        type="text"
+                        autoFocus
+                        value={renameDraft}
+                        onChange={(e) => setRenameDraft(e.target.value)}
+                        onBlur={() => commitRename(tb.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') commitRename(tb.id);
+                          if (e.key === 'Escape') setRenamingTabId(null);
+                        }}
+                        className="w-28 bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded text-xs font-mono border border-pink-400 focus:outline-none"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTabId(tb.id)}
+                        onDoubleClick={() => {
+                          setRenamingTabId(tb.id);
+                          setRenameDraft(tb.name);
+                        }}
+                        className="cursor-pointer truncate max-w-[140px]"
+                      >
+                        {tb.name}
+                      </button>
+                    )}
+
+                    {renamingTabId !== tb.id && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRenamingTabId(tb.id);
+                          setRenameDraft(tb.name);
+                        }}
+                        title={t('ide.rename_tab')}
+                        aria-label={t('ide.rename_tab')}
+                        className="opacity-60 hover:opacity-100 cursor-pointer"
+                      >
+                        <Pencil className="w-2.5 h-2.5" />
+                      </button>
+                    )}
+
+                    {tabs.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleCloseTab(tb.id)}
+                        title={t('ide.close_tab')}
+                        aria-label={t('ide.close_tab')}
+                        className="opacity-60 hover:opacity-100 hover:text-rose-500 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={handleCreateTab}
+                title={t('ide.new_tab')}
+                aria-label={t('ide.new_tab')}
+                className="inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-500 hover:text-pink-600 dark:hover:text-pink-300 hover:bg-slate-900/5 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={() => setCode(DEFAULT_CODE_TEMPLATES[language] || '')}
-              className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
+              onClick={() =>
+                updateActiveTab((prev) => ({
+                  ...prev,
+                  code: DEFAULT_CODE_TEMPLATES[prev.language] || '',
+                }))
+              }
               title={t('ide.reset')}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300 cursor-pointer shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{t('ide.reset')}</span>
+              <RotateCcw className="w-3 h-3" />
+              <span className="hidden sm:inline">{t('ide.reset')}</span>
             </button>
           </div>
 
-          <div className="rounded-2xl overflow-hidden tyyoj-glass">
+          {/* CodeMirror 6 Studio Canvas */}
+          <div className="flex-1 min-h-0 w-full overflow-hidden">
             <CodeMirror
-              value={code}
-              height="520px"
+              value={activeTab.code}
+              height="100%"
+              className="h-full"
+              basicSetup={{ tabSize: settings.tabWidth }}
               theme={getCodeMirrorTheme(user?.ace_theme, resolvedTheme)}
-              extensions={getLanguageExtension()}
-              onChange={(val) => setCode(val)}
+              extensions={editorExtensions}
+              onCreateEditor={(view) => {
+                editorViewRef.current = view;
+              }}
+              onChange={(val) => updateActiveTab((prev) => ({ ...prev, code: val }))}
             />
           </div>
+        </section>
 
-          <div className="p-4 rounded-2xl tyyoj-glass grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                {t('ide.time_limit')}:{' '}
-                <span className="text-pink-600 dark:text-pink-300 font-bold tabular-nums-meta">
-                  {timeLimit}s
-                </span>
-              </label>
-              <input
-                type="range"
-                min="0.5"
-                max="5.0"
-                step="0.5"
-                value={timeLimit}
-                onChange={(e) => setTimeLimit(parseFloat(e.target.value))}
-                className="w-full accent-pink-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                {t('ide.memory_limit')}:{' '}
-                <span className="text-pink-600 dark:text-pink-300 font-bold tabular-nums-meta">
-                  {memoryLimit} MB
-                </span>
-              </label>
-              <input
-                type="range"
-                min="16"
-                max="512"
-                step="16"
-                value={memoryLimit}
-                onChange={(e) => setMemoryLimit(parseInt(e.target.value, 10))}
-                className="w-full accent-pink-500"
-              />
-            </div>
-          </div>
+        {/* Draggable Divider */}
+        <div
+          role="separator"
+          aria-orientation={isHorizontal ? 'vertical' : 'horizontal'}
+          onMouseDown={() => setDraggingSplit(true)}
+          className={`hidden lg:flex shrink-0 items-center justify-center group ${
+            isHorizontal ? 'w-3 cursor-col-resize' : 'h-3 cursor-row-resize'
+          }`}
+        >
+          <div
+            className={`rounded-full bg-slate-300/80 dark:bg-white/15 group-hover:bg-pink-400 transition ${
+              isHorizontal ? 'w-1 h-20' : 'h-1 w-20'
+            }`}
+          />
         </div>
 
-        {/* Right: Stdin & Stdout Panels */}
-        <div className="lg:col-span-5 min-w-0 flex flex-col space-y-4">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 px-1">
-              {t('ide.stdin')}
-            </label>
-            <textarea
-              value={stdin}
-              onChange={(e) => setStdin(e.target.value)}
-              rows={5}
-              placeholder={t('ide.stdin_placeholder')}
-              className="w-full tyyoj-textarea font-mono text-sm resize-y rounded-2xl"
-            />
-          </div>
+        {/* Execution & Testcase Console Pane (Right or Bottom) */}
+        <section className="flex-1 min-w-0 min-h-[380px] lg:min-h-0 tyyoj-glass rounded-2xl overflow-hidden flex flex-col">
+          {/* Testcase Strip */}
+          <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-900/[0.03] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10 shrink-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 py-0.5">
+              {testcases.map((tc) => {
+                const isSel = tc.id === activeTest.id;
+                const tcRes = resultsByTestId[tc.id];
+                const dotColor = !tcRes
+                  ? 'bg-slate-400/50'
+                  : tcRes.status !== 'OK' || tcRes.matched === false
+                    ? 'bg-rose-500'
+                    : tcRes.matched === true
+                      ? 'bg-emerald-500'
+                      : 'bg-sky-500';
+                return (
+                  <div
+                    key={tc.id}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition shrink-0 ${
+                      isSel
+                        ? 'bg-pink-500/14 dark:bg-pink-400/16 text-pink-700 dark:text-pink-200 border-pink-500/30'
+                        : 'border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-900/5 dark:hover:bg-white/8'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setActiveTestId(tc.id)}
+                      className="inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span className={`w-2 h-2 rounded-full ${dotColor}`} />
+                      <span>{tc.name}</span>
+                    </button>
+                    {testcases.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeTestCase(tc.id)}
+                        className="opacity-60 hover:opacity-100 hover:text-rose-500 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
 
-          <div className="flex-1 min-w-0 flex flex-col space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                {t('ide.stdout')}
-              </label>
-              {result && (
+              {testcases.length < MAX_TESTCASES && (
                 <button
                   type="button"
-                  onClick={handleCopyOutput}
-                  className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
+                  onClick={addTestCase}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-pink-600 dark:text-pink-300 hover:bg-pink-500/10 cursor-pointer shrink-0"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? t('ide.copied') : t('ide.copy')}</span>
+                  <span>{t('ide.add_test')}</span>
                 </button>
               )}
             </div>
+          </div>
 
-            {result ? (
-              <div className="space-y-3">
-                <div className="p-3.5 rounded-2xl tyyoj-glass flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      {t('ide.verdict')}:
-                    </span>
-                    <VerdictBadge verdict={result.status} variant="pill" />
-                  </div>
-                  <div className="flex items-center gap-4 text-xs font-mono tabular-nums-meta text-slate-600 dark:text-slate-300">
-                    <span className="flex items-center gap-1" title={t('ide.runtime')}>
-                      <Clock className="w-3.5 h-3.5 text-sky-500" />
-                      {result.time_used.toFixed(2)}s / {result.applied_time_limit}s
-                    </span>
-                    <span className="flex items-center gap-1" title={t('ide.memory')}>
-                      <Cpu className="w-3.5 h-3.5 text-purple-500" />
-                      {(result.memory_used / 1024).toFixed(1)}MB / {result.applied_memory_limit}MB
-                    </span>
-                  </div>
-                </div>
+          {/* Stdin & Optional Expected Output Editors */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 border-b border-slate-900/10 dark:border-white/10 shrink-0">
+            <div className="min-w-0 space-y-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {t('ide.stdin')}
+              </label>
+              <textarea
+                value={activeTest.input}
+                onChange={(e) =>
+                  setTestcases((prev) =>
+                    prev.map((tc) => (tc.id === activeTest.id ? { ...tc, input: e.target.value } : tc)),
+                  )
+                }
+                rows={4}
+                placeholder={t('ide.stdin_placeholder')}
+                className="w-full tyyoj-textarea font-mono text-xs resize-none"
+              />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {t('ide.expected')}
+              </label>
+              <textarea
+                value={activeTest.expected}
+                onChange={(e) =>
+                  setTestcases((prev) =>
+                    prev.map((tc) =>
+                      tc.id === activeTest.id ? { ...tc, expected: e.target.value } : tc,
+                    ),
+                  )
+                }
+                rows={4}
+                placeholder={t('ide.expected_placeholder')}
+                className="w-full tyyoj-textarea font-mono text-xs resize-none"
+              />
+            </div>
+          </div>
 
-                <div className="rounded-2xl tyyoj-glass p-3.5 font-mono text-xs overflow-x-auto min-h-[160px] max-h-[260px]">
-                  {result.stdout ? (
-                    <pre className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap">{result.stdout}</pre>
-                  ) : (
-                    <span className="text-slate-400 italic">{t('ide.stdout_empty')}</span>
-                  )}
-                </div>
-
-                {result.stderr && (
-                  <div className="rounded-2xl border border-rose-500/25 bg-rose-500/8 p-3.5 font-mono text-xs overflow-x-auto max-h-[200px]">
-                    <div className="text-[11px] font-bold uppercase text-rose-500 mb-1">
-                      {t('ide.stderr')}
-                    </div>
-                    <pre className="text-rose-700 dark:text-rose-300 whitespace-pre-wrap">{result.stderr}</pre>
-                  </div>
+          {/* Telemetry Pills Bar */}
+          {activeResult && (
+            <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-slate-900/[0.02] dark:bg-white/[0.02] border-b border-slate-900/10 dark:border-white/10 shrink-0 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <VerdictBadge verdict={activeResult.status} variant="pill" />
+                {activeResult.matched === true && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                    {t('ide.diff_match')}
+                  </span>
+                )}
+                {activeResult.matched === false && activeResult.status === 'OK' && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25">
+                    {t('ide.diff_mismatch')}
+                  </span>
                 )}
               </div>
-            ) : (
-              <div className="h-64 flex flex-col items-center justify-center rounded-2xl tyyoj-glass-subtle border-dashed text-slate-500 dark:text-slate-400 text-sm">
-                <Terminal className="w-8 h-8 mb-2 opacity-50" />
+
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums-meta text-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1" title={t('ide.runtime')}>
+                  <Clock className="w-3.5 h-3.5 text-sky-500" />
+                  {activeResult.time_ms} ms
+                </span>
+                <span className="inline-flex items-center gap-1" title={t('ide.memory')}>
+                  <Cpu className="w-3.5 h-3.5 text-purple-500" />
+                  {(activeResult.memory_kb / 1024).toFixed(1)} MB
+                </span>
+                <span className="px-2 py-0.5 rounded bg-slate-900/6 dark:bg-white/8">
+                  {t('ide.exit_code')}: {activeResult.exit_code}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Console Tabs */}
+          <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-slate-900/10 dark:border-white/10 shrink-0">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: 'output', label: t('ide.tab_output') },
+                  { id: 'diff', label: t('ide.tab_diff') },
+                  { id: 'stderr', label: t('ide.tab_stderr') },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setConsoleTab(tab.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    consoleTab === tab.id
+                      ? 'bg-pink-600 text-white dark:bg-pink-400 dark:text-[#070b14]'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/8'
+                  }`}
+                >
+                  {tab.label}
+                  {tab.id === 'stderr' && stderrCombined && (
+                    <span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-rose-400" />
+                  )}
+                </button>
+              ))}
+            </div>
+
+            {consoleTab === 'output' && activeResult?.stdout && (
+              <button
+                type="button"
+                onClick={() => void copy(activeResult.stdout, 'ide-stdout')}
+                className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 cursor-pointer"
+              >
+                {copiedStdout ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                <span>{copiedStdout ? t('ide.copied') : t('ide.copy_all_stdout')}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Console Output Body */}
+          <div className="flex-1 min-h-0 overflow-auto p-3 font-mono text-xs">
+            {!activeResult ? (
+              <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 font-sans text-sm">
+                <Terminal className="w-7 h-7 mb-2 opacity-50" />
                 <span>{t('ide.empty_output')}</span>
+              </div>
+            ) : consoleTab === 'output' ? (
+              activeResult.stdout ? (
+                <pre className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words">
+                  {activeResult.stdout}
+                </pre>
+              ) : (
+                <span className="text-slate-400 italic font-sans">{t('ide.stdout_empty')}</span>
+              )
+            ) : consoleTab === 'diff' ? (
+              !diffComputation ? (
+                <div className="text-slate-500 dark:text-slate-400 font-sans text-xs py-6 text-center">
+                  {t('ide.diff_no_expected')}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div
+                    className={`px-3 py-1.5 rounded-lg text-xs font-sans font-semibold ${
+                      diffComputation.exactMatch
+                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                    }`}
+                  >
+                    {diffComputation.exactMatch ? t('ide.diff_match') : t('ide.diff_mismatch')}
+                  </div>
+                  <div className="overflow-x-auto rounded-xl border border-slate-900/10 dark:border-white/10">
+                    <table className="w-full text-left border-collapse text-xs font-mono">
+                      <thead className="bg-slate-900/5 dark:bg-white/6 text-[11px] font-sans uppercase text-slate-500 dark:text-slate-400">
+                        <tr>
+                          <th className="px-2.5 py-1.5 w-10">#</th>
+                          <th className="px-2.5 py-1.5 w-1/2">{t('ide.diff_expected_col')}</th>
+                          <th className="px-2.5 py-1.5 w-1/2">{t('ide.diff_actual_col')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {diffComputation.rows.map((r) => (
+                          <tr
+                            key={r.lineNo}
+                            className={
+                              r.kind === 'equal'
+                                ? 'border-t border-slate-900/6 dark:border-white/6'
+                                : 'border-t border-rose-500/20 bg-rose-500/6'
+                            }
+                          >
+                            <td className="px-2.5 py-1 text-slate-400 select-none">{r.lineNo}</td>
+                            <td className="px-2.5 py-1 whitespace-pre-wrap text-emerald-700 dark:text-emerald-300">
+                              {r.expectedLine ?? <span className="opacity-40">—</span>}
+                            </td>
+                            <td
+                              className={`px-2.5 py-1 whitespace-pre-wrap ${
+                                r.kind === 'equal'
+                                  ? 'text-slate-800 dark:text-slate-200'
+                                  : 'text-rose-700 dark:text-rose-300 font-semibold'
+                              }`}
+                            >
+                              {r.actualLine ?? <span className="opacity-40">—</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )
+            ) : stderrCombined ? (
+              <div className="space-y-3">
+                {diagnosticLocations.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 font-sans">
+                    {diagnosticLocations.map((loc, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => jumpToLine(loc.line, loc.col)}
+                        title={`${t('ide.jump_to_line')} ${loc.line}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/14 hover:bg-rose-500/24 text-rose-700 dark:text-rose-300 border border-rose-500/25 transition cursor-pointer"
+                      >
+                        <span className="font-mono font-bold">
+                          L{loc.line}
+                          {loc.col ? `:${loc.col}` : ''}
+                        </span>
+                        <span className="truncate max-w-[260px]">{loc.rawLine}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <pre className="text-rose-700 dark:text-rose-300 whitespace-pre-wrap break-words p-3 rounded-xl bg-rose-500/8 border border-rose-500/20">
+                  {stderrCombined}
+                </pre>
+              </div>
+            ) : (
+              <div className="text-slate-500 dark:text-slate-400 font-sans text-xs py-6 text-center">
+                {t('ide.stderr_empty')}
               </div>
             )}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

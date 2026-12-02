@@ -267,14 +267,18 @@ export const ContestsView: React.FC = () => {
     return (
       <div
         key={c.key}
-        className={`rounded-2xl tyyoj-glass p-5 sm:p-6 hover:border-pink-400/45 transition flex flex-col justify-between gap-4 border-t-2 ${
-          state === 'active'
-            ? 'border-t-emerald-400'
-            : state === 'upcoming'
-              ? 'border-t-amber-400'
-              : 'border-t-slate-400/50'
-        }`}
+        className="relative overflow-hidden rounded-xl tyyoj-glass p-5 sm:p-6 pt-6 hover:border-pink-400/45 transition flex flex-col justify-between gap-4"
       >
+        <span
+          aria-hidden="true"
+          className={`absolute inset-x-0 top-0 h-[3px] ${
+            state === 'active'
+              ? 'bg-emerald-400'
+              : state === 'upcoming'
+                ? 'bg-amber-400'
+                : 'bg-slate-400/60'
+          }`}
+        />
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -437,28 +441,32 @@ export const ContestsView: React.FC = () => {
 
       {/* Bilingual Feature Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl tyyoj-glass border-t-2 border-t-pink-400 p-4 space-y-1.5">
+        <div className="relative overflow-hidden rounded-xl tyyoj-glass p-4 pt-4.5 space-y-1.5">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-pink-400" />
           <div className="flex items-center gap-2 text-pink-600 dark:text-pink-300 font-semibold text-sm">
             <Award className="w-4 h-4" />
             <span>{t('contests.feat_formats_title')}</span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_formats_desc')}</p>
         </div>
-        <div className="rounded-2xl tyyoj-glass border-t-2 border-t-amber-400 p-4 space-y-1.5">
+        <div className="relative overflow-hidden rounded-xl tyyoj-glass p-4 pt-4.5 space-y-1.5">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-amber-400" />
           <div className="flex items-center gap-2 text-amber-600 dark:text-amber-300 font-semibold text-sm">
             <Clock className="w-4 h-4" />
             <span>{t('contests.feat_frozen_title')}</span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_frozen_desc')}</p>
         </div>
-        <div className="rounded-2xl tyyoj-glass border-t-2 border-t-sky-400 p-4 space-y-1.5">
+        <div className="relative overflow-hidden rounded-xl tyyoj-glass p-4 pt-4.5 space-y-1.5">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-sky-400" />
           <div className="flex items-center gap-2 text-sky-600 dark:text-sky-300 font-semibold text-sm">
             <Shield className="w-4 h-4" />
             <span>{t('contests.feat_elo_title')}</span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_elo_desc')}</p>
         </div>
-        <div className="rounded-2xl tyyoj-glass border-t-2 border-t-emerald-400 p-4 space-y-1.5">
+        <div className="relative overflow-hidden rounded-xl tyyoj-glass p-4 pt-4.5 space-y-1.5">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-400" />
           <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-300 font-semibold text-sm">
             <Users className="w-4 h-4" />
             <span>{t('contests.feat_virtual_title')}</span>

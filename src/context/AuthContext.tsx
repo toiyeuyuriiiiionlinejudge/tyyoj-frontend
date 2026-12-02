@@ -3,13 +3,14 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { AuthContext, UserInfo } from './useAuth';
+import { AuthContext, BackgroundPreviewConfig, UserInfo } from './useAuth';
 import { hasEffectivePermission } from '../utils/permissions';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('tyyoj_token'));
   const [user, setUser] = useState<UserInfo | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(localStorage.getItem('tyyoj_token')));
+  const [backgroundPreview, setBackgroundPreview] = useState<BackgroundPreviewConfig | null>(null);
 
   const fetchCurrentUser = useCallback(async (authToken: string) => {
     try {
@@ -76,19 +77,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('tyyoj_token');
     setToken(null);
     setUser(null);
+    setBackgroundPreview(null);
     setIsLoading(false);
+  }, []);
+
+  const updateUserLocal = useCallback((patch: Partial<UserInfo>) => {
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
   }, []);
 
   const hasPermission = (perm: string): boolean => hasEffectivePermission(user, perm);
 
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     if (token) {
       await fetchCurrentUser(token);
     }
-  };
+  }, [token, fetchCurrentUser]);
 
   return (
-    <AuthContext.Provider value={{ token, user, isLoading, login, logout, hasPermission, refreshUser }}>
+    <AuthContext.Provider
+      value={{
+        token,
+        user,
+        isLoading,
+        backgroundPreview,
+        setBackgroundPreview,
+        updateUserLocal,
+        login,
+        logout,
+        hasPermission,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

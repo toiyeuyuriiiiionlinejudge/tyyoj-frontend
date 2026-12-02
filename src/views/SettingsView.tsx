@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import {
@@ -15,6 +16,7 @@ import {
   Copy,
   FileCode2,
   Globe,
+  Image as ImageIcon,
   Key,
   KeyRound,
   Monitor,
@@ -22,6 +24,7 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   Settings,
   Shield,
@@ -30,6 +33,7 @@ import {
   Sigma,
   Sun,
   Trash2,
+  Upload,
   User,
 } from 'lucide-react';
 import { MartorMarkdownEditor } from '../components/MartorMarkdownEditor';
@@ -109,6 +113,9 @@ interface SettingsApiPayload {
   math_engine?: string;
   about?: string;
   avatar_url?: string;
+  background_url?: string;
+  background_opacity?: number;
+  background_blur?: number;
   default_language?: string;
   timezone?: string;
   current_organization_id?: number | null;
@@ -119,11 +126,17 @@ interface SettingsApiPayload {
 }
 
 export const SettingsView: React.FC = () => {
-  const { token, user, refreshUser } = useAuth();
+  const { token, user, refreshUser, setBackgroundPreview } = useAuth();
   const { t, setLang } = useI18n();
   const { setTheme } = useTheme();
+  const [searchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
+    initialTabParam === 'profile' || initialTabParam === 'script' || initialTabParam === 'security'
+      ? initialTabParam
+      : 'appearance',
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState<{ msg: string; err?: boolean } | null>(null);
@@ -138,6 +151,14 @@ export const SettingsView: React.FC = () => {
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [removingAvatar, setRemovingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const bgFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [backgroundUrl, setBackgroundUrl] = useState<string>('');
+  const [backgroundOpacity, setBackgroundOpacity] = useState<number>(78);
+  const [backgroundBlur, setBackgroundBlur] = useState<number>(6);
+  const [uploadingBg, setUploadingBg] = useState(false);
+  const [savingBg, setSavingBg] = useState(false);
+  const [removingBg, setRemovingBg] = useState(false);
+  const [bgDragActive, setBgDragActive] = useState(false);
   const [defaultLanguage, setDefaultLanguage] = useState<string>('CPP14');
   const [timezone, setTimezone] = useState<string>('Asia/Ho_Chi_Minh');
   const [currentOrgId, setCurrentOrgId] = useState<number | null>(null);
@@ -192,6 +213,17 @@ export const SettingsView: React.FC = () => {
     setMathEngine(d.math_engine === 'mathoid' ? 'mathoid' : 'katex');
     setAbout(d.about || '');
     setAvatarUrl(d.avatar_url || '');
+    setBackgroundUrl(d.background_url || '');
+    setBackgroundOpacity(
+      typeof d.background_opacity === 'number'
+        ? Math.max(20, Math.min(95, d.background_opacity))
+        : 78,
+    );
+    setBackgroundBlur(
+      typeof d.background_blur === 'number'
+        ? Math.max(0, Math.min(24, d.background_blur))
+        : 6,
+    );
     setDefaultLanguage(d.default_language || 'CPP14');
     setTimezone(d.timezone || 'Asia/Ho_Chi_Minh');
     setCurrentOrgId(d.current_organization_id ?? null);
@@ -252,6 +284,115 @@ export const SettingsView: React.FC = () => {
       active = false;
     };
   }, [token, applyResponseData, notify, t]);
+
+  useEffect(() => {
+    return () => setBackgroundPreview(null);
+  }, [setBackgroundPreview]);
+
+  useEffect(() => {
+    if (!loading && window.location.hash === '#custom-background-studio') {
+      const el = document.getElementById('custom-background-studio');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }, [loading]);
+
+  const handleUploadBackgroundFile = async (picked: File | undefined) => {
+    if (!picked || !token || uploadingBg) return;
+    if (picked.size > 8 * 1024 * 1024) {
+      notify(t('settings.bg_invalid_file'), true);
+      return;
+    }
+    const allowedBgMime = new Set(['image/png', 'image/jpeg', 'image/webp']);
+    if (!allowedBgMime.has(picked.type.toLowerCase())) {
+      notify(t('settings.bg_invalid_file'), true);
+      return;
+    }
+    setUploadingBg(true);
+    try {
+      const fd = new FormData();
+      fd.append('background', picked);
+      const res = await fetch('/api/v2/me/background', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      const json = await res.json();
+      if (res.ok && json.background_url) {
+        const nextUrl = String(json.background_url);
+        const nextOp =
+          typeof json.background_opacity === 'number' ? json.background_opacity : backgroundOpacity;
+        const nextBl =
+          typeof json.background_blur === 'number' ? json.background_blur : backgroundBlur;
+        setBackgroundUrl(nextUrl);
+        setBackgroundOpacity(nextOp);
+        setBackgroundBlur(nextBl);
+        setBackgroundPreview(null);
+        await refreshUser();
+        notify(t('settings.bg_uploaded_ok'));
+      } else {
+        notify(json.error || t('settings.bg_upload_err'), true);
+      }
+    } catch {
+      notify(t('settings.bg_upload_err'), true);
+    } finally {
+      setUploadingBg(false);
+    }
+  };
+
+  const handleSaveBackgroundSettings = async () => {
+    if (!token || savingBg) return;
+    setSavingBg(true);
+    try {
+      const res = await fetch('/api/v2/me/background/settings', {
+        method: 'PUT',
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          background_opacity: backgroundOpacity,
+          background_blur: backgroundBlur,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setBackgroundPreview(null);
+        await refreshUser();
+        notify(t('settings.bg_settings_saved'));
+      } else {
+        notify(json.error || t('settings.save_error'), true);
+      }
+    } catch {
+      notify(t('settings.save_error'), true);
+    } finally {
+      setSavingBg(false);
+    }
+  };
+
+  const handleResetBackground = async () => {
+    if (!token || removingBg) return;
+    setRemovingBg(true);
+    try {
+      const res = await fetch('/api/v2/me/background', {
+        method: 'DELETE',
+        headers: authHeaders(false),
+      });
+      if (res.ok) {
+        setBackgroundUrl('');
+        setBackgroundOpacity(78);
+        setBackgroundBlur(6);
+        setBackgroundPreview(null);
+        await refreshUser();
+        notify(t('settings.bg_reset_ok'));
+      } else {
+        const json = await res.json();
+        notify(json.error || t('settings.bg_upload_err'), true);
+      }
+    } catch {
+      notify(t('settings.bg_upload_err'), true);
+    } finally {
+      setRemovingBg(false);
+    }
+  };
 
   const handleAvatarFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
@@ -681,6 +822,155 @@ export const SettingsView: React.FC = () => {
                     </button>
                   );
                 })}
+              </div>
+            </div>
+          </div>
+
+          {/* Custom User Background Wallpaper Studio */}
+          <div id="custom-background-studio" className="tyyoj-glass rounded-2xl p-5 space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <ImageIcon className="w-4 h-4 text-pink-500" />
+                  {t('settings.bg_title')}
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl">
+                  {t('settings.bg_desc')}
+                </p>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                  backgroundUrl
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                    : 'bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 border-slate-900/10 dark:border-white/10'
+                }`}
+              >
+                {backgroundUrl ? t('settings.bg_custom_badge') : t('settings.bg_default_badge')}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+              {/* Thumbnail + Drag & Drop Uploader */}
+              <div className="lg:col-span-5 space-y-3">
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setBgDragActive(true);
+                  }}
+                  onDragLeave={() => setBgDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setBgDragActive(false);
+                    void handleUploadBackgroundFile(e.dataTransfer.files?.[0]);
+                  }}
+                  onClick={() => bgFileInputRef.current?.click()}
+                  className={`relative h-36 rounded-xl border-2 border-dashed overflow-hidden cursor-pointer transition flex items-center justify-center ${
+                    bgDragActive
+                      ? 'border-pink-500 bg-pink-500/10'
+                      : 'border-slate-300/80 dark:border-white/20 hover:border-pink-400/70'
+                  }`}
+                >
+                  {backgroundUrl ? (
+                    <img
+                      src={backgroundUrl}
+                      alt={t('settings.bg_title')}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-rose-100 via-pink-50 to-indigo-100 dark:from-[#070b14] dark:via-[#171226] dark:to-[#0f172a]" />
+                  )}
+                  <div className="absolute inset-0 bg-slate-900/35 hover:bg-slate-900/45 transition flex flex-col items-center justify-center p-3 text-center text-white">
+                    <Upload className={`w-5 h-5 mb-1.5 ${uploadingBg ? 'animate-bounce' : ''}`} />
+                    <span className="text-xs font-semibold">
+                      {uploadingBg ? t('settings.bg_uploading') : t('settings.bg_drop_prompt')}
+                    </span>
+                  </div>
+                  <input
+                    ref={bgFileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleUploadBackgroundFile(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Blur & Overlay Interactive Sliders + Actions */}
+              <div className="lg:col-span-7 space-y-4">
+                <div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                    <span>{t('settings.bg_blur_label')}</span>
+                    <span className="font-mono text-pink-600 dark:text-pink-300">{backgroundBlur}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={24}
+                    step={1}
+                    value={backgroundBlur}
+                    onChange={(e) => {
+                      const nextBlur = Number(e.target.value);
+                      setBackgroundBlur(nextBlur);
+                      setBackgroundPreview({
+                        background_url: backgroundUrl,
+                        background_opacity: backgroundOpacity,
+                        background_blur: nextBlur,
+                      });
+                    }}
+                    className="w-full accent-pink-500"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                    <span>{t('settings.bg_opacity_label')}</span>
+                    <span className="font-mono text-pink-600 dark:text-pink-300">{backgroundOpacity}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={20}
+                    max={95}
+                    step={1}
+                    value={backgroundOpacity}
+                    onChange={(e) => {
+                      const nextOpacity = Number(e.target.value);
+                      setBackgroundOpacity(nextOpacity);
+                      setBackgroundPreview({
+                        background_url: backgroundUrl,
+                        background_opacity: nextOpacity,
+                        background_blur: backgroundBlur,
+                      });
+                    }}
+                    className="w-full accent-pink-500"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={savingBg}
+                    onClick={() => void handleSaveBackgroundSettings()}
+                    className="tyyoj-btn-primary px-4 min-h-[36px] text-xs"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingBg ? t('settings.saving') : t('settings.bg_save_btn')}</span>
+                  </button>
+
+                  {backgroundUrl && (
+                    <button
+                      type="button"
+                      disabled={removingBg}
+                      onClick={() => void handleResetBackground()}
+                      className="tyyoj-btn-secondary px-4 min-h-[36px] text-xs text-rose-600 dark:text-rose-300"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{t('settings.bg_reset_btn')}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>

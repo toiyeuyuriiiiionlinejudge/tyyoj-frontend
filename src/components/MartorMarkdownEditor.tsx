@@ -22,6 +22,9 @@ import {
   Eye,
   Edit3,
   Upload,
+  Columns2,
+  StickyNote,
+  EyeOff,
 } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';
 import { useAuth } from '../context/useAuth';
@@ -34,6 +37,37 @@ interface MartorMarkdownEditorProps {
   placeholder?: string;
   rows?: number;
 }
+
+const DIRECTIVE_TOOLBAR_ACTIONS = [
+  {
+    labelKey: 'editor.insert_sample_io',
+    icon: Columns2,
+    prefix: '\n:::sample [Ví dụ 1]\n:::input\n',
+    suffix: '\n:::\n:::output\nYES\n:::\n:::explain\nGiải thích ngắn gọn tại đây.\n:::\n:::\n',
+    fallbackText: '3\n2 5 3',
+  },
+  {
+    labelKey: 'editor.insert_note',
+    icon: StickyNote,
+    prefix: '\n:::note [Ghi chú]\n',
+    suffix: '\n:::\n',
+    fallbackText: 'Lưu ý giới hạn đặc biệt hoặc trường hợp biên.',
+  },
+  {
+    labelKey: 'editor.insert_spoiler',
+    icon: EyeOff,
+    prefix: '\n:::spoiler [Gợi ý]\n',
+    suffix: '\n:::\n',
+    fallbackText: 'Dùng thuật toán quy hoạch động hoặc tham lam.',
+  },
+  {
+    labelKey: 'editor.insert_inline_tt',
+    icon: Code,
+    prefix: '\\t{',
+    suffix: '}',
+    fallbackText: 'YES',
+  },
+];
 
 const TOOLBAR_ACTIONS = [
   { label: 'Bold', icon: Bold, prefix: '**', suffix: '**', fallbackText: 'bold text' },
@@ -172,6 +206,25 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
                   ) : (
                     <Icon className="w-3.5 h-3.5" />
                   )}
+                </button>
+              );
+            })}
+
+            <span className="mx-1 h-4 w-px bg-slate-300/70 dark:bg-white/15" />
+
+            {DIRECTIVE_TOOLBAR_ACTIONS.map((dact) => {
+              const DIcon = dact.icon;
+              const label = t(dact.labelKey);
+              return (
+                <button
+                  key={dact.labelKey}
+                  type="button"
+                  onClick={() => insertSnippet(dact.prefix, dact.suffix, dact.fallbackText)}
+                  title={label}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-pink-700 dark:text-pink-300 bg-pink-500/8 hover:bg-pink-500/18 border border-pink-500/20 transition cursor-pointer"
+                >
+                  <DIcon className="w-3 h-3 shrink-0" />
+                  <span>{label}</span>
                 </button>
               );
             })}

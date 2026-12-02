@@ -59,7 +59,7 @@ const COLLECTION_TRACKS = [
     min: 0,
     max: 1199,
     rangeText: '0 – 1199',
-    accentBorder: 'border-t-emerald-400',
+    accentBar: 'bg-emerald-400',
     accentText: 'text-emerald-700 dark:text-emerald-300',
     barBg: 'bg-emerald-500 dark:bg-emerald-400',
     brackets: ['<1000', '1000-1199'],
@@ -70,7 +70,7 @@ const COLLECTION_TRACKS = [
     min: 1200,
     max: 1599,
     rangeText: '1200 – 1599',
-    accentBorder: 'border-t-sky-400',
+    accentBar: 'bg-sky-400',
     accentText: 'text-sky-700 dark:text-sky-300',
     barBg: 'bg-sky-500 dark:bg-sky-400',
     brackets: ['1200-1399', '1400-1599'],
@@ -81,7 +81,7 @@ const COLLECTION_TRACKS = [
     min: 1600,
     max: 2099,
     rangeText: '1600 – 2099',
-    accentBorder: 'border-t-purple-400',
+    accentBar: 'bg-purple-400',
     accentText: 'text-purple-700 dark:text-purple-300',
     barBg: 'bg-purple-500 dark:bg-purple-400',
     brackets: ['1600-1899', '1900-2099'],
@@ -92,7 +92,7 @@ const COLLECTION_TRACKS = [
     min: 2100,
     max: 4000,
     rangeText: '2100 – 4000',
-    accentBorder: 'border-t-pink-400',
+    accentBar: 'bg-pink-400',
     accentText: 'text-pink-700 dark:text-pink-300',
     barBg: 'bg-pink-500 dark:bg-[#f472b6]',
     brackets: ['2100-2399', '2400+'],
@@ -129,11 +129,14 @@ function buildProblemsQuery(
 
 const EMPTY_SOLVED_CODES = new Set<string>();
 const EMPTY_BRACKETS: Record<string, number> = {};
+const EMPTY_TRACK_COUNTS: Record<string, number> = { intro: 0, core: 0, olympiad: 0, peak: 0 };
 
 export const ProblemsView: React.FC = () => {
   const { token, user } = useAuth();
   const { t, lang } = useI18n();
   const [problems, setProblems] = useState<Problem[]>([]);
+  const [serverTrackCounts, setServerTrackCounts] =
+    useState<Record<string, number>>(EMPTY_TRACK_COUNTS);
   const [solvedState, setSolvedState] = useState<{
     username: string;
     codes: Set<string>;
@@ -214,6 +217,14 @@ export const ProblemsView: React.FC = () => {
         const d = await r.json();
         setProblems(Array.isArray(d?.data) ? d.data : []);
         setHasNext(Boolean(d?.has_next));
+        if (d?.track_counts && typeof d.track_counts === 'object') {
+          setServerTrackCounts({
+            intro: Number(d.track_counts.intro) || 0,
+            core: Number(d.track_counts.core) || 0,
+            olympiad: Number(d.track_counts.olympiad) || 0,
+            peak: Number(d.track_counts.peak) || 0,
+          });
+        }
       } catch {
         setProblems([]);
         setHasNext(false);
@@ -245,6 +256,14 @@ export const ProblemsView: React.FC = () => {
         if (!active) return;
         setProblems(Array.isArray(d?.data) ? d.data : []);
         setHasNext(Boolean(d?.has_next));
+        if (d?.track_counts && typeof d.track_counts === 'object') {
+          setServerTrackCounts({
+            intro: Number(d.track_counts.intro) || 0,
+            core: Number(d.track_counts.core) || 0,
+            olympiad: Number(d.track_counts.olympiad) || 0,
+            peak: Number(d.track_counts.peak) || 0,
+          });
+        }
       })
       .catch(() => {
         if (active) {
@@ -389,10 +408,10 @@ export const ProblemsView: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {COLLECTION_TRACKS.map((track) => {
             const selected = activeMinRating === track.min && activeMaxRating === track.max;
-            const solvedInTrack = track.brackets.reduce((acc, b) => acc + (userBrackets[b] || 0), 0);
-            const totalLoaded = trackTotals[track.id] || 0;
-            const denom = Math.max(totalLoaded, solvedInTrack, 1);
-            const pct = Math.min(100, Math.round((solvedInTrack / denom) * 100));
+            const solvedRaw = track.brackets.reduce((acc, b) => acc + (userBrackets[b] || 0), 0);
+            const total = serverTrackCounts[track.id] ?? trackTotals[track.id] ?? 0;
+            const solved = user ? solvedRaw : 0;
+            const pct = total > 0 ? Math.min(100, Math.round((solved / total) * 100)) : 0;
 
             return (
               <button
@@ -408,28 +427,31 @@ export const ProblemsView: React.FC = () => {
                   }
                   setPage(1);
                 }}
-                className={`text-left rounded-2xl tyyoj-glass p-4 border-t-2 ${track.accentBorder} transition cursor-pointer ${
+                className={`relative overflow-hidden text-left rounded-xl tyyoj-glass p-4 pt-4.5 transition cursor-pointer ${
                   selected
                     ? 'ring-2 ring-pink-500/45 dark:ring-pink-400/50 bg-white/95 dark:bg-[#0f172a]/90'
                     : 'hover:border-pink-400/40'
                 }`}
               >
+                <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-[3px] ${track.accentBar}`} />
                 <div className="flex items-center justify-between gap-2">
                   <span className={`text-xs font-bold ${track.accentText}`}>{t(track.labelKey)}</span>
-                  <span className="font-mono text-[11px] tabular-nums-meta text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-[11px] tabular-nums-meta text-slate-500 dark:text-slate-400 shrink-0">
                     {track.rangeText}
                   </span>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-[11px] font-mono tabular-nums-meta text-slate-600 dark:text-slate-300">
                   <span>
-                    {solvedInTrack} {t('problems.solved_count_label')}
+                    {solved} {t('problems.solved_count_label')}
                   </span>
-                  {totalLoaded > 0 && <span className="opacity-75">{totalLoaded}</span>}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {solved} / {total}
+                  </span>
                 </div>
                 <div className="mt-1.5 h-1.5 rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${track.barBg}`}
-                    style={{ width: `${user ? Math.max(pct, solvedInTrack > 0 ? 12 : 4) : 28}%` }}
+                    style={{ width: `${pct}%` }}
                   />
                 </div>
               </button>

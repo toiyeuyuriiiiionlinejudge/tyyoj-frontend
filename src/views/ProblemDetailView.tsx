@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { useParams, Link, useSearchParams } from 'react-router-dom';
+import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Send,
   ArrowLeft,
@@ -35,7 +35,7 @@ import {
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
-import { MathMarkdown } from '../components/MathMarkdown';
+import { LIVEIDE_HANDOFF_STORAGE_KEY, MathMarkdown } from '../components/MathMarkdown';
 import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { useAuth } from '../context/useAuth';
@@ -90,6 +90,7 @@ interface ProblemDetail {
 export const ProblemDetailView: React.FC = () => {
   const { code, key: pathContestKey } = useParams<{ code: string; key?: string }>();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const contestKey = (pathContestKey || searchParams.get('contest') || '').trim();
   const { token, user } = useAuth();
   const { resolvedTheme } = useTheme();
@@ -355,6 +356,27 @@ export const ProblemDetailView: React.FC = () => {
     }
   };
 
+  const handleTrySampleInLiveIde = useCallback(
+    (sampleIn: string, sampleOut: string) => {
+      try {
+        localStorage.setItem(
+          LIVEIDE_HANDOFF_STORAGE_KEY,
+          JSON.stringify({
+            input: sampleIn,
+            expected: sampleOut,
+            problem_code: code || undefined,
+            language,
+            ts: Date.now(),
+          }),
+        );
+      } catch {
+        // ignore storage errors
+      }
+      navigate('/liveide');
+    },
+    [code, language, navigate],
+  );
+
   const handleCopySample = (text: string, id: string) => {
     void copySample(text, id);
   };
@@ -571,31 +593,46 @@ export const ProblemDetailView: React.FC = () => {
           </div>
         )}
 
-        <div className="tyyoj-glass rounded-2xl p-6 sm:p-7">
-          <MathMarkdown content={problem.description} />
+        <div className="tyyoj-glass rounded-2xl p-6 sm:p-7 min-w-0">
+          <MathMarkdown
+            content={problem.description}
+            problemCode={problem.code}
+            defaultLanguage={language}
+            onTrySample={handleTrySampleInLiveIde}
+          />
         </div>
 
         {(problem.input_format || problem.output_format) && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {problem.input_format && (
-              <div className="tyyoj-glass rounded-2xl p-5 space-y-2">
+              <div className="tyyoj-glass rounded-2xl p-5 space-y-2 min-w-0">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <FileText className="w-4 h-4 text-pink-500" />
                   {t('problem.input')}
                 </h4>
                 <div className="text-xs text-slate-700 dark:text-slate-300">
-                  <MathMarkdown content={problem.input_format} />
+                  <MathMarkdown
+                    content={problem.input_format}
+                    problemCode={problem.code}
+                    defaultLanguage={language}
+                    onTrySample={handleTrySampleInLiveIde}
+                  />
                 </div>
               </div>
             )}
             {problem.output_format && (
-              <div className="tyyoj-glass rounded-2xl p-5 space-y-2">
+              <div className="tyyoj-glass rounded-2xl p-5 space-y-2 min-w-0">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <FileText className="w-4 h-4 text-pink-500" />
                   {t('problem.output')}
                 </h4>
                 <div className="text-xs text-slate-700 dark:text-slate-300">
-                  <MathMarkdown content={problem.output_format} />
+                  <MathMarkdown
+                    content={problem.output_format}
+                    problemCode={problem.code}
+                    defaultLanguage={language}
+                    onTrySample={handleTrySampleInLiveIde}
+                  />
                 </div>
               </div>
             )}
@@ -603,12 +640,17 @@ export const ProblemDetailView: React.FC = () => {
         )}
 
         {problem.constraints && (
-          <div className="tyyoj-glass rounded-2xl p-5 space-y-2">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-2 min-w-0">
             <h4 className="text-sm font-bold text-slate-900 dark:text-white">
               {t('problem.constraints')}
             </h4>
             <div className="text-xs text-slate-700 dark:text-slate-300">
-              <MathMarkdown content={problem.constraints} />
+              <MathMarkdown
+                content={problem.constraints}
+                problemCode={problem.code}
+                defaultLanguage={language}
+                onTrySample={handleTrySampleInLiveIde}
+              />
             </div>
           </div>
         )}
@@ -625,13 +667,23 @@ export const ProblemDetailView: React.FC = () => {
             <div className="space-y-4">
               {problem.samples.map((sample, idx) => (
                 <div key={idx} className="space-y-2">
-                  {problem.samples && problem.samples.length > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      {t('problem.sample_case')} #{idx + 1}
+                      {problem.samples && problem.samples.length > 1
+                        ? `${t('problem.sample_case')} #${idx + 1}`
+                        : t('markdown.sample_default_title')}
                     </div>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => handleTrySampleInLiveIde(sample.input, sample.output)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-pink-500/12 hover:bg-pink-500/20 text-pink-700 dark:text-pink-300 border border-pink-500/25 transition cursor-pointer"
+                    >
+                      <Terminal className="w-3 h-3 shrink-0" />
+                      <span>{t('markdown.run_in_liveide')}</span>
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="tyyoj-glass rounded-xl p-4">
+                    <div className="tyyoj-glass rounded-xl p-4 min-w-0">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                           {t('problem.sample_input')}
@@ -654,7 +706,7 @@ export const ProblemDetailView: React.FC = () => {
                       </pre>
                     </div>
 
-                    <div className="tyyoj-glass rounded-xl p-4">
+                    <div className="tyyoj-glass rounded-xl p-4 min-w-0">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                           {t('problem.sample_output')}
@@ -684,24 +736,34 @@ export const ProblemDetailView: React.FC = () => {
         </div>
 
         {problem.notes && (
-          <div className="tyyoj-glass rounded-2xl p-5 space-y-2">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-2 min-w-0">
             <h4 className="text-sm font-bold text-slate-900 dark:text-white">
               {t('translations.notes')}
             </h4>
             <div className="text-xs text-slate-700 dark:text-slate-300">
-              <MathMarkdown content={problem.notes} />
+              <MathMarkdown
+                content={problem.notes}
+                problemCode={problem.code}
+                defaultLanguage={language}
+                onTrySample={handleTrySampleInLiveIde}
+              />
             </div>
           </div>
         )}
 
         {problem.editorial && (
-          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/8 backdrop-blur-md p-5 space-y-2">
+          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/8 backdrop-blur-md p-5 space-y-2 min-w-0">
             <h4 className="text-sm font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
               <BookOpen className="w-4 h-4 text-amber-500" />
               {t('problem.editorial')}
             </h4>
             <div className="text-xs text-slate-700 dark:text-slate-300">
-              <MathMarkdown content={problem.editorial} />
+              <MathMarkdown
+                content={problem.editorial}
+                problemCode={problem.code}
+                defaultLanguage={language}
+                onTrySample={handleTrySampleInLiveIde}
+              />
             </div>
           </div>
         )}
@@ -710,17 +772,17 @@ export const ProblemDetailView: React.FC = () => {
   );
 
   const editorAndSubmitPanel = (
-    <div className="min-w-0 space-y-5">
-      <div className="rounded-2xl tyyoj-glass p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Send className="w-4 h-4 text-pink-500 dark:text-pink-400" />
-            <span>{t('problem.submit')}</span>
+    <div className="min-w-0 w-full space-y-5">
+      <div className="rounded-2xl tyyoj-glass p-4 sm:p-5 space-y-4 min-w-0 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 min-w-0">
+            <Send className="w-4 h-4 text-pink-500 dark:text-pink-400 shrink-0" />
+            <span className="truncate">{t('problem.submit')}</span>
           </h3>
           <button
             type="button"
             onClick={() => setSplitWorkspace((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-500/12 text-pink-700 dark:text-pink-300 border border-pink-500/25 hover:bg-pink-500/20 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-500/12 text-pink-700 dark:text-pink-300 border border-pink-500/25 hover:bg-pink-500/20 transition cursor-pointer shrink-0"
           >
             {splitWorkspace ? (
               <>
@@ -803,9 +865,9 @@ export const ProblemDetailView: React.FC = () => {
               handleLoadSolutionFile(e.dataTransfer.files?.[0]);
             }}
             onClick={() => fileInputRef.current?.click()}
-            className="rounded-xl border border-dashed border-slate-300 dark:border-white/20 bg-white/40 dark:bg-white/5 hover:border-pink-400/70 px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2 cursor-pointer transition"
+            className="w-full min-w-0 rounded-xl border border-dashed border-slate-300 dark:border-white/20 bg-white/40 dark:bg-white/5 hover:border-pink-400/70 px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2 cursor-pointer transition overflow-hidden"
           >
-            <span className="inline-flex items-center gap-2 truncate">
+            <span className="inline-flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
               <Upload className="w-3.5 h-3.5 text-pink-500 shrink-0" />
               <span className="truncate">
                 {uploadedFileName
@@ -823,11 +885,11 @@ export const ProblemDetailView: React.FC = () => {
           </div>
 
           {/* Code Editor */}
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
               {t('problem.source_code')}
             </label>
-            <div className="rounded-xl overflow-hidden border border-slate-300/80 dark:border-white/15 text-sm">
+            <div className="w-full min-w-0 rounded-xl overflow-hidden border border-slate-300/80 dark:border-white/15 text-sm">
               <CodeMirror
                 value={sourceCode}
                 height={splitWorkspace ? '380px' : '260px'}
@@ -838,14 +900,14 @@ export const ProblemDetailView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex flex-col xl:flex-row gap-2 min-w-0">
             <button
               type="submit"
               disabled={submitting || !sourceCode.trim() || !canSubmit}
-              className="flex-1 tyyoj-btn-primary"
+              className="flex-1 min-w-0 tyyoj-btn-primary"
             >
-              <Send className="w-4 h-4" />
-              <span>
+              <Send className="w-4 h-4 shrink-0" />
+              <span className="truncate">
                 {submitting
                   ? t('problem.submitting')
                   : !token
@@ -855,24 +917,24 @@ export const ProblemDetailView: React.FC = () => {
                       : t('problem.submit_button')}
               </span>
             </button>
-            <Link to="/submissions" className="tyyoj-btn-secondary text-xs shrink-0">
-              <ListChecks className="w-3.5 h-3.5" />
-              <span>{t('problem.open_submit_tab')}</span>
+            <Link to="/submissions" className="tyyoj-btn-secondary text-xs min-w-0 justify-center">
+              <ListChecks className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t('problem.open_submit_tab')}</span>
             </Link>
           </div>
         </form>
 
         {/* Embedded Custom Test Runner */}
-        <div className="pt-4 border-t border-slate-900/10 dark:border-white/10">
+        <div className="pt-4 border-t border-slate-900/10 dark:border-white/10 min-w-0">
           <div
             onClick={() => setIsCustomTestOpen(!isCustomTestOpen)}
-            className="flex items-center justify-between cursor-pointer select-none py-1"
+            className="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none py-1 min-w-0"
           >
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-              <Terminal className="w-4 h-4 text-pink-500" />
-              <span>{t('ide.custom_test')}</span>
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white min-w-0">
+              <Terminal className="w-4 h-4 text-pink-500 shrink-0" />
+              <span className="truncate">{t('ide.custom_test')}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <span className="flex items-center gap-1 text-[11px] font-mono tabular-nums-meta px-2 py-0.5 rounded-md tyyoj-glass-subtle text-slate-600 dark:text-slate-300">
                 <Lock className="w-3 h-3 text-amber-500" />
                 {problem.time_limit}s / {Math.ceil(problem.memory_limit / 1024)}MB
@@ -886,9 +948,9 @@ export const ProblemDetailView: React.FC = () => {
           </div>
 
           {isCustomTestOpen && (
-            <div className="mt-3 space-y-3">
+            <div className="mt-3 space-y-3 min-w-0">
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {t('ide.stdin')}
                   </label>
@@ -909,7 +971,7 @@ export const ProblemDetailView: React.FC = () => {
                 />
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <button
                   type="button"
                   onClick={async () => {
@@ -942,13 +1004,13 @@ export const ProblemDetailView: React.FC = () => {
                     }
                   }}
                   disabled={ideRunning || !sourceCode.trim() || !token}
-                  className="flex-1 tyyoj-btn-secondary text-xs font-semibold"
+                  className="flex-1 min-w-[120px] tyyoj-btn-secondary text-xs font-semibold"
                 >
-                  <Play className={`w-3.5 h-3.5 ${ideRunning ? 'animate-spin' : ''}`} />
-                  <span>{ideRunning ? t('ide.running') : !token ? t('auth.signin') : t('ide.run')}</span>
+                  <Play className={`w-3.5 h-3.5 shrink-0 ${ideRunning ? 'animate-spin' : ''}`} />
+                  <span className="truncate">{ideRunning ? t('ide.running') : !token ? t('auth.signin') : t('ide.run')}</span>
                 </button>
-                <Link to="/liveide" target="_blank" className="tyyoj-btn-secondary text-xs">
-                  <span>{t('problem.open_full_ide')}</span>
+                <Link to="/liveide" target="_blank" className="tyyoj-btn-secondary text-xs min-w-0 justify-center">
+                  <span className="truncate">{t('problem.open_full_ide')}</span>
                 </Link>
               </div>
 
@@ -997,8 +1059,8 @@ export const ProblemDetailView: React.FC = () => {
   return (
     <div className="space-y-5 py-4 sm:py-6">
       {/* Breadcrumb Bar + Author Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 min-w-0 text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
           <Link to="/" className="hover:text-pink-600 dark:hover:text-pink-300 transition">
             {t('problem.breadcrumb_home')}
           </Link>

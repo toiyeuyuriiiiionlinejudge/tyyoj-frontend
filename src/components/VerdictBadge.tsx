@@ -23,6 +23,7 @@ const PILL_LABELS: Record<string, string> = {
   TLE: 'TLE (Time Limit Exceeded)',
   MLE: 'MLE (Memory Limit Exceeded)',
   RTE: 'RTE (Runtime Error)',
+  RE: 'RE (Runtime Error)',
   OLE: 'OLE (Output Limit Exceeded)',
 };
 
@@ -39,6 +40,7 @@ function getColorClasses(verdict: string, variant: VerdictBadgeVariant): string 
         ? 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20'
         : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20';
     case 'RTE':
+    case 'RE':
       return 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20';
     case 'OLE':
     case 'QU':

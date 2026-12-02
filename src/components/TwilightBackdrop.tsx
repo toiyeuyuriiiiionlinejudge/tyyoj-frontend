@@ -1,12 +1,12 @@
 /**
- * @file 100% offline procedural Scenic Twilight Glass fixed background layer.
- *
- * Adapts automatically between Dark Mode (warm left cherry/lantern twilight horizon + cool
- * right moonlit mist over deep #070b14 -> #0f172a -> #171226 midnight indigo canvas) and
- * Light Mode (soft Morning Frost mist over #f1f5f9 -> #fdf2f8 -> #eef2ff canvas).
+ * @file 100% offline procedural Scenic Twilight Glass fixed background layer with support
+ * for authenticated custom user WebP wallpapers, adaptive scrim opacity, and blur radius.
  */
 
 import React from 'react';
+import { useAuth } from '../context/useAuth';
+
+const SAFE_BG_PATH_RE = /^\/backgrounds\/[0-9a-f]{64}\.webp$/i;
 
 const STARS: ReadonlyArray<{ x: number; y: number; r: number; o: number }> = [
   { x: 1120, y: 74, r: 1.2, o: 0.55 },
@@ -35,6 +35,64 @@ const BOKEH_ORB: ReadonlyArray<{ cx: number; cy: number; r: number; fill: string
 ];
 
 export const TwilightBackdrop: React.FC = () => {
+  const { token, user, backgroundPreview } = useAuth();
+
+  const rawUrl =
+    backgroundPreview && typeof backgroundPreview.background_url === 'string'
+      ? backgroundPreview.background_url
+      : token && user
+        ? user.background_url || ''
+        : '';
+
+  const safeCustomUrl = SAFE_BG_PATH_RE.test(rawUrl.trim()) ? rawUrl.trim() : '';
+  const opacityPct = Math.max(
+    20,
+    Math.min(
+      95,
+      Math.round(
+        backgroundPreview?.background_opacity ?? user?.background_opacity ?? 78,
+      ),
+    ),
+  );
+  const blurPx = Math.max(
+    0,
+    Math.min(
+      24,
+      Math.round(
+        backgroundPreview?.background_blur ?? user?.background_blur ?? 6,
+      ),
+    ),
+  );
+
+  if (safeCustomUrl) {
+    return (
+      <div
+        aria-hidden="true"
+        data-custom-backdrop="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      >
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-[filter,transform] duration-200"
+          style={{
+            backgroundImage: `url("${safeCustomUrl}")`,
+            filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+            transform: blurPx > 0 ? 'scale(1.06)' : undefined,
+          }}
+        />
+        {/* Adaptive Light Mode Scrim */}
+        <div
+          className="absolute inset-0 dark:hidden bg-gradient-to-br from-[#f1f5f9] via-[#fdf2f8] to-[#eef2ff] transition-opacity duration-200"
+          style={{ opacity: opacityPct / 100 }}
+        />
+        {/* Adaptive Dark Mode Scrim */}
+        <div
+          className="hidden dark:block absolute inset-0 bg-gradient-to-br from-[#070b14] via-[#0f172a] to-[#171226] transition-opacity duration-200"
+          style={{ opacity: opacityPct / 100 }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       aria-hidden="true"

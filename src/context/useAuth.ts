@@ -24,16 +24,28 @@ export interface UserInfo {
   default_language?: string;
   about?: string;
   avatar_url?: string;
+  background_url?: string;
+  background_opacity?: number;
+  background_blur?: number;
   custom_script?: string;
   custom_script_enabled?: boolean;
   current_organization_id?: number | null;
   permissions: string[];
 }
 
+export interface BackgroundPreviewConfig {
+  background_url?: string;
+  background_opacity?: number;
+  background_blur?: number;
+}
+
 export interface AuthContextType {
   token: string | null;
   user: UserInfo | null;
   isLoading: boolean;
+  backgroundPreview: BackgroundPreviewConfig | null;
+  setBackgroundPreview: (preview: BackgroundPreviewConfig | null) => void;
+  updateUserLocal: (patch: Partial<UserInfo>) => void;
   login: (token: string, user: UserInfo) => void;
   logout: () => void;
   hasPermission: (perm: string) => boolean;
@@ -44,6 +56,9 @@ export const AuthContext = createContext<AuthContextType>({
   token: null,
   user: null,
   isLoading: true,
+  backgroundPreview: null,
+  setBackgroundPreview: () => {},
+  updateUserLocal: () => {},
   login: () => {},
   logout: () => {},
   hasPermission: () => false,
