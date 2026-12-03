@@ -403,16 +403,26 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
         }
 
         if (blk.type === 'sample') {
-          const inKey = `md-in-${depth}-${idx}`;
-          const outKey = `md-out-${depth}-${idx}`;
+          const ioSides = [
+            {
+              key: `md-in-${depth}-${idx}`,
+              label: t('markdown.input_label'),
+              value: blk.input,
+            },
+            {
+              key: `md-out-${depth}-${idx}`,
+              label: t('markdown.output_label'),
+              value: blk.output,
+            },
+          ];
           return (
             <div
               key={idx}
               data-sample-io="true"
-              className="my-4 rounded-2xl tyyoj-glass-subtle overflow-hidden border border-slate-900/12 dark:border-white/12"
+              className="my-4 rounded-xl bg-white/82 dark:bg-[#0f1420]/80 backdrop-blur-md border border-slate-900/10 dark:border-white/10 shadow-sm overflow-hidden"
             >
-              <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-900/[0.03] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-slate-900/[0.025] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10">
+                <span className="font-display font-medium text-lg tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-white">
                   {blk.title || t('markdown.sample_default_title')}
                 </span>
                 <button
@@ -426,57 +436,38 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-900/10 dark:divide-white/10">
-                <div className="p-3.5 min-w-0 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      {t('markdown.input_label')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void copy(blk.input, inKey)}
-                      title={t('ide.copy')}
-                      className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
-                    >
-                      {copiedKey === inKey ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                      <span>{copiedKey === inKey ? t('ide.copied') : t('ide.copy')}</span>
-                    </button>
+                {ioSides.map((side) => (
+                  <div
+                    key={side.key}
+                    className="p-4 min-w-0 space-y-2 bg-slate-900/[0.02] dark:bg-white/[0.015]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        {side.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void copy(side.value, side.key)}
+                        title={t('ide.copy')}
+                        className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
+                      >
+                        {copiedKey === side.key ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedKey === side.key ? t('ide.copied') : t('ide.copy')}</span>
+                      </button>
+                    </div>
+                    <pre className="font-mono text-xs sm:text-sm text-slate-900 dark:text-slate-100 bg-white/80 dark:bg-[#070b14]/85 border border-slate-900/10 dark:border-white/10 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
+                      {side.value}
+                    </pre>
                   </div>
-                  <pre className="font-mono text-xs sm:text-sm text-slate-900 dark:text-slate-100 bg-white/75 dark:bg-[#070b14]/75 border border-slate-900/10 dark:border-white/10 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
-                    {blk.input}
-                  </pre>
-                </div>
-
-                <div className="p-3.5 min-w-0 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      {t('markdown.output_label')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void copy(blk.output, outKey)}
-                      title={t('ide.copy')}
-                      className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
-                    >
-                      {copiedKey === outKey ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                      <span>{copiedKey === outKey ? t('ide.copied') : t('ide.copy')}</span>
-                    </button>
-                  </div>
-                  <pre className="font-mono text-xs sm:text-sm text-slate-900 dark:text-slate-100 bg-white/75 dark:bg-[#070b14]/75 border border-slate-900/10 dark:border-white/10 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
-                    {blk.output}
-                  </pre>
-                </div>
+                ))}
               </div>
 
               {blk.explain && (
-                <div className="px-4 py-3 border-t border-slate-900/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.02] text-xs sm:text-sm">
+                <div className="px-5 py-3.5 border-t border-slate-900/10 dark:border-white/10 bg-white/45 dark:bg-white/[0.02] text-xs sm:text-sm">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-pink-600 dark:text-pink-300 mb-1">
                     {t('markdown.explain_label')}
                   </div>
@@ -499,7 +490,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
             <div
               key={idx}
               data-sample-io="true"
-              className="my-3 rounded-xl tyyoj-glass-subtle p-3.5 space-y-2 border border-slate-900/10 dark:border-white/10"
+              className="my-3 rounded-xl bg-white/82 dark:bg-[#0f1420]/80 backdrop-blur-md p-4 space-y-2 border border-slate-900/10 dark:border-white/10 shadow-sm"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">

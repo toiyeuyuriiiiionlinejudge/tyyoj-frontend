@@ -14,7 +14,7 @@ export const AboutView: React.FC = () => {
     <div className="max-w-4xl mx-auto py-6 space-y-8">
       {/* Page Title */}
       <div className="space-y-2">
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+        <h1 className="font-display-page text-slate-900 dark:text-white flex items-center gap-3">
           <Info className="w-7 h-7 text-pink-500 dark:text-pink-400 shrink-0" />
           <span>{t('about.title')}</span>
         </h1>
@@ -23,7 +23,7 @@ export const AboutView: React.FC = () => {
 
       {/* Mission & Purpose */}
       <div className="rounded-2xl tyyoj-glass p-6 space-y-3.5">
-        <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <h2 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
           <Trophy className="w-5 h-5 text-pink-500 dark:text-pink-400" />
           <span>{t('about.mission_title')}</span>
         </h2>
@@ -37,7 +37,7 @@ export const AboutView: React.FC = () => {
 
       {/* Supported Contest Formats */}
       <div className="rounded-2xl tyyoj-glass p-6 space-y-4">
-        <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <h2 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
           <CheckCircle className="w-5 h-5 text-amber-500 dark:text-amber-400" />
           <span>{t('about.formats_title')}</span>
         </h2>
@@ -82,7 +82,7 @@ export const AboutView: React.FC = () => {
 
       {/* Submission Verdict Guide */}
       <div className="rounded-2xl tyyoj-glass p-6 space-y-4">
-        <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <h2 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
           <HelpCircle className="w-5 h-5 text-sky-500 dark:text-sky-400" />
           <span>{t('about.verdicts_title')}</span>
         </h2>
@@ -110,7 +110,7 @@ export const AboutView: React.FC = () => {
 
       {/* Academic Integrity & Fair Play */}
       <div className="rounded-2xl tyyoj-glass p-6 space-y-4">
-        <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <h2 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
           <AlertTriangle className="w-5 h-5 text-amber-500 dark:text-amber-400" />
           <span>{t('about.rules')}</span>
         </h2>
@@ -136,7 +136,7 @@ export const AboutView: React.FC = () => {
 
       {/* Frequently Asked Questions */}
       <div className="rounded-2xl tyyoj-glass p-6 space-y-4">
-        <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <h2 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
           <HelpCircle className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />
           <span>{t('about.faq')}</span>
         </h2>
@@ -163,7 +163,7 @@ export const AboutView: React.FC = () => {
 
       {/* Attribution & Legal Notice */}
       <div className="rounded-2xl tyyoj-glass p-6 space-y-3">
-        <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <h2 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
           <GitFork className="w-5 h-5 text-pink-500 dark:text-pink-400" />
           <span>{t('about.attribution_title')}</span>
         </h2>

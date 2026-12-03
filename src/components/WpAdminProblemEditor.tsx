@@ -431,7 +431,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
             {t('wpadmin.cancel')}
           </button>
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white truncate">
+            <h2 className="font-display text-lg font-medium text-slate-900 dark:text-white truncate">
               {isEditing ? `${t('wpadmin.edit_problem')}: ${editCode}` : t('admin.add_problem')}
             </h2>
           </div>

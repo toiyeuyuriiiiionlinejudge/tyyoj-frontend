@@ -138,7 +138,7 @@ export const OrganizationsView: React.FC = () => {
     <div className="space-y-6 py-4 sm:py-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+          <h1 className="font-display-page text-slate-900 dark:text-white flex items-center gap-2.5">
             <Building2 className="w-7 h-7 text-pink-500 dark:text-pink-400 shrink-0" />
             <span>{t('orgs.title')}</span>
           </h1>

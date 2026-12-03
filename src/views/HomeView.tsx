@@ -122,7 +122,7 @@ export const HomeView: React.FC = () => {
             )}
           </div>
 
-          <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-slate-50 leading-[1.14]">
+          <h1 className="font-display-page text-slate-900 dark:text-slate-50">
             {t('home.hero_title')}
           </h1>
 
@@ -178,7 +178,7 @@ export const HomeView: React.FC = () => {
       ) : (
         <section className="space-y-3.5">
           <div>
-            <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-slate-50">
+            <h2 className="font-display-section text-slate-900 dark:text-slate-50">
               {t('home.welcome_title')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">{t('home.welcome_subtitle')}</p>
@@ -229,7 +229,7 @@ export const HomeView: React.FC = () => {
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <h2 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
                 <Megaphone className="w-5 h-5 text-pink-500 dark:text-pink-400" />
                 {t('home.announcements_title')}
               </h2>
@@ -303,8 +303,8 @@ export const HomeView: React.FC = () => {
       <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Flame className="w-5 h-5 text-pink-500 dark:text-pink-400" />
+            <h3 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
+              <Flame className="w-5 h-5 text-pink-500 dark:text-pink-400 shrink-0" />
               {t('home.recent_problems')}
             </h3>
             <Link to="/problems" className="text-xs text-pink-600 dark:text-pink-300 hover:underline font-semibold">
@@ -347,8 +347,8 @@ export const HomeView: React.FC = () => {
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-amber-500 dark:text-amber-400" />
+            <h3 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />
               {t('home.active_contests')}
             </h3>
             <Link to="/contests" className="text-xs text-pink-600 dark:text-pink-300 hover:underline font-semibold">

@@ -363,7 +363,7 @@ export const ProblemsView: React.FC = () => {
       {/* Header & Uniform 38px Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+          <h1 className="font-display-page text-slate-900 dark:text-white flex items-center gap-2.5">
             <Code2 className="w-7 h-7 text-pink-500 dark:text-pink-400 shrink-0" />
             <span>{t('problems.title')}</span>
           </h1>
@@ -401,7 +401,7 @@ export const ProblemsView: React.FC = () => {
       {/* Topic / Difficulty Collection Glass Cards */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="font-display text-[1.35rem] sm:text-[1.5rem] font-medium tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-white">
             {t('problems.collections_title')}
           </h2>
         </div>
@@ -435,7 +435,7 @@ export const ProblemsView: React.FC = () => {
               >
                 <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-[3px] ${track.accentBar}`} />
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`text-xs font-bold ${track.accentText}`}>{t(track.labelKey)}</span>
+                  <span className={`font-display text-sm font-medium tracking-[-0.015em] ${track.accentText}`}>{t(track.labelKey)}</span>
                   <span className="font-mono text-[11px] tabular-nums-meta text-slate-500 dark:text-slate-400 shrink-0">
                     {track.rangeText}
                   </span>

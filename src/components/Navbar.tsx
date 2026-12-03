@@ -158,7 +158,7 @@ export const Navbar: React.FC = () => {
             className="w-8 h-8 rounded-full object-cover ring-2 ring-pink-400/50 group-hover:ring-pink-400 transition shrink-0"
           />
           <div className="whitespace-nowrap shrink-0">
-            <div className="font-display text-base xl:text-[17px] font-bold text-slate-900 dark:text-slate-50 tracking-tight leading-none">
+            <div className="font-display text-base xl:text-[17px] font-medium tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-slate-50">
               Toi Yêu Yuri
             </div>
             <div className="text-[9px] text-slate-500 dark:text-slate-400 uppercase tracking-[0.18em] font-semibold mt-0.5">

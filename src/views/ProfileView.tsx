@@ -218,7 +218,7 @@ export const ProfileView: React.FC = () => {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-rose-500/12 text-pink-600 dark:text-pink-400">
             <AlertCircle className="w-8 h-8" />
           </div>
-          <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+          <h2 className="font-display-section text-slate-900 dark:text-white">
             {t('profile.not_found')}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">{t('profile.not_found_desc')}</p>
@@ -261,7 +261,7 @@ export const ProfileView: React.FC = () => {
             <UserAvatar username={profile.username} avatarUrl={profile.avatar_url} size="xl" rounded="xl" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
+                <h1 className="font-display-page text-slate-900 dark:text-white truncate">
                   {profile.display_name_override || profile.username}
                 </h1>
                 {profile.display_name_override && (
@@ -346,7 +346,7 @@ export const ProfileView: React.FC = () => {
 
       {/* About / Bio Section */}
       <div className="rounded-2xl tyyoj-glass p-6">
-        <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+        <h2 className="font-display text-xl font-medium tracking-[-0.015em] text-slate-900 dark:text-white mb-3 flex items-center gap-2">
           <Edit3 className="w-4 h-4 text-pink-500" />
           <span>{t('profile.about')}</span>
         </h2>
@@ -391,7 +391,7 @@ export const ProfileView: React.FC = () => {
       {/* 52-Week Pure SVG Activity Heatmap */}
       <div className="rounded-2xl tyyoj-glass p-5 sm:p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <h2 className="font-display text-xl font-medium tracking-[-0.015em] text-slate-900 dark:text-white flex items-center gap-2">
             <Activity className="w-4 h-4 text-emerald-500 shrink-0" />
             <span>{t('profile.heatmap_title')}</span>
           </h2>
@@ -449,7 +449,7 @@ export const ProfileView: React.FC = () => {
       {/* Problem Rating Distribution Bar Chart */}
       <div className="rounded-2xl tyyoj-glass p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <h2 className="font-display text-xl font-medium tracking-[-0.015em] text-slate-900 dark:text-white flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-pink-500 shrink-0" />
             <span>{t('profile.rating_distribution')}</span>
           </h2>
@@ -521,7 +521,7 @@ export const ProfileView: React.FC = () => {
 
       {/* Solved Problems Grid */}
       <div className="rounded-2xl tyyoj-glass p-6">
-        <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+        <h2 className="font-display text-xl font-medium tracking-[-0.015em] text-slate-900 dark:text-white mb-3 flex items-center gap-2">
           <Code2 className="w-4 h-4 text-emerald-500" />
           <span>{t('profile.solved_problems')}</span>
         </h2>
@@ -551,7 +551,7 @@ export const ProfileView: React.FC = () => {
 
       {/* Recent Submissions */}
       <div className="rounded-2xl tyyoj-glass p-6">
-        <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+        <h2 className="font-display text-xl font-medium tracking-[-0.015em] text-slate-900 dark:text-white mb-3 flex items-center gap-2">
           <Clock className="w-4 h-4 text-pink-500" />
           <span>{t('profile.recent_submissions')}</span>
         </h2>

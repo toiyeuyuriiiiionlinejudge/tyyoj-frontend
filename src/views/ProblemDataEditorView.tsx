@@ -511,7 +511,7 @@ export const ProblemDataEditorView: React.FC = () => {
             <span>{t('data.back_to_admin')}</span>
           </Link>
           <div className="min-w-0">
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+            <h1 className="font-display text-[1.45rem] sm:text-[1.75rem] font-medium tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
               <span>{t('data.editing_title')}</span>
               <span className="font-mono text-pink-600 dark:text-pink-300">[{code}]</span>
               {problemName && (
@@ -565,7 +565,7 @@ export const ProblemDataEditorView: React.FC = () => {
       <form id="problem-data-form" onSubmit={handleSaveConfig} className="space-y-6">
         {/* Top Configuration & Drag-and-Drop ZIP Archive Zone */}
         <div className="p-6 rounded-2xl tyyoj-glass space-y-6">
-          <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white border-b border-slate-900/10 dark:border-white/10 pb-3">
+          <h2 className="font-display-section text-slate-900 dark:text-white border-b border-slate-900/10 dark:border-white/10 pb-3">
             {t('data.config_section')}
           </h2>
 

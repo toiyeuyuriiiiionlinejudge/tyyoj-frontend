@@ -701,7 +701,7 @@ export const SettingsView: React.FC = () => {
     <div className="max-w-5xl mx-auto py-8 space-y-6">
       <div className="tyyoj-glass rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+          <h1 className="font-display-page text-slate-900 dark:text-white flex items-center gap-2.5">
             <Settings className="w-6 h-6 text-pink-500 shrink-0" />
             <span>{t('settings.title')}</span>
           </h1>

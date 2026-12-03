@@ -74,7 +74,7 @@ export const JudgeStatusView: React.FC = () => {
   return (
     <div className="space-y-6 py-4 sm:py-6 max-w-6xl mx-auto">
       <div>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+        <h1 className="font-display-page text-slate-900 dark:text-white flex items-center gap-2.5">
           <Server className="w-7 h-7 text-pink-500 dark:text-pink-400 shrink-0" />
           <span>{t('status.title')}</span>
         </h1>

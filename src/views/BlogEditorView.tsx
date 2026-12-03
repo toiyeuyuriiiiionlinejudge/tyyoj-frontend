@@ -178,7 +178,7 @@ export const BlogEditorView: React.FC = () => {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-500/12 text-pink-600 dark:text-pink-400">
             <ShieldAlert className="w-8 h-8" />
           </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="font-display-page text-slate-900 dark:text-white">
             {t('auth.forbidden_title')}
           </h1>
           <p className="text-slate-600 dark:text-slate-300 max-w-md mx-auto text-sm">
@@ -213,7 +213,7 @@ export const BlogEditorView: React.FC = () => {
           <ArrowLeft className="w-4 h-4" />
           <span>{t('blog.back_to_blog')}</span>
         </Link>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+        <h1 className="font-display-page text-slate-900 dark:text-white">
           {isEdit ? t('blog.edit_title') : t('blog.create_title')}
         </h1>
       </div>

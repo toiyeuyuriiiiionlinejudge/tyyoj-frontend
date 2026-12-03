@@ -243,7 +243,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
             <ArrowLeft className="w-4 h-4" />
             {t('wpadmin.cancel')}
           </button>
-          <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+          <h2 className="font-display text-base sm:text-lg font-medium text-slate-900 dark:text-white truncate">
             {isEditing ? `${t('orgs.edit_org')}: ${editSlug}` : t('admin.add_org')}
           </h2>
         </div>

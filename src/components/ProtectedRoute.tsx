@@ -73,7 +73,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600 mb-6">
           <ShieldAlert className="w-8 h-8" />
         </div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-3">
+        <h1 className="font-display-page text-slate-900 dark:text-white mb-3">
           {t('auth.forbidden_title')}
         </h1>
         <p className="text-slate-600 dark:text-slate-400 mb-8 max-w-md mx-auto">

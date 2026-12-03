@@ -153,7 +153,7 @@ export const BlogView: React.FC = () => {
     <div className="max-w-5xl mx-auto py-4 sm:py-6 space-y-6 overflow-x-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="font-display-page text-slate-900 dark:text-white">
             {t('blog.title')}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">{t('blog.subtitle')}</p>
@@ -348,7 +348,7 @@ export const BlogView: React.FC = () => {
                 )}
 
                 <div className="space-y-2">
-                  <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+                  <h2 className="font-display-section text-slate-900 dark:text-white">
                     <Link
                       to={`/blog/${post.slug}`}
                       className="hover:text-pink-600 dark:hover:text-pink-300 transition"

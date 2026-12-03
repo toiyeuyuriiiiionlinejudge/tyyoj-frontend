@@ -488,7 +488,7 @@ export const OrganizationDetailView: React.FC = () => {
       <div className="max-w-xl mx-auto py-16 text-center space-y-4">
         <div className="tyyoj-glass rounded-2xl p-8 space-y-4">
           <Building2 className="w-12 h-12 mx-auto text-pink-500 opacity-80" />
-          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+          <h1 className="font-display-page text-slate-900 dark:text-white">
             {t('orgs.not_found')}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">{errorMsg}</p>
@@ -533,7 +533,7 @@ export const OrganizationDetailView: React.FC = () => {
               className="w-16 h-16 rounded-2xl object-cover border border-slate-900/10 dark:border-white/15 shadow-xs shrink-0"
             />
             <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+              <h1 className="font-display-page text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                 <span className="font-mono text-pink-600 dark:text-pink-400">
                   [{org.slug}]
                 </span>

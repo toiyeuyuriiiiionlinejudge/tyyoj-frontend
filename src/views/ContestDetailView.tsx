@@ -859,7 +859,7 @@ export const ContestDetailView: React.FC = () => {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-pink-500/12 text-pink-500">
             <Lock className="w-7 h-7" />
           </div>
-          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{loadError}</h1>
+          <h1 className="font-display-page text-slate-900 dark:text-white">{loadError}</h1>
           <Link
             to="/contests"
             className="tyyoj-btn-primary inline-flex items-center gap-2 px-4 min-h-[38px] rounded-lg text-sm font-semibold"
@@ -915,7 +915,7 @@ export const ContestDetailView: React.FC = () => {
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white break-words">
+                <h1 className="font-display-page text-slate-900 dark:text-white break-words">
                   {contest.name}
                 </h1>
                 {contest.org_short_name && contest.org_slug && (

@@ -707,7 +707,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             <ArrowLeft className="w-4 h-4" />
             {t('admin.cancel')}
           </button>
-          <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+          <h2 className="font-display text-base sm:text-lg font-medium text-slate-900 dark:text-white truncate">
             {isEditing ? `${t('admin.edit_contest_full')}: ${editKey}` : t('admin.add_contest_full')}
           </h2>
         </div>

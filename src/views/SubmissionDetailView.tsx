@@ -422,7 +422,7 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white font-mono">
+              <h1 className="font-display-page text-slate-900 dark:text-white tabular-nums-meta">
                 #{detail.id}
               </h1>
               {detail.status === 'done' ? (

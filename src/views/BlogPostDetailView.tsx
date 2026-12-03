@@ -284,7 +284,7 @@ export const BlogPostDetailView: React.FC = () => {
             )}
           </div>
 
-          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+          <h1 className="font-display-page text-slate-900 dark:text-white">
             {post.title}
           </h1>
 
@@ -330,7 +330,7 @@ export const BlogPostDetailView: React.FC = () => {
 
       {/* Comments Section */}
       <section className="rounded-3xl tyyoj-glass p-6 sm:p-8 space-y-5">
-        <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <h2 className="font-display-section text-slate-900 dark:text-white flex items-center gap-2">
           <MessageSquare className="w-5 h-5 text-pink-500" />
           <span>{t('blog.comments_title', { count: comments.length })}</span>
         </h2>

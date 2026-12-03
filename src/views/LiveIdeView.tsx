@@ -1038,7 +1038,7 @@ export const LiveIdeView: React.FC = () => {
             <div className="p-1.5 rounded-lg bg-pink-500/15 text-pink-600 dark:text-pink-300">
               <Terminal className="w-4 h-4" />
             </div>
-            <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white whitespace-nowrap">
+            <h1 className="font-display text-base sm:text-lg font-medium tracking-[-0.015em] text-slate-900 dark:text-white whitespace-nowrap">
               {t('nav.liveide')}
             </h1>
           </div>

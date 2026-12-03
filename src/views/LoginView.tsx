@@ -231,7 +231,7 @@ export const LoginView: React.FC = () => {
           alt="Toi Yêu Yuri Online Judge (TYYOJ) Logo"
           className="w-14 h-14 rounded-2xl object-cover ring-2 ring-pink-400/40 mx-auto shadow-md"
         />
-        <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white flex items-center justify-center gap-2">
+        <h1 className="font-display-page text-slate-900 dark:text-white flex items-center justify-center gap-2">
           {isRegister ? (
             <UserPlus className="w-5 h-5 text-pink-500 dark:text-pink-400" />
           ) : (

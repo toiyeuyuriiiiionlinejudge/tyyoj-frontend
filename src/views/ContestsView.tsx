@@ -285,7 +285,7 @@ export const ContestsView: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to={`/contest/${c.key}`}
-                  className="font-display text-xl font-bold text-slate-900 dark:text-white hover:text-pink-600 dark:hover:text-pink-300 transition"
+                  className="font-display text-xl font-medium tracking-[-0.015em] leading-[1.2] text-slate-900 dark:text-white hover:text-pink-600 dark:hover:text-pink-300 transition"
                 >
                   {c.name}
                 </Link>
@@ -415,7 +415,7 @@ export const ContestsView: React.FC = () => {
     <div className="space-y-6 py-4 sm:py-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+          <h1 className="font-display-page text-slate-900 dark:text-white flex items-center gap-2.5">
             <Trophy className="w-7 h-7 text-amber-500 shrink-0" />
             <span>{t('contests.title')}</span>
           </h1>

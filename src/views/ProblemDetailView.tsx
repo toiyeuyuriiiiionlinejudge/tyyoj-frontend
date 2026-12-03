@@ -613,7 +613,7 @@ export const ProblemDetailView: React.FC = () => {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-500/12 text-pink-600 dark:text-pink-400">
             <ShieldAlert className="w-8 h-8" />
           </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="font-display-page text-slate-900 dark:text-white">
             {contestKey ? t('problem.contest_forbidden_title') : t('problem.private_title')}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
@@ -696,7 +696,7 @@ export const ProblemDetailView: React.FC = () => {
     <div className="min-w-0 space-y-6">
       {/* Editorial Problem Header */}
       <div className="rounded-2xl tyyoj-glass p-6 space-y-3.5">
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">
+        <h1 className="font-display-page text-slate-900 dark:text-white">
           {problem.name}
         </h1>
         <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums-meta text-slate-600 dark:text-slate-300">
@@ -881,85 +881,112 @@ export const ProblemDetailView: React.FC = () => {
           </div>
         )}
 
-        <div className="space-y-4 pt-1" data-sample-io="true">
-          <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-            {t('problem.samples')}
-          </h3>
+        <section
+          className="rounded-xl bg-white/82 dark:bg-[#0f1420]/80 backdrop-blur-md border border-slate-900/10 dark:border-white/10 shadow-sm dark:shadow-[0_14px_40px_-14px_rgba(2,6,23,0.72)] p-5 space-y-4 min-w-0"
+          data-sample-io="true"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-900/10 dark:border-white/10">
+            <h2 className="font-display font-medium text-[1.35rem] sm:text-[1.6rem] tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-white">
+              {t('problem.samples')}
+            </h2>
+            {problem.samples && problem.samples.length === 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleTrySampleInLiveIde(
+                    problem.samples![0].input,
+                    problem.samples![0].output,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-pink-500/12 hover:bg-pink-500/20 text-pink-700 dark:text-pink-300 border border-pink-500/25 transition cursor-pointer"
+              >
+                <Terminal className="w-3 h-3 shrink-0" />
+                <span>{t('markdown.run_in_liveide')}</span>
+              </button>
+            )}
+          </div>
+
           {!problem.samples || problem.samples.length === 0 ? (
-            <div className="tyyoj-glass-subtle rounded-xl p-4 text-xs text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl bg-slate-900/[0.035] dark:bg-[#070b14]/50 border border-slate-900/10 dark:border-white/10 p-4 text-xs text-slate-500 dark:text-slate-400">
               {t('problem.no_samples')}
             </div>
           ) : (
-            <div className="space-y-4">
-              {problem.samples.map((sample, idx) => (
-                <div key={idx} className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      {problem.samples && problem.samples.length > 1
-                        ? `${t('problem.sample_case')} #${idx + 1}`
-                        : t('markdown.sample_default_title')}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleTrySampleInLiveIde(sample.input, sample.output)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-pink-500/12 hover:bg-pink-500/20 text-pink-700 dark:text-pink-300 border border-pink-500/25 transition cursor-pointer"
-                    >
-                      <Terminal className="w-3 h-3 shrink-0" />
-                      <span>{t('markdown.run_in_liveide')}</span>
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="tyyoj-glass rounded-xl p-4 min-w-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-                          {t('problem.sample_input')}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleCopySample(sample.input, `sample-in-${idx}`)}
-                          className="text-slate-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
-                          title={t('ide.copy')}
-                        >
-                          {copiedSample === `sample-in-${idx}` ? (
-                            <Check className="w-4 h-4 text-emerald-500" />
-                          ) : (
-                            <Copy className="w-4 h-4" />
-                          )}
-                        </button>
-                      </div>
-                      <pre className="font-mono text-sm text-slate-900 dark:text-slate-100 bg-white/75 dark:bg-[#070b14]/75 border border-slate-900/10 dark:border-white/10 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
-                        {sample.input || t('problem.empty_sample')}
-                      </pre>
-                    </div>
+            <div className="space-y-5">
+              {problem.samples.map((sample, idx) => {
+                const isMulti = (problem.samples?.length ?? 0) > 1;
+                const pairs = [
+                  {
+                    id: `sample-in-${idx}`,
+                    label: t('problem.sample_input'),
+                    value: sample.input,
+                  },
+                  {
+                    id: `sample-out-${idx}`,
+                    label: t('problem.sample_output'),
+                    value: sample.output,
+                  },
+                ];
 
-                    <div className="tyyoj-glass rounded-xl p-4 min-w-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-                          {t('problem.sample_output')}
+                return (
+                  <div
+                    key={idx}
+                    className={
+                      isMulti && idx > 0
+                        ? 'pt-4 border-t border-slate-900/10 dark:border-white/10 space-y-3'
+                        : 'space-y-3'
+                    }
+                  >
+                    {isMulti && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-display font-medium text-base tracking-[-0.015em] text-slate-800 dark:text-slate-100">
+                          {t('problem.sample_case')} {idx + 1}
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleCopySample(sample.output, `sample-out-${idx}`)}
-                          className="text-slate-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
-                          title={t('ide.copy')}
+                          onClick={() => handleTrySampleInLiveIde(sample.input, sample.output)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-pink-500/12 hover:bg-pink-500/20 text-pink-700 dark:text-pink-300 border border-pink-500/25 transition cursor-pointer"
                         >
-                          {copiedSample === `sample-out-${idx}` ? (
-                            <Check className="w-4 h-4 text-emerald-500" />
-                          ) : (
-                            <Copy className="w-4 h-4" />
-                          )}
+                          <Terminal className="w-3 h-3 shrink-0" />
+                          <span>{t('markdown.run_in_liveide')}</span>
                         </button>
                       </div>
-                      <pre className="font-mono text-sm text-slate-900 dark:text-slate-100 bg-white/75 dark:bg-[#070b14]/75 border border-slate-900/10 dark:border-white/10 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
-                        {sample.output || t('problem.empty_sample')}
-                      </pre>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {pairs.map((side) => (
+                        <div
+                          key={side.id}
+                          className="rounded-xl bg-slate-900/[0.035] dark:bg-[#070b14]/50 border border-slate-900/10 dark:border-white/10 p-4 min-w-0"
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                              {side.label}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopySample(side.value, side.id)}
+                              className="text-slate-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
+                              title={t('ide.copy')}
+                            >
+                              {copiedSample === side.id ? (
+                                <Check className="w-4 h-4 text-emerald-500" />
+                              ) : (
+                                <Copy className="w-4 h-4" />
+                              )}
+                            </button>
+                          </div>
+                          <pre className="font-mono text-sm text-slate-900 dark:text-slate-100 bg-white/80 dark:bg-[#070b14]/85 border border-slate-900/10 dark:border-white/10 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
+                            {side.value || t('problem.empty_sample')}
+                          </pre>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
-        </div>
+        </section>
 
         {problem.notes && (
           <div className="tyyoj-glass rounded-2xl p-5 space-y-2 min-w-0">

@@ -178,7 +178,7 @@ export const AdminUsersPanel: React.FC<AdminUsersPanelProps> = ({
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+          <h2 className="font-display text-lg font-medium text-slate-900 dark:text-white">
             {t('usersMgmt.title')}
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums-meta">
