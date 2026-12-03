@@ -1645,19 +1645,36 @@ export const ContestDetailView: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-900/10 dark:divide-white/10 tabular-nums-meta">
                 {submissions.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                  <tr
+                    key={s.id}
+                    data-submission-row-id={s.id}
+                    onClick={() => navigate(`/submission/${s.id}`)}
+                    className="hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] cursor-pointer transition"
+                  >
                     <td className="py-3 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                      <Link to={`/submission/${s.id}`} className="hover:underline">
+                      <Link
+                        to={`/submission/${s.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:underline font-semibold"
+                      >
                         #{s.id}
                       </Link>
                     </td>
                     <td className="py-3 px-4 font-sans font-semibold whitespace-nowrap">
-                      <Link to={`/user/${s.username}`} className="hover:text-pink-500">
+                      <Link
+                        to={`/user/${s.username}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:text-pink-500"
+                      >
                         {s.username}
                       </Link>
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <Link to={`/problem/${s.problem}?contest=${contest.key}`} className="text-pink-500 font-bold">
+                      <Link
+                        to={`/problem/${s.problem}?contest=${contest.key}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-pink-500 font-bold hover:underline"
+                      >
                         {s.problem}
                       </Link>
                     </td>

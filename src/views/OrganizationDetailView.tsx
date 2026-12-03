@@ -3,7 +3,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -153,6 +153,7 @@ export const OrganizationDetailView: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { token, user } = useAuth();
   const { t, lang: globalLang } = useI18n();
+  const navigate = useNavigate();
 
   const [org, setOrg] = useState<OrgDetailData | null>(null);
   const [selectedTab, setSelectedTab] = useState<OrgTab>('home');
@@ -1097,19 +1098,36 @@ export const OrganizationDetailView: React.FC = () => {
                 </tr>
               ) : (
                 submissions.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                  <tr
+                    key={s.id}
+                    data-submission-row-id={s.id}
+                    onClick={() => navigate(`/submission/${s.id}`)}
+                    className="hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] cursor-pointer transition"
+                  >
                     <td className="py-3 px-4 font-mono tabular-nums-meta">
-                      <Link to={`/submission/${s.id}`} className="text-pink-600 dark:text-pink-400 hover:underline">
+                      <Link
+                        to={`/submission/${s.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-pink-600 dark:text-pink-400 hover:underline font-semibold"
+                      >
                         #{s.id}
                       </Link>
                     </td>
                     <td className="py-3 px-4 font-semibold">
-                      <Link to={`/user/${s.user}`} className="hover:underline">
+                      <Link
+                        to={`/user/${s.user}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:underline"
+                      >
                         {s.user}
                       </Link>
                     </td>
                     <td className="py-3 px-4 font-mono">
-                      <Link to={`/problem/${s.problem}`} className="hover:underline">
+                      <Link
+                        to={`/problem/${s.problem}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:underline"
+                      >
                         {s.problem}
                       </Link>
                     </td>

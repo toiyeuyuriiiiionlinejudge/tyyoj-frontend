@@ -57,6 +57,9 @@ interface ProblemDataPayload {
   checker_args: string;
   custom_checker_file: string;
   output_limit_length: number | null;
+  short_circuit?: boolean;
+  partial_points?: boolean;
+  testcase_visibility?: string;
   archive_files: string[];
   generated_yaml: string;
   testcases: Array<{
@@ -80,6 +83,23 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function normalizeTestcaseVisibility(raw?: string | null): string {
+  switch (raw) {
+    case 'summary_only':
+    case 'subtask_only':
+    case 'case_verdict_only':
+    case 'full_detail':
+      return raw;
+    case 'everyone':
+      return 'full_detail';
+    case 'authors':
+    case 'hidden':
+      return 'summary_only';
+    default:
+      return 'case_verdict_only';
+  }
 }
 
 export const ProblemDataEditorView: React.FC = () => {
@@ -112,6 +132,9 @@ export const ProblemDataEditorView: React.FC = () => {
   const [checkerArgs, setCheckerArgs] = useState('');
   const [customCheckerFile, setCustomCheckerFile] = useState('');
   const [outputLimitInput, setOutputLimitInput] = useState('');
+  const [shortCircuit, setShortCircuit] = useState(false);
+  const [partialPoints, setPartialPoints] = useState(true);
+  const [testcaseVisibility, setTestcaseVisibility] = useState('case_verdict_only');
 
   const [archiveFiles, setArchiveFiles] = useState<string[]>([]);
   const [generatedYaml, setGeneratedYaml] = useState('');
@@ -141,6 +164,9 @@ export const ProblemDataEditorView: React.FC = () => {
     setCheckerArgs(d.checker_args || '');
     setCustomCheckerFile(d.custom_checker_file || '');
     setOutputLimitInput(d.output_limit_length != null ? String(d.output_limit_length) : '');
+    setShortCircuit(Boolean(d.short_circuit ?? false));
+    setPartialPoints(d.partial_points ?? true);
+    setTestcaseVisibility(normalizeTestcaseVisibility(d.testcase_visibility));
     setArchiveFiles(d.archive_files || []);
     setGeneratedYaml(d.generated_yaml || '');
     setRows(
@@ -347,6 +373,9 @@ export const ProblemDataEditorView: React.FC = () => {
           checker_args: checkerArgs,
           custom_checker_file: customCheckerFile.trim(),
           output_limit_length: parsedOutLimit,
+          short_circuit: shortCircuit,
+          partial_points: partialPoints,
+          testcase_visibility: testcaseVisibility,
           clear_zip: clearZip,
           testcases: activeRows,
         }),
@@ -804,6 +833,37 @@ export const ProblemDataEditorView: React.FC = () => {
                   </span>
                 )}
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                {t('data.testcase_visibility')}
+              </label>
+              <select
+                value={testcaseVisibility}
+                onChange={(e) => setTestcaseVisibility(e.target.value)}
+                className="w-full tyyoj-select text-xs"
+              >
+                <option value="case_verdict_only">{t('wpadmin.tc_vis_case_verdict_only')}</option>
+                <option value="subtask_only">{t('wpadmin.tc_vis_subtask_only')}</option>
+                <option value="summary_only">{t('wpadmin.tc_vis_summary_only')}</option>
+                <option value="full_detail">{t('wpadmin.tc_vis_full_detail')}</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col justify-center gap-2 rounded-xl tyyoj-glass-subtle p-3.5 border border-slate-900/10 dark:border-white/10">
+              <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={shortCircuit}
+                  onChange={(e) => setShortCircuit(e.target.checked)}
+                  className="rounded border-slate-300 dark:border-slate-700 text-pink-600 focus:ring-pink-500"
+                />
+                <span>{t('data.short_circuit')}</span>
+              </label>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                {t('data.short_circuit_help')}
+              </p>
             </div>
           </div>
         </div>

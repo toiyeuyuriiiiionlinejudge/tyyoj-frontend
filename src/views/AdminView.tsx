@@ -4,7 +4,7 @@
  */
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useSocketRoom } from '../utils/realtime';
 import {
@@ -213,6 +213,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
   const { token, user } = useAuth();
   const { t, lang: globalLang } = useI18n();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const [selectedTab, setSelectedTab] = useState<TabKey>(() => {
     if (initialTab) return initialTab;
@@ -1103,6 +1104,27 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                             >
                               <Globe className="w-3.5 h-3.5 text-sky-500" />
                             </button>
+                            {canRejudgeSubFlag && (
+                              <button
+                                onClick={async () => {
+                                  if (!confirm(`${t('admin.rejudge_problem_btn')} (${p.code})?`)) return;
+                                  const res = await fetch(`/api/v2/admin/problems/${p.code}/rejudge`, {
+                                    method: 'POST',
+                                    headers: getHeaders(),
+                                  });
+                                  const d = await res.json();
+                                  if (res.ok) {
+                                    showToast(d.message || t('admin.rejudge_ok'));
+                                  } else {
+                                    showToast(d.error || t('admin.rejudge_err'), true);
+                                  }
+                                }}
+                                className="tyyoj-btn-secondary p-1.5 rounded-lg text-amber-500 cursor-pointer"
+                                title={t('admin.rejudge_problem_btn')}
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             {canDeleteAdminProblemFlag && (
                               <button
                                 onClick={async () => {
@@ -1385,6 +1407,27 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                                   >
                                     <Globe className="w-3.5 h-3.5 text-sky-500" />
                                   </button>
+                                  {canRejudgeSubFlag && (
+                                    <button
+                                      onClick={async () => {
+                                        if (!confirm(`${t('admin.rejudge_contest_btn')} (${c.key})?`)) return;
+                                        const res = await fetch(`/api/v2/admin/contests/${c.key}/rejudge`, {
+                                          method: 'POST',
+                                          headers: getHeaders(),
+                                        });
+                                        const d = await res.json();
+                                        if (res.ok) {
+                                          showToast(d.message || t('admin.rejudge_ok'));
+                                        } else {
+                                          showToast(d.error || t('admin.rejudge_err'), true);
+                                        }
+                                      }}
+                                      className="tyyoj-btn-secondary p-1.5 rounded-lg text-amber-500 cursor-pointer"
+                                      title={t('admin.rejudge_contest_btn')}
+                                    >
+                                      <RotateCcw className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
                                   <button
                                     onClick={async () => {
                                       if (!confirm(`${t('admin.confirm_delete_contest')} ${c.key}?`)) return;
@@ -1593,8 +1636,21 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 </thead>
                 <tbody className="divide-y divide-slate-900/10 dark:divide-white/10 tabular-nums-meta">
                   {submissions.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">#{s.id}</td>
+                    <tr
+                      key={s.id}
+                      data-submission-row-id={s.id}
+                      onClick={() => navigate(`/submission/${s.id}`)}
+                      className="hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] cursor-pointer transition"
+                    >
+                      <td className="py-3 px-4 font-mono font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        <Link
+                          to={`/submission/${s.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="hover:text-pink-600 dark:hover:text-pink-300 hover:underline"
+                        >
+                          #{s.id}
+                        </Link>
+                      </td>
                       <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">{s.username}</td>
                       <td className="py-3 px-4 font-mono text-pink-600 dark:text-pink-400 whitespace-nowrap">{s.problem_code}</td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{s.language}</td>
@@ -1603,7 +1659,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       </td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{s.points}</td>
                       <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{(s.time_taken ?? 0).toFixed(2)}s | {s.memory_taken ?? 0}KB</td>
-                      <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                      <td
+                        className="py-3 px-4 text-right space-x-1 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {canRejudgeSubFlag && (
                           <button
                             onClick={() => handleRejudge(s.id)}

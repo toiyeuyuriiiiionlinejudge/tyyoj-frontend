@@ -149,7 +149,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
     is_organization_private: false,
     organization_id: null,
     submission_source_visibility: 'global',
-    testcase_visibility: 'authors',
+    testcase_visibility: 'case_verdict_only',
     testcase_result_visibility: 'all',
     pdf_url: '',
     source: '',
@@ -225,7 +225,12 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               is_organization_private: p.is_organization_private ?? false,
               organization_id: p.organization_id ?? null,
               submission_source_visibility: p.submission_source_visibility || 'global',
-              testcase_visibility: p.testcase_visibility || 'authors',
+              testcase_visibility:
+                p.testcase_visibility === 'everyone'
+                  ? 'full_detail'
+                  : p.testcase_visibility === 'authors' || p.testcase_visibility === 'hidden'
+                    ? 'summary_only'
+                    : p.testcase_visibility || 'case_verdict_only',
               testcase_result_visibility: p.testcase_result_visibility || 'all',
               pdf_url: p.pdf_url || '',
               source: p.source || '',
@@ -735,9 +740,10 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               onChange={(e) => setForm({ ...form, testcase_visibility: e.target.value })}
               className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
             >
-              <option value="authors">{t('wpadmin.tc_vis_authors')}</option>
-              <option value="everyone">{t('wpadmin.tc_vis_everyone')}</option>
-              <option value="hidden">{t('wpadmin.tc_vis_hidden')}</option>
+              <option value="case_verdict_only">{t('wpadmin.tc_vis_case_verdict_only')}</option>
+              <option value="subtask_only">{t('wpadmin.tc_vis_subtask_only')}</option>
+              <option value="summary_only">{t('wpadmin.tc_vis_summary_only')}</option>
+              <option value="full_detail">{t('wpadmin.tc_vis_full_detail')}</option>
             </select>
           </div>
 

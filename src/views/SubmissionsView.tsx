@@ -3,7 +3,7 @@
  */
 
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, Code2, RotateCcw, XCircle } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
@@ -51,6 +51,7 @@ export const SubmissionsView: React.FC = () => {
   const { resolvedTheme } = useTheme();
   const { t } = useI18n();
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
   const [activeSourceModal, setActiveSourceModal] = useState<{
     id: number;
@@ -151,11 +152,16 @@ export const SubmissionsView: React.FC = () => {
   const handleRejudge = async (id: number) => {
     if (!token) return;
     try {
-      const res = await fetch(`/api/admin/rejudge/${id}`, {
+      const res = await fetch(`/api/v2/submission/${id}/rejudge`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
+        qc.setQueryData<Submission[]>(['submissions'], (prev = []) =>
+          prev.map((s) =>
+            s.id === id ? { ...s, verdict: 'QU', points: 0, time_taken: 0, memory_taken: 0 } : s,
+          ),
+        );
         qc.invalidateQueries({ queryKey: ['submissions'] });
       }
     } catch {
@@ -166,7 +172,7 @@ export const SubmissionsView: React.FC = () => {
   const handleAbort = async (id: number) => {
     if (!token) return;
     try {
-      const res = await fetch(`/api/admin/abort/${id}`, {
+      const res = await fetch(`/api/v2/submission/${id}/abort`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -215,15 +221,25 @@ export const SubmissionsView: React.FC = () => {
                 </tr>
               ) : (
                 submissions.map((sub) => (
-                  <tr key={sub.id} className="hover:bg-white/50 dark:hover:bg-white/5 transition">
+                  <tr
+                    key={sub.id}
+                    data-submission-row-id={sub.id}
+                    onClick={() => navigate(`/submission/${sub.id}`)}
+                    className="hover:bg-white/50 dark:hover:bg-white/5 transition cursor-pointer"
+                  >
                     <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                      <Link to={`/submission/${sub.id}`} className="hover:text-pink-600 dark:hover:text-pink-300 hover:underline">
+                      <Link
+                        to={`/submission/${sub.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:text-pink-600 dark:hover:text-pink-300 hover:underline font-semibold"
+                      >
                         #{sub.id}
                       </Link>
                     </td>
                     <td className="px-5 py-3.5 font-sans font-bold text-slate-900 dark:text-white whitespace-nowrap">
                       <Link
                         to={`/user/${sub.username}`}
+                        onClick={(e) => e.stopPropagation()}
                         className="inline-flex items-center gap-2 hover:underline hover:text-pink-600 dark:hover:text-pink-300 transition"
                       >
                         <UserAvatar username={sub.username} avatarUrl={sub.avatar_url} size="xs" />
@@ -231,7 +247,11 @@ export const SubmissionsView: React.FC = () => {
                       </Link>
                     </td>
                     <td className="px-5 py-3.5 text-pink-600 dark:text-pink-300 font-bold whitespace-nowrap">
-                      <Link to={`/problem/${sub.problem}`} className="hover:underline">
+                      <Link
+                        to={`/problem/${sub.problem}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:underline"
+                      >
                         {sub.problem}
                       </Link>
                     </td>
@@ -252,7 +272,10 @@ export const SubmissionsView: React.FC = () => {
                           : `${sub.memory_taken} KB`
                         : '-'}
                     </td>
-                    <td className="px-5 py-3.5 text-right space-x-2 font-sans whitespace-nowrap">
+                    <td
+                      className="px-5 py-3.5 text-right space-x-2 font-sans whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <button
                         type="button"
                         onClick={() => handleViewSource(sub.id)}

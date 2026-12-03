@@ -4,7 +4,7 @@
  * (`case_points / case_total`), per-testcase verdicts, compiler output, and source code.
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CodeMirror from '@uiw/react-codemirror';
@@ -14,11 +14,16 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Code2,
   HardDrive,
+  Layers,
   Loader2,
   RotateCcw,
+  Server,
+  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
@@ -29,14 +34,35 @@ import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 
-interface SubmissionTestcaseItem {
-  testcase_id?: number | null;
+interface SubmissionSubtaskItem {
+  batch_id: number;
   verdict: string;
   points: number;
+  max_points: number;
+  passed_cases: number;
+  total_cases: number;
+  time_ms: number;
+  memory_kb: number;
+}
+
+interface SubmissionTestcaseItem {
+  testcase_id?: number | null;
+  case_number?: number;
+  batch_id?: number;
+  verdict: string;
+  status?: string;
+  points: number;
+  max_points?: number;
   time_taken: number;
+  time_ms?: number;
   memory_taken: number;
+  memory_kb?: number;
   stdout?: string | null;
   stderr?: string | null;
+  checker_feedback?: string | null;
+  input_preview?: string | null;
+  expected_preview?: string | null;
+  output_preview?: string | null;
 }
 
 interface SubmissionDetailData {
@@ -45,6 +71,7 @@ interface SubmissionDetailData {
   username: string;
   avatar_url?: string;
   problem: string;
+  contest_key?: string | null;
   language: string;
   status: 'queued' | 'compiling' | 'judging' | 'done' | string;
   result: string | null;
@@ -62,6 +89,11 @@ interface SubmissionDetailData {
   memory_taken: number;
   compile_error: string;
   submitted_at: string;
+  rejudged_at?: string | null;
+  judge_node?: string | null;
+  is_admin_view?: boolean;
+  effective_visibility?: string;
+  subtasks?: SubmissionSubtaskItem[];
   testcases: SubmissionTestcaseItem[];
   is_owner?: boolean;
   can_view_source?: boolean;
@@ -95,6 +127,14 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
   const { resolvedTheme } = useTheme();
   const { t } = useI18n();
   const qc = useQueryClient();
+
+  const [expandedCases, setExpandedCases] = useState<Record<number, boolean>>({});
+  const [actionBanner, setActionBanner] = useState<{ msg: string; err?: boolean } | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+
+  const toggleCaseInspect = (idx: number) => {
+    setExpandedCases((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  };
 
   const invalidId = !Number.isInteger(subId) || subId <= 0;
   const queryKey = useMemo(
@@ -208,13 +248,61 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
   });
 
   const handleRejudge = async () => {
-    if (!token || !detail) return;
-    const res = await fetch(`/api/admin/rejudge/${detail.id}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
-      void refetch();
+    if (!token || !detail || actionBusy) return;
+    setActionBusy(true);
+    setActionBanner(null);
+    try {
+      const res = await fetch(`/api/v2/submission/${detail.id}/rejudge`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        qc.setQueryData<SubmissionDetailData>(queryKey, (prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'queued',
+                verdict: 'QU',
+                result: null,
+                current_case: 0,
+                passed_cases: 0,
+                points: 0,
+                case_points: 0,
+                compile_error: '',
+                subtasks: [],
+                testcases: [],
+              }
+            : prev,
+        );
+        setActionBanner({ msg: t('submission.rejudge_queued_toast') });
+        void refetch();
+      } else {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionBanner({ msg: d.error || t('admin.rejudge_err'), err: true });
+      }
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleAbort = async () => {
+    if (!token || !detail || actionBusy) return;
+    setActionBusy(true);
+    setActionBanner(null);
+    try {
+      const res = await fetch(`/api/v2/submission/${detail.id}/abort`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        setActionBanner({ msg: t('submission.abort_done_toast') });
+        void refetch();
+      } else {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionBanner({ msg: d.error || t('admin.abort_err'), err: true });
+      }
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -265,24 +353,69 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to="/submissions"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-pink-600 dark:text-pink-300 hover:underline"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>{t('submission.back_to_submissions')}</span>
-        </Link>
-        {detail.can_rejudge && (
-          <button
-            type="button"
-            onClick={handleRejudge}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition cursor-pointer"
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/submissions"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-pink-600 dark:text-pink-300 hover:underline"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>{t('submissions.rejudge')}</span>
-          </button>
-        )}
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('submission.back_to_submissions')}</span>
+          </Link>
+          {detail.contest_key && (
+            <Link
+              to={`/contest/${detail.contest_key}`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg tyyoj-glass-subtle text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 hover:text-pink-600 dark:hover:text-pink-300 transition"
+            >
+              <span>{t('problem.contest_mode')}: {detail.contest_key}</span>
+            </Link>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {detail.is_admin_view && (
+            <span
+              data-testid="submission-admin-view-badge"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{t('submission.admin_view_badge')}</span>
+            </span>
+          )}
+          {detail.can_abort && isRunning && (
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={handleAbort}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer"
+            >
+              <XCircle className="w-3.5 h-3.5" />
+              <span>{t('submissions.abort')}</span>
+            </button>
+          )}
+          {detail.can_rejudge && (
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={handleRejudge}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 disabled:opacity-50 transition cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{t('submissions.rejudge')}</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {actionBanner && (
+        <div
+          className={`rounded-xl px-4 py-2.5 text-xs font-semibold border ${
+            actionBanner.err
+              ? 'bg-rose-500/12 border-rose-500/30 text-rose-700 dark:text-rose-300'
+              : 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
+          {actionBanner.msg}
+        </div>
+      )}
 
       {/* Primary Summary Card */}
       <div className="rounded-2xl tyyoj-glass p-6 space-y-5">
@@ -321,7 +454,11 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
               </Link>
               <span>&bull;</span>
               <Link
-                to={`/problem/${detail.problem}`}
+                to={
+                  detail.contest_key
+                    ? `/problem/${detail.problem}?contest=${detail.contest_key}`
+                    : `/problem/${detail.problem}`
+                }
                 className="font-mono font-bold text-pink-600 dark:text-pink-300 hover:underline"
               >
                 {detail.problem}
@@ -330,6 +467,18 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
               <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-900/5 dark:bg-white/10">
                 {detail.language}
               </span>
+              {detail.effective_visibility && (
+                <>
+                  <span>&bull;</span>
+                  <span
+                    data-testid="submission-effective-visibility"
+                    className="text-xs px-2 py-0.5 rounded-md bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                  >
+                    {t('submission.visibility_label')}:{' '}
+                    {t(`wpadmin.tc_vis_${detail.effective_visibility}`)}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -374,6 +523,20 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
             <HardDrive className="w-3.5 h-3.5 text-purple-500" />
             {formatMemoryMb(memKb)}
           </span>
+          {detail.judge_node && (
+            <span
+              data-testid="submission-judge-node"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs"
+            >
+              <Server className="w-3.5 h-3.5" />
+              {t('submission.judge_node_label')}: {detail.judge_node}
+            </span>
+          )}
+          {detail.rejudged_at && (
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {t('submission.rejudged_at_label')}: {new Date(detail.rejudged_at).toLocaleString()}
+            </span>
+          )}
         </div>
 
         {detail.compile_error?.trim() && (
@@ -388,8 +551,62 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
         )}
       </div>
 
+      {/* Subtask Breakdown (when batched subtasks are available) */}
+      {detail.subtasks && detail.subtasks.length > 0 && (
+        <div
+          data-testid="submission-subtask-breakdown"
+          className="rounded-2xl tyyoj-glass overflow-hidden"
+        >
+          <div className="px-5 py-3.5 border-b border-slate-900/10 dark:border-white/10 font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+            <Layers className="w-4 h-4 text-indigo-500" />
+            <span>{t('submission.subtask_breakdown')}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm font-mono tabular-nums">
+              <thead className="bg-white/40 dark:bg-black/20 border-b border-slate-900/10 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                <tr>
+                  <th className="px-5 py-2.5">{t('submission.subtask_label')}</th>
+                  <th className="px-5 py-2.5">{t('submissions.verdict')}</th>
+                  <th className="px-5 py-2.5 text-right">{t('submission.subtask_passed')}</th>
+                  <th className="px-5 py-2.5 text-right">{t('submission.points_col')}</th>
+                  <th className="px-5 py-2.5 text-right">{t('submissions.time')}</th>
+                  <th className="px-5 py-2.5 text-right">{t('submissions.memory')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-900/8 dark:divide-white/8">
+                {detail.subtasks.map((st) => (
+                  <tr key={`subtask-${st.batch_id}`}>
+                    <td className="px-5 py-2.5 font-semibold text-slate-700 dark:text-slate-200">
+                      #{st.batch_id}
+                    </td>
+                    <td className="px-5 py-2.5">
+                      <VerdictBadge verdict={st.verdict} variant="compact" />
+                    </td>
+                    <td className="px-5 py-2.5 text-right text-slate-600 dark:text-slate-300">
+                      {st.passed_cases} / {st.total_cases}
+                    </td>
+                    <td className="px-5 py-2.5 text-right text-slate-900 dark:text-white">
+                      {formatScore(st.points)} / {formatScore(st.max_points)}
+                    </td>
+                    <td className="px-5 py-2.5 text-right text-slate-600 dark:text-slate-300">
+                      {Math.round(st.time_ms)} ms
+                    </td>
+                    <td className="px-5 py-2.5 text-right text-slate-600 dark:text-slate-300">
+                      {formatMemoryMb(st.memory_kb)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Per-Testcase Breakdown */}
-      <div className="rounded-2xl tyyoj-glass overflow-hidden">
+      <div
+        data-testid="submission-testcase-breakdown"
+        className="rounded-2xl tyyoj-glass overflow-hidden"
+      >
         <div className="px-5 py-3.5 border-b border-slate-900/10 dark:border-white/10 font-bold text-sm text-slate-900 dark:text-white">
           {t('submission.testcase_breakdown')}
         </div>
@@ -407,28 +624,145 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
                   <th className="px-5 py-2.5 text-right">{t('submission.points_col')}</th>
                   <th className="px-5 py-2.5 text-right">{t('submissions.time')}</th>
                   <th className="px-5 py-2.5 text-right">{t('submissions.memory')}</th>
+                  <th className="px-5 py-2.5 text-right">{t('submission.inspect_case')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-900/8 dark:divide-white/8">
-                {detail.testcases.map((tc, idx) => (
-                  <tr key={`${tc.testcase_id ?? 'tc'}-${idx}`}>
-                    <td className="px-5 py-2.5 text-slate-500 dark:text-slate-400">
-                      #{idx + 1}
-                    </td>
-                    <td className="px-5 py-2.5">
-                      <VerdictBadge verdict={tc.verdict} variant="compact" />
-                    </td>
-                    <td className="px-5 py-2.5 text-right text-slate-900 dark:text-white">
-                      {formatScore(tc.points)}
-                    </td>
-                    <td className="px-5 py-2.5 text-right text-slate-600 dark:text-slate-300">
-                      {Math.round(tc.time_taken * 1000)} ms
-                    </td>
-                    <td className="px-5 py-2.5 text-right text-slate-600 dark:text-slate-300">
-                      {formatMemoryMb(tc.memory_taken)}
-                    </td>
-                  </tr>
-                ))}
+                {detail.testcases.map((tc, idx) => {
+                  const caseNum = tc.case_number && tc.case_number > 0 ? tc.case_number : idx + 1;
+                  const outPreview = tc.output_preview ?? tc.stdout ?? null;
+                  const hasDiag = Boolean(
+                    tc.checker_feedback ||
+                      tc.input_preview ||
+                      tc.expected_preview ||
+                      outPreview ||
+                      tc.stderr,
+                  );
+                  const isOpen = Boolean(expandedCases[idx]);
+                  const timeMsVal =
+                    tc.time_ms !== undefined ? tc.time_ms : tc.time_taken * 1000;
+                  const memKbVal =
+                    tc.memory_kb !== undefined ? tc.memory_kb : tc.memory_taken;
+
+                  return (
+                    <React.Fragment key={`${tc.testcase_id ?? 'tc'}-${idx}`}>
+                      <tr
+                        className={
+                          hasDiag
+                            ? 'hover:bg-white/45 dark:hover:bg-white/5 cursor-pointer transition'
+                            : undefined
+                        }
+                        onClick={() => {
+                          if (hasDiag) toggleCaseInspect(idx);
+                        }}
+                      >
+                        <td className="px-5 py-2.5 text-slate-600 dark:text-slate-300">
+                          <span>#{caseNum}</span>
+                          {tc.batch_id && tc.batch_id > 0 ? (
+                            <span className="ml-2 px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 text-[10px]">
+                              B{tc.batch_id}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="px-5 py-2.5">
+                          <VerdictBadge verdict={tc.verdict} variant="compact" />
+                        </td>
+                        <td className="px-5 py-2.5 text-right text-slate-900 dark:text-white">
+                          {tc.max_points && tc.max_points > 0
+                            ? `${formatScore(tc.points)} / ${formatScore(tc.max_points)}`
+                            : formatScore(tc.points)}
+                        </td>
+                        <td className="px-5 py-2.5 text-right text-slate-600 dark:text-slate-300">
+                          {Math.round(timeMsVal)} ms
+                        </td>
+                        <td className="px-5 py-2.5 text-right text-slate-600 dark:text-slate-300">
+                          {formatMemoryMb(memKbVal)}
+                        </td>
+                        <td className="px-5 py-2.5 text-right">
+                          {hasDiag ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleCaseInspect(idx);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg tyyoj-glass-subtle text-xs font-sans font-semibold text-pink-600 dark:text-pink-300 cursor-pointer"
+                            >
+                              {isOpen ? (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              )}
+                              <span>{t('submission.inspect_case')}</span>
+                            </button>
+                          ) : (
+                            <span className="text-slate-400 dark:text-slate-600">-</span>
+                          )}
+                        </td>
+                      </tr>
+                      {hasDiag && isOpen && (
+                        <tr>
+                          <td colSpan={6} className="px-5 py-4 bg-slate-950/[0.03] dark:bg-black/30">
+                            <div className="space-y-3 font-sans">
+                              {tc.checker_feedback && (
+                                <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs">
+                                  <div className="font-bold text-amber-800 dark:text-amber-300 mb-1">
+                                    {t('submission.checker_feedback')}
+                                  </div>
+                                  <pre className="font-mono whitespace-pre-wrap break-words text-slate-800 dark:text-slate-200">
+                                    {tc.checker_feedback}
+                                  </pre>
+                                </div>
+                              )}
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                {tc.input_preview !== null && tc.input_preview !== undefined && (
+                                  <div className="rounded-xl border border-slate-900/10 dark:border-white/10 bg-white/70 dark:bg-slate-900/80 p-3">
+                                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                                      {t('submission.input_preview')}
+                                    </div>
+                                    <pre className="font-mono text-xs max-h-40 overflow-auto whitespace-pre-wrap break-words text-slate-800 dark:text-slate-200">
+                                      {tc.input_preview}
+                                    </pre>
+                                  </div>
+                                )}
+                                {tc.expected_preview !== null && tc.expected_preview !== undefined && (
+                                  <div className="rounded-xl border border-slate-900/10 dark:border-white/10 bg-white/70 dark:bg-slate-900/80 p-3">
+                                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                                      {t('submission.expected_preview')}
+                                    </div>
+                                    <pre className="font-mono text-xs max-h-40 overflow-auto whitespace-pre-wrap break-words text-emerald-700 dark:text-emerald-300">
+                                      {tc.expected_preview}
+                                    </pre>
+                                  </div>
+                                )}
+                                {outPreview !== null && outPreview !== undefined && (
+                                  <div className="rounded-xl border border-slate-900/10 dark:border-white/10 bg-white/70 dark:bg-slate-900/80 p-3">
+                                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                                      {t('submission.output_preview')}
+                                    </div>
+                                    <pre className="font-mono text-xs max-h-40 overflow-auto whitespace-pre-wrap break-words text-rose-700 dark:text-rose-300">
+                                      {outPreview}
+                                    </pre>
+                                  </div>
+                                )}
+                              </div>
+                              {tc.stderr && (
+                                <div className="rounded-xl border border-rose-500/20 bg-rose-500/8 p-3">
+                                  <div className="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-1">
+                                    stderr
+                                  </div>
+                                  <pre className="font-mono text-xs max-h-32 overflow-auto whitespace-pre-wrap break-words text-rose-800 dark:text-rose-200">
+                                    {tc.stderr}
+                                  </pre>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

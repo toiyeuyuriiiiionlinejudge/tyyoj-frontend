@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Award,
@@ -86,6 +86,7 @@ export const ProfileView: React.FC = () => {
   const { username } = useParams<{ username: string }>();
   const { user: currentUser, token, refreshUser } = useAuth();
   const { t } = useI18n();
+  const navigate = useNavigate();
 
   const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -576,11 +577,25 @@ export const ProfileView: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-900/8 dark:divide-white/8">
                 {profile.submissions.map((sub) => (
-                  <tr key={sub.id} className="hover:bg-white/40 dark:hover:bg-white/5 transition">
-                    <td className="py-2.5 px-3 text-slate-400">#{sub.id}</td>
+                  <tr
+                    key={sub.id}
+                    data-submission-row-id={sub.id}
+                    onClick={() => navigate(`/submission/${sub.id}`)}
+                    className="hover:bg-white/50 dark:hover:bg-white/5 cursor-pointer transition"
+                  >
+                    <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
+                      <Link
+                        to={`/submission/${sub.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:text-pink-600 dark:hover:text-pink-300 hover:underline font-semibold"
+                      >
+                        #{sub.id}
+                      </Link>
+                    </td>
                     <td className="py-2.5 px-3">
                       <Link
                         to={`/problem/${sub.problem_code}`}
+                        onClick={(e) => e.stopPropagation()}
                         className="font-semibold text-pink-600 dark:text-pink-300 hover:underline"
                       >
                         {sub.problem_code}

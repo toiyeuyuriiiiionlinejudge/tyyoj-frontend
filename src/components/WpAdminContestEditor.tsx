@@ -160,6 +160,9 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
   const [enableTeamFormation, setEnableTeamFormation] = useState(false);
   const [allowListParticipants, setAllowListParticipants] = useState(false);
   const [scoreboardVisibility, setScoreboardVisibility] = useState<'contest' | 'public' | 'users'>('contest');
+  const [testcaseVisibility, setTestcaseVisibility] = useState<
+    'inherit' | 'summary_only' | 'subtask_only' | 'case_verdict_only' | 'full_detail'
+  >('inherit');
   const [scoreboardCacheDuration, setScoreboardCacheDuration] = useState<number>(0);
   const [hideProblemTags, setHideProblemTags] = useState(false);
   const [hideProblemAuthors, setHideProblemAuthors] = useState(false);
@@ -303,6 +306,14 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             setAllowListParticipants(Boolean(c.allow_list_participants));
             setScoreboardVisibility(
               (c.scoreboard_visibility as 'contest' | 'public' | 'users') || 'contest'
+            );
+            setTestcaseVisibility(
+              (c.testcase_visibility as
+                | 'inherit'
+                | 'summary_only'
+                | 'subtask_only'
+                | 'case_verdict_only'
+                | 'full_detail') || 'inherit'
             );
             setScoreboardCacheDuration(Number(c.scoreboard_cache_duration ?? 0));
             setHideProblemTags(Boolean(c.hide_problem_tags));
@@ -512,6 +523,7 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
         enable_team_formation: enableTeamFormation,
         allow_list_participants: allowListParticipants,
         scoreboard_visibility: scoreboardVisibility,
+        testcase_visibility: testcaseVisibility,
         scoreboard_cache_duration: Number(scoreboardCacheDuration) || 0,
         hide_problem_tags: hideProblemTags,
         hide_problem_authors: hideProblemAuthors,
@@ -913,6 +925,29 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               <option value="contest">{t('wpadmin.sb_vis_contest')}</option>
               <option value="public">{t('wpadmin.sb_vis_public')}</option>
               <option value="users">{t('wpadmin.sb_vis_users')}</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">{t('wpadmin.contest_tc_vis')}</label>
+            <select
+              value={testcaseVisibility}
+              onChange={(e) =>
+                setTestcaseVisibility(
+                  e.target.value as
+                    | 'inherit'
+                    | 'summary_only'
+                    | 'subtask_only'
+                    | 'case_verdict_only'
+                    | 'full_detail'
+                )
+              }
+              className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs"
+            >
+              <option value="inherit">{t('wpadmin.tc_vis_inherit')}</option>
+              <option value="summary_only">{t('wpadmin.tc_vis_summary_only')}</option>
+              <option value="subtask_only">{t('wpadmin.tc_vis_subtask_only')}</option>
+              <option value="case_verdict_only">{t('wpadmin.tc_vis_case_verdict_only')}</option>
+              <option value="full_detail">{t('wpadmin.tc_vis_full_detail')}</option>
             </select>
           </div>
           <div>
