@@ -1,0 +1,231 @@
+/**
+ * @file Top-level React Router and provider hierarchy with route-based code splitting.
+ */
+
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './utils/realtime.ts';
+import { AuthProvider } from './context/AuthContext.tsx';
+import { useAuth } from './context/useAuth.ts';
+import { ThemeProvider } from './context/ThemeContext.tsx';
+import { ThemeMode, useTheme } from './context/useTheme.ts';
+import { LanguageProvider } from './context/I18nContext.tsx';
+import { Navbar } from './components/Navbar.tsx';
+import { CommandPalette } from './components/CommandPalette.tsx';
+import { Footer } from './components/Footer.tsx';
+import { TwilightBackdrop } from './components/TwilightBackdrop.tsx';
+import { CustomScriptExecutor } from './components/CustomScriptExecutor.tsx';
+import { HomeView } from './views/HomeView.tsx';
+import { ProblemsView } from './views/ProblemsView.tsx';
+import { ProtectedRoute } from './components/ProtectedRoute.tsx';
+
+const ProblemDetailView = lazy(() =>
+  import('./views/ProblemDetailView.tsx').then((m) => ({ default: m.ProblemDetailView }))
+);
+const SubmissionsView = lazy(() =>
+  import('./views/SubmissionsView.tsx').then((m) => ({ default: m.SubmissionsView }))
+);
+const SubmissionDetailView = lazy(() =>
+  import('./views/SubmissionDetailView.tsx').then((m) => ({ default: m.SubmissionDetailView }))
+);
+const JudgeStatusView = lazy(() =>
+  import('./views/JudgeStatusView.tsx').then((m) => ({ default: m.JudgeStatusView }))
+);
+const ContestsView = lazy(() =>
+  import('./views/ContestsView.tsx').then((m) => ({ default: m.ContestsView }))
+);
+const ContestDetailView = lazy(() =>
+  import('./views/ContestDetailView.tsx').then((m) => ({ default: m.ContestDetailView }))
+);
+const CreateContestView = lazy(() =>
+  import('./views/CreateContestView.tsx').then((m) => ({ default: m.CreateContestView }))
+);
+const UsersView = lazy(() =>
+  import('./views/UsersView.tsx').then((m) => ({ default: m.UsersView }))
+);
+const ProfileView = lazy(() =>
+  import('./views/ProfileView.tsx').then((m) => ({ default: m.ProfileView }))
+);
+const SettingsView = lazy(() =>
+  import('./views/SettingsView.tsx').then((m) => ({ default: m.SettingsView }))
+);
+const OrganizationsView = lazy(() =>
+  import('./views/OrganizationsView.tsx').then((m) => ({ default: m.OrganizationsView }))
+);
+const OrganizationDetailView = lazy(() =>
+  import('./views/OrganizationDetailView.tsx').then((m) => ({ default: m.OrganizationDetailView }))
+);
+const BlogView = lazy(() =>
+  import('./views/BlogView.tsx').then((m) => ({ default: m.BlogView }))
+);
+const BlogPostDetailView = lazy(() =>
+  import('./views/BlogPostDetailView.tsx').then((m) => ({ default: m.BlogPostDetailView }))
+);
+const BlogEditorView = lazy(() =>
+  import('./views/BlogEditorView.tsx').then((m) => ({ default: m.BlogEditorView }))
+);
+const LoginView = lazy(() =>
+  import('./views/LoginView.tsx').then((m) => ({ default: m.LoginView }))
+);
+const AboutView = lazy(() =>
+  import('./views/AboutView.tsx').then((m) => ({ default: m.AboutView }))
+);
+const AdminView = lazy(() =>
+  import('./views/AdminView.tsx').then((m) => ({ default: m.AdminView }))
+);
+const LiveIdeView = lazy(() =>
+  import('./views/LiveIdeView.tsx').then((m) => ({ default: m.LiveIdeView }))
+);
+const ProblemDataEditorView = lazy(() =>
+  import('./views/ProblemDataEditorView.tsx').then((m) => ({ default: m.ProblemDataEditorView }))
+);
+
+const UserPreferencesSync: React.FC = () => {
+  const { user } = useAuth();
+  const { setTheme } = useTheme();
+
+  useEffect(() => {
+    const t = user?.site_theme;
+    if (t === 'light' || t === 'dark' || t === 'system') {
+      setTheme(t as ThemeMode);
+    }
+  }, [user?.site_theme, setTheme]);
+
+  return null;
+};
+
+const RouteFallback: React.FC = () => (
+  <div className="py-8 space-y-4 animate-pulse" aria-busy="true" aria-label="Loading">
+    <div className="h-9 w-64 rounded-xl tyyoj-glass" />
+    <div className="h-32 rounded-2xl tyyoj-glass" />
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="h-40 rounded-2xl tyyoj-glass" />
+      <div className="h-40 rounded-2xl tyyoj-glass" />
+    </div>
+  </div>
+);
+
+const AppShell: React.FC = () => {
+  const location = useLocation();
+  const isLiveIde = location.pathname === '/liveide';
+
+  return (
+    <div className="relative z-10 flex-1 flex flex-col min-h-screen w-full overflow-x-hidden text-slate-900 dark:text-slate-100 transition-colors duration-200">
+      <Navbar />
+      <main
+        className={
+          isLiveIde
+            ? 'flex-1 min-w-0 w-full'
+            : 'flex-1 min-w-0 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6'
+        }
+      >
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<HomeView />} />
+            <Route path="/problems" element={<ProblemsView />} />
+            <Route path="/problem/:code" element={<ProblemDetailView />} />
+            <Route path="/contest/:key/problem/:code" element={<ProblemDetailView />} />
+            <Route path="/submissions" element={<SubmissionsView />} />
+            <Route path="/submission/:id" element={<SubmissionDetailView />} />
+            <Route path="/status" element={<JudgeStatusView />} />
+            <Route path="/contests" element={<ContestsView />} />
+            <Route
+              path="/contests/create"
+              element={
+                <ProtectedRoute>
+                  <CreateContestView />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/contest/:key" element={<ContestDetailView />} />
+            <Route path="/rankings" element={<UsersView />} />
+            <Route path="/users" element={<UsersView />} />
+            <Route path="/user/:username" element={<ProfileView />} />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SettingsView />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/organizations" element={<OrganizationsView />} />
+            <Route path="/organization/:slug" element={<OrganizationDetailView />} />
+            <Route path="/organizations/:slug" element={<OrganizationDetailView />} />
+            <Route path="/blog" element={<BlogView />} />
+            <Route path="/blog/:slug" element={<BlogPostDetailView />} />
+            <Route
+              path="/posts/new"
+              element={
+                <ProtectedRoute>
+                  <BlogEditorView />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/posts/:slug/edit"
+              element={
+                <ProtectedRoute>
+                  <BlogEditorView />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/login" element={<LoginView />} />
+            <Route path="/register" element={<LoginView />} />
+            <Route path="/about" element={<AboutView />} />
+            <Route path="/liveide" element={<LiveIdeView />} />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute requireAdminAccess>
+                  <AdminView key="admin-default" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/media"
+              element={
+                <ProtectedRoute requireAdminAccess>
+                  <AdminView key="admin-media" initialTab="media" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/problems/:code/data"
+              element={
+                <ProtectedRoute>
+                  <ProblemDataEditorView />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <AuthProvider>
+          <LanguageProvider>
+            <UserPreferencesSync />
+            <BrowserRouter>
+              <TwilightBackdrop />
+              <CustomScriptExecutor />
+              <CommandPalette />
+              <AppShell />
+            </BrowserRouter>
+          </LanguageProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+};
+
+export default App;

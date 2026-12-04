@@ -1,0 +1,454 @@
+/**
+ * @file Streamlined Scenic Twilight Glass navigation bar with Community & Avatar menus.
+ */
+
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  Code2,
+  Trophy,
+  Clock,
+  Users,
+  Shield,
+  LogIn,
+  LogOut,
+  Info,
+  Building2,
+  Newspaper,
+  Server,
+  Terminal,
+  Settings,
+  User as UserIcon,
+  ChevronDown,
+  Menu,
+  Search,
+  Sun,
+  Moon,
+  Compass,
+  Image as ImageIcon,
+  Globe,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../context/useAuth';
+import { useTheme } from '../context/useTheme';
+import { useI18n, Language } from '../context/useI18n';
+import { UserAvatar } from './UserAvatar';
+import { OPEN_COMMAND_PALETTE_EVENT } from './CommandPalette';
+import { canAccessAdminPanel, isGlobalAdmin } from '../utils/permissions';
+
+export const Navbar: React.FC = () => {
+  const location = useLocation();
+  const { user, token, logout, updateUserLocal } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
+  const { t, lang, setLang } = useI18n();
+  const [communityOpen, setCommunityOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const communityRef = useRef<HTMLDivElement | null>(null);
+  const avatarRef = useRef<HTMLDivElement | null>(null);
+
+  const isStaffUser = Boolean(token && user && canAccessAdminPanel(user));
+
+  const mainLinks = [
+    { to: '/problems', label: t('nav.problems'), icon: Code2 },
+    { to: '/submissions', label: t('nav.submissions'), icon: Clock },
+    { to: '/contests', label: t('nav.contests'), icon: Trophy },
+    { to: '/rankings', label: t('nav.rankings'), icon: Users },
+  ];
+
+  const communityLinks = [
+    { to: '/organizations', label: t('nav.organizations'), icon: Building2 },
+    { to: '/blog', label: t('nav.blog'), icon: Newspaper },
+    { to: '/status', label: t('nav.status'), icon: Server },
+    { to: '/about', label: t('nav.about'), icon: Info },
+  ];
+
+  const allMobileLinks = [
+    ...mainLinks,
+    { to: '/liveide', label: t('nav.liveide'), icon: Terminal },
+    ...communityLinks,
+    ...(token && user ? [{ to: '/settings', label: t('nav.settings'), icon: Settings }] : []),
+    ...(isStaffUser ? [{ to: '/admin', label: t('nav.admin'), icon: Shield }] : []),
+  ];
+
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (communityRef.current && !communityRef.current.contains(target)) {
+        setCommunityOpen(false);
+      }
+      if (avatarRef.current && !avatarRef.current.contains(target)) {
+        setAvatarOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCommunityOpen(false);
+        setAvatarOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  const isCommunityActive = communityLinks.some((link) => location.pathname.startsWith(link.to));
+
+  const closeAll = () => {
+    setCommunityOpen(false);
+    setAvatarOpen(false);
+    setMobileOpen(false);
+  };
+
+  const renderDesktopLink = (
+    link: { to: string; label: string; icon: React.ComponentType<{ className?: string }> },
+  ) => {
+    const Icon = link.icon;
+    const active = location.pathname.startsWith(link.to);
+    return (
+      <Link
+        key={link.to}
+        to={link.to}
+        onClick={closeAll}
+        className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-medium whitespace-nowrap shrink-0 border transition ${
+          active
+            ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 border-pink-500/25 font-semibold'
+            : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/8'
+        }`}
+      >
+        <Icon className="w-3.5 h-3.5 shrink-0" />
+        <span>{link.label}</span>
+      </Link>
+    );
+  };
+
+  const handleQuickThemeSelect = (nextMode: 'light' | 'dark') => {
+    setTheme(nextMode);
+    if (token) {
+      updateUserLocal({ site_theme: nextMode });
+      fetch('/api/v2/auth/me', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ site_theme: nextMode }),
+      }).catch(() => {});
+    }
+  };
+
+  const handleQuickLangSelect = (nextLang: Language) => {
+    setLang(nextLang);
+    if (token) {
+      updateUserLocal({ language: nextLang });
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-50 w-full tyyoj-glass-header border-b transition-colors duration-200">
+      <div className="max-w-[1360px] w-full mx-auto px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 h-14">
+        <Link to="/" onClick={closeAll} className="flex items-center gap-2 xl:gap-2.5 group shrink-0">
+          <img
+            src="/logo.webp"
+            alt="Toi Yêu Yuri Online Judge (TYYOJ) Logo"
+            className="w-8 h-8 rounded-full object-cover ring-2 ring-pink-400/50 group-hover:ring-pink-400 transition shrink-0"
+          />
+          <div className="whitespace-nowrap shrink-0">
+            <div className="font-display text-base xl:text-[17px] font-medium tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-slate-50">
+              Toi Yêu Yuri
+            </div>
+            <div className="text-[9px] text-slate-500 dark:text-slate-400 uppercase tracking-[0.18em] font-semibold mt-0.5">
+              Online Judge
+            </div>
+          </div>
+        </Link>
+
+        {/* Streamlined Desktop Navigation (>= 1024px) */}
+        <nav aria-label={t('nav.menu')} className="hidden lg:flex items-center gap-0.5 xl:gap-1 shrink-0">
+          {mainLinks.map((link) => renderDesktopLink(link))}
+
+          {/* Community Dropdown */}
+          <div ref={communityRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setCommunityOpen((v) => !v);
+                setAvatarOpen(false);
+              }}
+              aria-expanded={communityOpen}
+              className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-medium whitespace-nowrap shrink-0 border transition cursor-pointer ${
+                isCommunityActive || communityOpen
+                  ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 border-pink-500/25 font-semibold'
+                  : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/8'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('nav.community')}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${communityOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {communityOpen && (
+              <div
+                data-community-menu="true"
+                className="absolute left-0 mt-2 w-52 rounded-xl tyyoj-glass-modal p-1.5 z-50"
+              >
+                {communityLinks.map((link) => {
+                  const Icon = link.icon;
+                  const active = location.pathname.startsWith(link.to);
+                  return (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      onClick={closeAll}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+                        active
+                          ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 font-semibold'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{link.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {renderDesktopLink({ to: '/liveide', label: t('nav.liveide'), icon: Terminal })}
+        </nav>
+
+        {/* Minimal Right Utility Controls: Ctrl+K Search + User Avatar Dropdown / Login */}
+        <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT))}
+            title={t('palette.shortcut')}
+            aria-label={t('palette.shortcut')}
+            className="inline-flex items-center justify-center gap-1.5 w-8 xl:w-auto xl:px-2.5 h-8 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border border-slate-900/10 dark:border-white/10 whitespace-nowrap shrink-0 transition cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden xl:inline text-[11px] font-mono opacity-80">Ctrl+K</span>
+          </button>
+
+          {token && user ? (
+            <div ref={avatarRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setAvatarOpen((v) => !v);
+                  setCommunityOpen(false);
+                }}
+                aria-expanded={avatarOpen}
+                aria-label={user.username}
+                className="inline-flex items-center gap-1.5 h-8 pl-1.5 pr-2 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white/65 dark:bg-white/8 hover:bg-white dark:hover:bg-white/12 border border-slate-900/10 dark:border-white/10 whitespace-nowrap shrink-0 transition cursor-pointer"
+              >
+                <UserAvatar username={user.username} avatarUrl={user.avatar_url} size="xs" />
+                <span className="hidden md:inline lg:hidden xl:inline max-w-[96px] truncate">{user.username}</span>
+                {isGlobalAdmin(user) ? (
+                  <span className="hidden xl:inline-block px-1.5 py-0.5 rounded bg-pink-500/15 text-pink-700 dark:text-pink-300 text-[10px]">
+                    Admin
+                  </span>
+                ) : user.admin_tier && user.admin_tier !== 'none' ? (
+                  <span className="hidden xl:inline-block px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px]">
+                    Staff
+                  </span>
+                ) : null}
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${avatarOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {avatarOpen && (
+                <div
+                  data-avatar-menu="true"
+                  className="absolute right-0 mt-2 w-64 rounded-xl tyyoj-glass-modal p-1.5 z-50"
+                >
+                  <div className="px-3 py-2 border-b border-slate-200/70 dark:border-white/10 mb-1">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {user.username}
+                    </div>
+                    {user.email && (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {user.email}
+                      </div>
+                    )}
+                  </div>
+                  <Link
+                    to={`/user/${user.username}`}
+                    onClick={closeAll}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8 transition"
+                  >
+                    <UserIcon className="w-4 h-4 shrink-0" />
+                    <span>{t('nav.profile')}</span>
+                  </Link>
+                  <Link
+                    to="/settings"
+                    onClick={closeAll}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8 transition"
+                  >
+                    <Settings className="w-4 h-4 shrink-0" />
+                    <span>{t('nav.settings')}</span>
+                  </Link>
+                  <Link
+                    to="/settings?tab=appearance#custom-background-studio"
+                    onClick={closeAll}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8 transition"
+                  >
+                    <ImageIcon className="w-4 h-4 shrink-0 text-pink-500" />
+                    <span>{t('nav.change_background')}</span>
+                  </Link>
+                  <Link
+                    to="/status"
+                    onClick={closeAll}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8 transition"
+                  >
+                    <Server className="w-4 h-4 shrink-0" />
+                    <span>{t('nav.status')}</span>
+                  </Link>
+                  {isStaffUser && (
+                    <Link
+                      to="/admin"
+                      onClick={closeAll}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-pink-700 dark:text-pink-300 hover:bg-pink-500/10 transition"
+                    >
+                      <Shield className="w-4 h-4 shrink-0" />
+                      <span>{t('nav.admin')}</span>
+                    </Link>
+                  )}
+
+                  {/* Quick Theme & Language Controls Inside Avatar Menu */}
+                  <div className="my-1.5 border-t border-slate-200/70 dark:border-white/10 pt-2 px-2 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5">
+                        {resolvedTheme === 'dark' ? (
+                          <Moon className="w-3.5 h-3.5 text-pink-400" />
+                        ) : (
+                          <Sun className="w-3.5 h-3.5 text-amber-500" />
+                        )}
+                        {t('nav.theme_label')}
+                      </span>
+                      <div className="inline-flex rounded-lg p-0.5 bg-slate-900/5 dark:bg-white/8 border border-slate-900/10 dark:border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => handleQuickThemeSelect('light')}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition cursor-pointer ${
+                            resolvedTheme === 'light'
+                              ? 'bg-white dark:bg-slate-800 text-pink-600 shadow-xs'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {t('nav.theme_light_short')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickThemeSelect('dark')}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition cursor-pointer ${
+                            resolvedTheme === 'dark'
+                              ? 'bg-slate-800 text-pink-300 shadow-xs'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {t('nav.theme_dark_short')}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5 text-sky-500" />
+                        {t('nav.language_label')}
+                      </span>
+                      <div className="inline-flex rounded-lg p-0.5 bg-slate-900/5 dark:bg-white/8 border border-slate-900/10 dark:border-white/10">
+                        {(['vi', 'en'] as const).map((code) => (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => handleQuickLangSelect(code)}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase transition cursor-pointer ${
+                              lang === code
+                                ? 'bg-white dark:bg-slate-800 text-pink-600 dark:text-pink-300 shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {code}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeAll();
+                      logout();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    <span>{t('nav.signout')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link
+              to="/login"
+              onClick={closeAll}
+              className="tyyoj-btn-primary px-3 py-1.5 min-h-[32px] h-8 text-xs whitespace-nowrap shrink-0"
+            >
+              <LogIn className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('nav.signin')}</span>
+            </Link>
+          )}
+
+          {/* Mobile/Tablet Hamburger Toggle (< 1024px) */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label={t('nav.menu')}
+            aria-expanded={mobileOpen}
+            className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 border border-slate-900/10 dark:border-white/10 shrink-0 transition cursor-pointer"
+          >
+            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile & Tablet Slide-Down Frosted Glass Drawer (< 1024px) */}
+      {mobileOpen && (
+        <div className="lg:hidden border-t border-slate-900/10 dark:border-white/10 tyyoj-glass-modal px-4 py-3 space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {allMobileLinks.map((link) => {
+              const Icon = link.icon;
+              const active = location.pathname.startsWith(link.to);
+              return (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  onClick={closeAll}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
+                    active
+                      ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 border border-pink-500/25 font-semibold'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{link.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+};
