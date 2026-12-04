@@ -117,6 +117,7 @@ pre {
 
 /* Explicit Light/Dark Competitive Programming Markdown Typography */
 .tyyoj-markdown {
+  position: relative;
   color: rgb(30 41 59);
   font-size: 0.95rem;
   line-height: 1.72;
@@ -133,6 +134,93 @@ pre {
 
 .tyyoj-markdown > :last-child {
   margin-bottom: 0;
+}
+
+/* Visually hidden, zero-layout-space, copy-preserving span (never display:none or visibility:hidden) */
+.tyyoj-hidden-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: pre-wrap;
+  border: 0;
+  opacity: 0;
+  font-size: 0;
+  line-height: 0;
+  pointer-events: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Collapse edge margins when hidden directives sit at the very start or end of a live Markdown block */
+.tyyoj-markdown:not(.tyyoj-markdown-preview) > .tyyoj-hidden-copy:first-child + :not(.tyyoj-hidden-copy) {
+  margin-top: 0;
+}
+
+.tyyoj-markdown:not(.tyyoj-markdown-preview) > :has(+ .tyyoj-hidden-copy:last-child) {
+  margin-bottom: 0;
+}
+
+/* Admin Editor Preview indicator pill (shown ONLY when showHiddenPreview={true}) */
+.tyyoj-markdown-preview .tyyoj-hidden-copy {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  width: auto;
+  height: auto;
+  padding: 0.28rem 0.65rem;
+  margin: 0.15rem 0.2rem;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: pre-wrap;
+  opacity: 1;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  pointer-events: auto;
+  border-radius: 0.5rem;
+  border: 1px dashed rgba(236, 72, 153, 0.52);
+  background: rgba(236, 72, 153, 0.08);
+  color: rgb(157 23 77);
+}
+
+.dark .tyyoj-markdown-preview .tyyoj-hidden-copy {
+  border-color: rgba(244, 114, 182, 0.48);
+  background: rgba(244, 114, 182, 0.12);
+  color: rgb(251 207 232);
+}
+
+.tyyoj-markdown-preview > .tyyoj-hidden-copy {
+  display: flex;
+  margin: 0.55rem 0;
+}
+
+.tyyoj-markdown-preview .tyyoj-hidden-copy[data-hidden-label]::before {
+  content: attr(data-hidden-label);
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.42rem;
+  border-radius: 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  line-height: 1.35;
+  background: rgba(236, 72, 153, 0.14);
+  color: rgb(190 24 93);
+  border: 1px solid rgba(236, 72, 153, 0.28);
+  flex-shrink: 0;
+}
+
+.dark .tyyoj-markdown-preview .tyyoj-hidden-copy[data-hidden-label]::before {
+  background: rgba(244, 114, 182, 0.18);
+  color: rgb(249 168 212);
+  border-color: rgba(244, 114, 182, 0.32);
 }
 
 .tyyoj-markdown h1 {

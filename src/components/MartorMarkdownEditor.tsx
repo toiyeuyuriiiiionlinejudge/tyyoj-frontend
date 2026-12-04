@@ -25,6 +25,7 @@ import {
   Columns2,
   StickyNote,
   EyeOff,
+  SquareDashed,
 } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';
 import { useAuth } from '../context/useAuth';
@@ -36,6 +37,7 @@ interface MartorMarkdownEditorProps {
   onChange: (val: string) => void;
   placeholder?: string;
   rows?: number;
+  showHiddenPreview?: boolean;
 }
 
 const DIRECTIVE_TOOLBAR_ACTIONS = [
@@ -59,6 +61,13 @@ const DIRECTIVE_TOOLBAR_ACTIONS = [
     prefix: '\n:::spoiler [Gợi ý]\n',
     suffix: '\n:::\n',
     fallbackText: 'Dùng thuật toán quy hoạch động hoặc tham lam.',
+  },
+  {
+    labelKey: 'editor.insert_hidden_line',
+    icon: SquareDashed,
+    prefix: '\n:::hidden\n',
+    suffix: '\n:::\n',
+    fallbackText: 'Dòng văn bản ẩn (không hiển thị nhưng vẫn giữ lại khi sao chép).',
   },
   {
     labelKey: 'editor.insert_inline_tt',
@@ -100,6 +109,7 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
   onChange,
   placeholder = 'Write problem statement using Markdown and LaTeX ($a + b$, $$\\sum_{i=1}^n i$$)...',
   rows = 12,
+  showHiddenPreview = true,
 }) => {
   const { token, user } = useAuth();
   const { t } = useI18n();
@@ -113,19 +123,26 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
     (prefix: string, suffix: string, fallbackText: string) => {
       const el = textareaRef.current;
       if (!el) {
-        onChange((value || '') + `${prefix}${fallbackText}${suffix}`);
+        const cur = value || '';
+        const effectivePrefix =
+          prefix.startsWith('\n') && (!cur || cur.endsWith('\n')) ? prefix.slice(1) : prefix;
+        onChange(cur + `${effectivePrefix}${fallbackText}${suffix}`);
         return;
       }
 
       const start = el.selectionStart ?? value.length;
       const end = el.selectionEnd ?? value.length;
       const selected = value.slice(start, end) || fallbackText;
-      const next = value.slice(0, start) + prefix + selected + suffix + value.slice(end);
+      const effectivePrefix =
+        prefix.startsWith('\n') && (start === 0 || value[start - 1] === '\n')
+          ? prefix.slice(1)
+          : prefix;
+      const next = value.slice(0, start) + effectivePrefix + selected + suffix + value.slice(end);
       onChange(next);
 
       requestAnimationFrame(() => {
         el.focus();
-        const cursorStart = start + prefix.length;
+        const cursorStart = start + effectivePrefix.length;
         const cursorEnd = cursorStart + selected.length;
         el.setSelectionRange(cursorStart, cursorEnd);
       });
@@ -219,6 +236,7 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
                 <button
                   key={dact.labelKey}
                   type="button"
+                  data-directive-action={dact.labelKey}
                   onClick={() => insertSnippet(dact.prefix, dact.suffix, dact.fallbackText)}
                   title={label}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-pink-700 dark:text-pink-300 bg-pink-500/8 hover:bg-pink-500/18 border border-pink-500/20 transition cursor-pointer"
@@ -271,7 +289,7 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
       ) : (
         <div className="p-5 min-h-[240px] max-h-[520px] overflow-y-auto bg-white/75 dark:bg-slate-900/75">
           {value.trim() ? (
-            <MathMarkdown content={value} />
+            <MathMarkdown content={value} showHiddenPreview={showHiddenPreview} />
           ) : (
             <p className="text-xs text-slate-400 italic">{t('editor.empty_preview')}</p>
           )}

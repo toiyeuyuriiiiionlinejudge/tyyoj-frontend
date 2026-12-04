@@ -25,9 +25,11 @@ import 'katex/dist/katex.min.css';
 import { useI18n } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import {
+  HiddenEntry,
   MarkdownAstBlock,
   MathEntry,
   extractMathAndProtectCode,
+  isHiddenOnlyMarkdown,
   parseMarkdownBlocks,
 } from '../utils/markdownDirectives';
 
@@ -40,6 +42,7 @@ interface MathMarkdownProps {
   defaultLanguage?: string;
   onTrySample?: (input: string, output: string) => void;
   depth?: number;
+  showHiddenPreview?: boolean;
 }
 
 const SAFE_URL_SCHEME_RE = /^(?:(?:https?|mailto):|\/media\/|\/avatars\/|\/backgrounds\/|#)/i;
@@ -96,6 +99,19 @@ const customSanitizeSchema = {
       'height',
       'x',
       'y',
+      'dataHiddenCopy',
+      'data-hidden-copy',
+      'dataHiddenLabel',
+      'data-hidden-label',
+    ],
+    span: [
+      ...(defaultSchema.attributes?.span || []),
+      'className',
+      'class',
+      'dataHiddenCopy',
+      'data-hidden-copy',
+      'dataHiddenLabel',
+      'data-hidden-label',
     ],
     a: ['href', 'title', 'target', 'rel'],
   },
@@ -124,8 +140,14 @@ interface MdastGenericNode {
   data?: Record<string, unknown>;
 }
 
-const MATH_TOKEN_GLOBAL_RE = /TYYOJMATH(\d+)TOKEN/g;
 const MATH_TOKEN_EXACT_RE = /^TYYOJMATH(\d+)TOKEN$/;
+const HIDDEN_TOKEN_EXACT_RE = /^TYYOJHIDDEN(\d+)TOKEN$/;
+const COMBINED_TOKEN_GLOBAL_RE = /TYYOJ(MATH|HIDDEN|CODE)(\d+)TOKEN/g;
+
+interface PreparedHiddenNode {
+  block: boolean;
+  children: MdastGenericNode[];
+}
 
 function makeMathMdastNode(entry: MathEntry, forceBlock = false): MdastGenericNode {
   const isDisplay = forceBlock || entry.display;
@@ -157,7 +179,30 @@ function makeMathMdastNode(entry: MathEntry, forceBlock = false): MdastGenericNo
   };
 }
 
-function expandMathInMdast(node: MdastGenericNode, mathEntries: MathEntry[]) {
+function makeHiddenMdastNode(entry: PreparedHiddenNode, hiddenLabel?: string): MdastGenericNode {
+  const hProperties: Record<string, unknown> = {
+    className: ['tyyoj-hidden-copy'],
+    dataHiddenCopy: 'true',
+  };
+  if (hiddenLabel) {
+    hProperties['data-hidden-label'] = hiddenLabel;
+  }
+  return {
+    type: 'hiddenCopy',
+    data: {
+      hName: 'span',
+      hProperties,
+    },
+    children: entry.children.length > 0 ? entry.children : [{ type: 'text', value: '' }],
+  };
+}
+
+function expandMathInMdast(
+  node: MdastGenericNode,
+  mathEntries: MathEntry[],
+  hiddenEntries: PreparedHiddenNode[],
+  hiddenLabel?: string,
+) {
   if (!node.children || !Array.isArray(node.children)) return;
 
   const nextChildren: MdastGenericNode[] = [];
@@ -167,11 +212,20 @@ function expandMathInMdast(node: MdastGenericNode, mathEntries: MathEntry[]) {
       child.children?.length === 1 &&
       child.children[0].type === 'text'
     ) {
-      const m = (child.children[0].value || '').trim().match(MATH_TOKEN_EXACT_RE);
-      if (m) {
-        const entry = mathEntries[Number(m[1])];
+      const trimmedVal = (child.children[0].value || '').trim();
+      const mMath = trimmedVal.match(MATH_TOKEN_EXACT_RE);
+      if (mMath) {
+        const entry = mathEntries[Number(mMath[1])];
         if (entry && entry.display) {
           nextChildren.push(makeMathMdastNode(entry, true));
+          continue;
+        }
+      }
+      const mHidden = trimmedVal.match(HIDDEN_TOKEN_EXACT_RE);
+      if (mHidden) {
+        const hiddenEntry = hiddenEntries[Number(mHidden[1])];
+        if (hiddenEntry && hiddenEntry.block) {
+          nextChildren.push(makeHiddenMdastNode(hiddenEntry, hiddenLabel));
           continue;
         }
       }
@@ -179,9 +233,9 @@ function expandMathInMdast(node: MdastGenericNode, mathEntries: MathEntry[]) {
 
     if (child.type === 'text' && typeof child.value === 'string') {
       const str = child.value;
-      MATH_TOKEN_GLOBAL_RE.lastIndex = 0;
+      COMBINED_TOKEN_GLOBAL_RE.lastIndex = 0;
       let lastIdx = 0;
-      let match = MATH_TOKEN_GLOBAL_RE.exec(str);
+      let match = COMBINED_TOKEN_GLOBAL_RE.exec(str);
       if (!match) {
         nextChildren.push(child);
         continue;
@@ -190,12 +244,21 @@ function expandMathInMdast(node: MdastGenericNode, mathEntries: MathEntry[]) {
         if (match.index > lastIdx) {
           nextChildren.push({ type: 'text', value: str.slice(lastIdx, match.index) });
         }
-        const entry = mathEntries[Number(match[1])];
-        if (entry) {
-          nextChildren.push(makeMathMdastNode(entry, false));
+        const kind = match[1];
+        const idx = Number(match[2]);
+        if (kind === 'MATH') {
+          const entry = mathEntries[idx];
+          if (entry) {
+            nextChildren.push(makeMathMdastNode(entry, false));
+          }
+        } else if (kind === 'HIDDEN') {
+          const hiddenEntry = hiddenEntries[idx];
+          if (hiddenEntry) {
+            nextChildren.push(makeHiddenMdastNode(hiddenEntry, hiddenLabel));
+          }
         }
         lastIdx = match.index + match[0].length;
-        match = MATH_TOKEN_GLOBAL_RE.exec(str);
+        match = COMBINED_TOKEN_GLOBAL_RE.exec(str);
       }
       if (lastIdx < str.length) {
         nextChildren.push({ type: 'text', value: str.slice(lastIdx) });
@@ -203,14 +266,98 @@ function expandMathInMdast(node: MdastGenericNode, mathEntries: MathEntry[]) {
       continue;
     }
 
-    expandMathInMdast(child, mathEntries);
+    expandMathInMdast(child, mathEntries, hiddenEntries, hiddenLabel);
     nextChildren.push(child);
   }
   node.children = nextChildren;
 }
 
-function prepareSanitizedMarkdown(raw: string): { sanitized: string; mathEntries: MathEntry[] } {
-  const { maskedText, mathEntries, codeEntries } = extractMathAndProtectCode(raw);
+const DOMPURIFY_BASE_CONFIG = {
+  FORBID_TAGS: [
+    'script',
+    'iframe',
+    'object',
+    'embed',
+    'svg',
+    'math',
+    'style',
+    'form',
+    'input',
+    'button',
+    'textarea',
+    'select',
+    'meta',
+    'base',
+  ],
+  FORBID_ATTR: [
+    'style',
+    'onerror',
+    'onload',
+    'onclick',
+    'onmouseover',
+    'onfocus',
+    'onblur',
+    'autofocus',
+    'srcdoc',
+  ],
+  ALLOWED_URI_REGEXP: SAFE_URL_SCHEME_RE,
+};
+
+function sanitizeHiddenEntry(
+  rawEntry: HiddenEntry,
+  parentMathEntries: MathEntry[],
+): PreparedHiddenNode {
+  const {
+    maskedText,
+    mathEntries: innerMath,
+    codeEntries: innerCode,
+  } = extractMathAndProtectCode(rawEntry.content, { parseHidden: false });
+
+  const purified = DOMPurify.sanitize(maskedText, {
+    ...DOMPURIFY_BASE_CONFIG,
+    ALLOWED_TAGS: [],
+  }).replace(DANGEROUS_MARKDOWN_URI_RE, '](#blocked)');
+
+  const children: MdastGenericNode[] = [];
+  COMBINED_TOKEN_GLOBAL_RE.lastIndex = 0;
+  let lastIdx = 0;
+  let match = COMBINED_TOKEN_GLOBAL_RE.exec(purified);
+
+  while (match) {
+    if (match.index > lastIdx) {
+      children.push({ type: 'text', value: purified.slice(lastIdx, match.index) });
+    }
+    const kind = match[1];
+    const idx = Number(match[2]);
+    if (kind === 'MATH') {
+      const mEntry = innerMath[idx];
+      if (mEntry) {
+        parentMathEntries.push(mEntry);
+        children.push(makeMathMdastNode(mEntry, false));
+      }
+    } else if (kind === 'CODE') {
+      const codeRaw = (innerCode[idx] ?? '').replace(FORBIDDEN_RAW_HTML_RE, '');
+      const stripped = codeRaw.replace(/^`+/, '').replace(/`+$/, '');
+      if (stripped) {
+        children.push({ type: 'inlineCode', value: stripped });
+      }
+    }
+    lastIdx = match.index + match[0].length;
+    match = COMBINED_TOKEN_GLOBAL_RE.exec(purified);
+  }
+  if (lastIdx < purified.length) {
+    children.push({ type: 'text', value: purified.slice(lastIdx) });
+  }
+
+  return { block: rawEntry.block, children };
+}
+
+function prepareSanitizedMarkdown(raw: string): {
+  sanitized: string;
+  mathEntries: MathEntry[];
+  preparedHidden: PreparedHiddenNode[];
+} {
+  const { maskedText, mathEntries, codeEntries, hiddenEntries } = extractMathAndProtectCode(raw);
 
   const bqTokens: string[] = [];
   const withBqMasked = maskedText.replace(/^([ \t]*>+)/gm, (m) => {
@@ -218,36 +365,10 @@ function prepareSanitizedMarkdown(raw: string): { sanitized: string; mathEntries
     return `TYYOJBQ${idx}TOKEN`;
   });
 
-  const purified = DOMPurify.sanitize(withBqMasked, {
-    FORBID_TAGS: [
-      'script',
-      'iframe',
-      'object',
-      'embed',
-      'svg',
-      'math',
-      'style',
-      'form',
-      'input',
-      'button',
-      'textarea',
-      'select',
-      'meta',
-      'base',
-    ],
-    FORBID_ATTR: [
-      'style',
-      'onerror',
-      'onload',
-      'onclick',
-      'onmouseover',
-      'onfocus',
-      'onblur',
-      'autofocus',
-      'srcdoc',
-    ],
-    ALLOWED_URI_REGEXP: SAFE_URL_SCHEME_RE,
-  }).replace(DANGEROUS_MARKDOWN_URI_RE, '](#blocked)');
+  const purified = DOMPurify.sanitize(withBqMasked, DOMPURIFY_BASE_CONFIG).replace(
+    DANGEROUS_MARKDOWN_URI_RE,
+    '](#blocked)',
+  );
 
   const restoredBq = purified.replace(/TYYOJBQ(\d+)TOKEN/g, (_m, idxStr) => bqTokens[Number(idxStr)] ?? '');
   const restored = restoredBq.replace(/TYYOJCODE(\d+)TOKEN/g, (_m, idxStr) => {
@@ -257,28 +378,41 @@ function prepareSanitizedMarkdown(raw: string): { sanitized: string; mathEntries
       .replace(DANGEROUS_MARKDOWN_URI_RE, '](#blocked)');
   });
 
-  return { sanitized: restored, mathEntries };
+  const preparedHidden = hiddenEntries.map((entry) => sanitizeHiddenEntry(entry, mathEntries));
+
+  return { sanitized: restored, mathEntries, preparedHidden };
 }
 
-const ProseSegment: React.FC<{ content: string; className?: string }> = ({ content, className = '' }) => {
-  const { sanitized, mathEntries } = useMemo(() => prepareSanitizedMarkdown(content), [content]);
+const ProseSegment: React.FC<{
+  content: string;
+  className?: string;
+  showHiddenPreview?: boolean;
+}> = ({ content, className = '', showHiddenPreview = false }) => {
+  const { t } = useI18n();
+  const { sanitized, mathEntries, preparedHidden } = useMemo(
+    () => prepareSanitizedMarkdown(content),
+    [content],
+  );
+  const hiddenLabel = showHiddenPreview ? t('markdown.hidden_preview_badge') : undefined;
 
   const remarkPlugins = useMemo(
     () => [
       remarkGfm,
       function remarkRestoreMath() {
         return (tree: MdastGenericNode) => {
-          if (mathEntries.length > 0) {
-            expandMathInMdast(tree, mathEntries);
+          if (mathEntries.length > 0 || preparedHidden.length > 0) {
+            expandMathInMdast(tree, mathEntries, preparedHidden, hiddenLabel);
           }
         };
       },
     ],
-    [mathEntries],
+    [mathEntries, preparedHidden, hiddenLabel],
   );
 
   return (
-    <div className={`tyyoj-markdown max-w-none ${className}`}>
+    <div
+      className={`tyyoj-markdown max-w-none ${showHiddenPreview ? 'tyyoj-markdown-preview' : ''} ${className}`}
+    >
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={[
@@ -313,7 +447,8 @@ const SpoilerCallout: React.FC<{
   problemCode?: string;
   defaultLanguage?: string;
   onTrySample?: (input: string, output: string) => void;
-}> = ({ block, depth, problemCode, defaultLanguage, onTrySample }) => {
+  showHiddenPreview?: boolean;
+}> = ({ block, depth, problemCode, defaultLanguage, onTrySample, showHiddenPreview = false }) => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
@@ -346,6 +481,7 @@ const SpoilerCallout: React.FC<{
             problemCode={problemCode}
             defaultLanguage={defaultLanguage}
             onTrySample={onTrySample}
+            showHiddenPreview={showHiddenPreview}
           />
         </div>
       )}
@@ -360,6 +496,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
   defaultLanguage,
   onTrySample,
   depth = 0,
+  showHiddenPreview = false,
 }) => {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -392,14 +529,28 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
   };
 
   if (blocks.length === 1 && blocks[0].type === 'markdown') {
-    return <ProseSegment content={blocks[0].content} className={className} />;
+    return (
+      <ProseSegment
+        content={blocks[0].content}
+        className={className}
+        showHiddenPreview={showHiddenPreview}
+      />
+    );
   }
 
   return (
-    <div className={`space-y-4 ${className}`}>
+    <div className={`relative space-y-4 ${className}`}>
       {blocks.map((blk, idx) => {
         if (blk.type === 'markdown') {
-          return <ProseSegment key={idx} content={blk.content} />;
+          const hiddenOnly = !showHiddenPreview && isHiddenOnlyMarkdown(blk.content);
+          return (
+            <ProseSegment
+              key={idx}
+              content={blk.content}
+              className={hiddenOnly ? '!my-0 h-0' : ''}
+              showHiddenPreview={showHiddenPreview}
+            />
+          );
         }
 
         if (blk.type === 'sample') {
@@ -477,6 +628,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
                     problemCode={problemCode}
                     defaultLanguage={defaultLanguage}
                     onTrySample={onTrySample}
+                    showHiddenPreview={showHiddenPreview}
                   />
                 </div>
               )}
@@ -552,6 +704,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
                   problemCode={problemCode}
                   defaultLanguage={defaultLanguage}
                   onTrySample={onTrySample}
+                  showHiddenPreview={showHiddenPreview}
                 />
               </div>
             </div>
@@ -566,6 +719,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
             problemCode={problemCode}
             defaultLanguage={defaultLanguage}
             onTrySample={onTrySample}
+            showHiddenPreview={showHiddenPreview}
           />
         );
       })}

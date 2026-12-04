@@ -382,7 +382,7 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
                       {t('translations.preview')}
                     </div>
                     {description.trim() ? (
-                      <MathMarkdown content={description} />
+                      <MathMarkdown content={description} showHiddenPreview={true} />
                     ) : (
                       <div className="text-xs text-slate-400 italic">No content to preview</div>
                     )}

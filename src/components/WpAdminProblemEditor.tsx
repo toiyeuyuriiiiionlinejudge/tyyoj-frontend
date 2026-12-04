@@ -847,6 +847,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
         <MartorMarkdownEditor
           value={form.description}
           onChange={(val) => setForm({ ...form, description: val })}
+          showHiddenPreview={true}
         />
       </section>
 

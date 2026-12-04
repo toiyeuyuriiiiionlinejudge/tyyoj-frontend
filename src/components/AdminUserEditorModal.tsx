@@ -1261,7 +1261,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                 </div>
                 {aboutPreview ? (
                   <div className="p-4 min-h-[120px] tyyoj-glass prose prose-sm dark:prose-invert max-w-none">
-                    <MathMarkdown content={form.about || '*—*'} />
+                    <MathMarkdown content={form.about || '*—*'} showHiddenPreview={true} />
                   </div>
                 ) : (
                   <textarea
