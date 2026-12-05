@@ -156,6 +156,57 @@ export function getRatingTier(rating: number): RatingTierInfo {
   return TIER_DEFINITIONS.grandmaster;
 }
 
+/** Account Elo/MMR visual styling metadata resolved from user rating (`0` = Unrated). */
+export interface AccountRatingStyle {
+  rating: number;
+  isUnrated: boolean;
+  i18nKey: string;
+  textClass: string;
+  iconClass: string;
+  badgeClass: string;
+  cardBorderClass: string;
+}
+
+const ACCOUNT_TIER_CARD_BORDERS: Record<RatingTierKey, string> = {
+  newbie: 'border-t-slate-400',
+  pupil: 'border-t-emerald-400',
+  specialist: 'border-t-cyan-400',
+  expert: 'border-t-blue-400',
+  candidate_master: 'border-t-violet-400',
+  master: 'border-t-orange-400',
+  grandmaster: 'border-t-rose-400',
+};
+
+/**
+ * Resolves neutral slate/zinc styling for unrated (`0`) accounts and standard
+ * tier colors for rated competitors (`> 0`).
+ */
+export function getAccountRatingStyle(rating?: number | null): AccountRatingStyle {
+  const numeric = typeof rating === 'number' && Number.isFinite(rating) ? Math.round(rating) : 0;
+  if (numeric <= 0) {
+    return {
+      rating: 0,
+      isUnrated: true,
+      i18nKey: 'rating.unrated',
+      textClass: 'text-slate-500 dark:text-zinc-400',
+      iconClass: 'text-slate-400 dark:text-zinc-500',
+      badgeClass:
+        'bg-slate-500/10 text-slate-600 dark:bg-zinc-500/15 dark:text-zinc-400 border-slate-300/70 dark:border-zinc-700',
+      cardBorderClass: 'border-t-slate-400/70 dark:border-t-zinc-600',
+    };
+  }
+  const tier = getRatingTier(numeric);
+  return {
+    rating: numeric,
+    isUnrated: false,
+    i18nKey: tier.i18nKey,
+    textClass: tier.textClass,
+    iconClass: tier.textClass,
+    badgeClass: tier.badgeClass,
+    cardBorderClass: ACCOUNT_TIER_CARD_BORDERS[tier.key],
+  };
+}
+
 /**
  * Maps a profile chart bracket key to a representative rating and tier styling.
  */

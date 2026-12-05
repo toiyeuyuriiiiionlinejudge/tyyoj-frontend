@@ -165,27 +165,6 @@ export const OrganizationsView: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div className="p-4 rounded-2xl tyyoj-glass border-t-2 border-t-pink-400 space-y-1.5">
-          <strong className="text-pink-700 dark:text-pink-300 font-semibold block">
-            {t('orgs.guide_1_title')}
-          </strong>
-          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{t('orgs.guide_1_desc')}</p>
-        </div>
-        <div className="p-4 rounded-2xl tyyoj-glass border-t-2 border-t-amber-400 space-y-1.5">
-          <strong className="text-amber-700 dark:text-amber-300 font-semibold block">
-            {t('orgs.guide_2_title')}
-          </strong>
-          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{t('orgs.guide_2_desc')}</p>
-        </div>
-        <div className="p-4 rounded-2xl tyyoj-glass border-t-2 border-t-emerald-400 space-y-1.5">
-          <strong className="text-emerald-700 dark:text-emerald-300 font-semibold block">
-            {t('orgs.guide_3_title')}
-          </strong>
-          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{t('orgs.guide_3_desc')}</p>
-        </div>
-      </div>
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {loading ? (
           <div className="md:col-span-2 py-12 text-center text-slate-500 dark:text-slate-400 text-sm">

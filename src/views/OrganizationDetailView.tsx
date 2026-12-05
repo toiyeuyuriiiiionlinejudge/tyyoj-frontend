@@ -34,6 +34,7 @@ import { MartorMarkdownEditor } from '../components/MartorMarkdownEditor';
 import {
   DifficultyRatingBadge,
   QUICK_RATING_VALUES,
+  getAccountRatingStyle,
   getRatingTier,
 } from '../components/DifficultyRatingBadge';
 import { ModalShell } from '../components/ModalShell';
@@ -896,7 +897,9 @@ export const OrganizationDetailView: React.FC = () => {
                       </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 font-mono font-bold tabular-nums-meta">{m.rating}</td>
+                  <td className={`py-3 px-4 font-mono font-bold tabular-nums-meta ${getAccountRatingStyle(m.rating).textClass}`}>
+                    {getAccountRatingStyle(m.rating).rating}
+                  </td>
                   <td className="py-3 px-4 font-mono tabular-nums-meta">{Number(m.points).toFixed(1)}</td>
                   <td className="py-3 px-4 text-slate-600 dark:text-slate-300 tabular-nums-meta">
                     {new Date(m.joined_at).toLocaleDateString()}
@@ -1315,8 +1318,8 @@ export const OrganizationDetailView: React.FC = () => {
                     <Link to={`/user/${r.username}`} className="text-pink-600 dark:text-pink-400 hover:underline">
                       @{r.username}
                     </Link>
-                    <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 tabular-nums-meta">
-                      Rating {r.rating}
+                    <span className={`font-mono text-[10px] font-semibold tabular-nums-meta ${getAccountRatingStyle(r.rating).textClass}`}>
+                      Rating {getAccountRatingStyle(r.rating).rating}
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] uppercase bg-slate-900/5 dark:bg-white/10">
                       {r.status}

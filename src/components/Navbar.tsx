@@ -33,6 +33,7 @@ import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n, Language } from '../context/useI18n';
 import { UserAvatar } from './UserAvatar';
+import { getAccountRatingStyle } from './DifficultyRatingBadge';
 import { OPEN_COMMAND_PALETTE_EVENT } from './CommandPalette';
 import { canAccessAdminPanel, isGlobalAdmin } from '../utils/permissions';
 
@@ -270,9 +271,22 @@ export const Navbar: React.FC = () => {
                   data-avatar-menu="true"
                   className="absolute right-0 mt-2 w-64 rounded-xl tyyoj-glass-modal p-1.5 z-50"
                 >
-                  <div className="px-3 py-2 border-b border-slate-200/70 dark:border-white/10 mb-1">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                      {user.username}
+                  <div className="px-3 py-2 border-b border-slate-200/70 dark:border-white/10 mb-1 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {user.username}
+                      </span>
+                      {(() => {
+                        const rs = getAccountRatingStyle(user.rating ?? 0);
+                        return (
+                          <span
+                            title={t(rs.i18nKey)}
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold tabular-nums-meta shrink-0 ${rs.badgeClass}`}
+                          >
+                            {rs.rating}
+                          </span>
+                        );
+                      })()}
                     </div>
                     {user.email && (
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">

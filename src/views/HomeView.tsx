@@ -10,12 +10,10 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
-  CheckCircle,
   Code2,
   Flame,
   Megaphone,
   Pin,
-  ShieldCheck,
   Sparkles,
   Terminal,
   Trophy,
@@ -382,33 +380,6 @@ export const HomeView: React.FC = () => {
               ))
             )}
           </div>
-        </div>
-      </section>
-
-      {/* Bilingual Core Platform Capabilities */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="rounded-2xl tyyoj-glass p-5 space-y-2.5">
-          <div className="w-9 h-9 rounded-xl bg-pink-500/12 border border-pink-500/25 flex items-center justify-center text-pink-600 dark:text-pink-300">
-            <CheckCircle className="w-5 h-5" />
-          </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">{t('home.fast_judge_title')}</h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{t('home.fast_judge_desc')}</p>
-        </div>
-
-        <div className="rounded-2xl tyyoj-glass p-5 space-y-2.5">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-300">
-            <Activity className="w-5 h-5" />
-          </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">{t('home.realtime_title')}</h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{t('home.realtime_desc')}</p>
-        </div>
-
-        <div className="rounded-2xl tyyoj-glass p-5 space-y-2.5">
-          <div className="w-9 h-9 rounded-xl bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-300">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">{t('home.latex_title')}</h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{t('home.latex_desc')}</p>
         </div>
       </section>
     </div>

@@ -27,6 +27,7 @@ import { useI18n } from '../context/useI18n';
 import {
   DIFFICULTY_BRACKET_ORDER,
   DifficultyRatingBadge,
+  getAccountRatingStyle,
   getBracketForRating,
   getBracketRatingMeta,
 } from '../components/DifficultyRatingBadge';
@@ -260,6 +261,7 @@ export const ProfileView: React.FC = () => {
   });
   const maxBracketCount = Math.max(1, ...bracketCounts.map((b) => b.count));
   const totalBracketSolved = bracketCounts.reduce((acc, b) => acc + b.count, 0);
+  const ratingStyle = getAccountRatingStyle(profile.rating);
 
   return (
     <div className="space-y-6 py-4 sm:py-6 max-w-5xl mx-auto">
@@ -335,13 +337,20 @@ export const ProfileView: React.FC = () => {
 
         {/* 4 Glass Metric Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 pt-2">
-          <div className="p-4 rounded-2xl tyyoj-glass-subtle border-t-2 border-t-amber-400">
+          <div className={`p-4 rounded-2xl tyyoj-glass-subtle border-t-2 ${ratingStyle.cardBorderClass}`}>
             <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-1 font-medium">
-              <Award className="w-3.5 h-3.5 text-amber-500" />
+              <Award className={`w-3.5 h-3.5 ${ratingStyle.iconClass}`} />
               {t('profile.rating')}
             </div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white font-mono tabular-nums-meta">
-              {profile.rating}
+            <div
+              title={t(ratingStyle.i18nKey)}
+              className={`text-2xl font-black font-mono tabular-nums-meta ${
+                ratingStyle.isUnrated
+                  ? 'text-slate-500 dark:text-zinc-400'
+                  : ratingStyle.textClass
+              }`}
+            >
+              {ratingStyle.rating}
             </div>
           </div>
 

@@ -8,7 +8,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Trophy,
   Clock,
-  Shield,
   Users,
   Award,
   X,
@@ -438,42 +437,6 @@ export const ContestsView: React.FC = () => {
           </button>
         </div>
       )}
-
-      {/* Bilingual Feature Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="relative overflow-hidden rounded-xl tyyoj-glass p-4 pt-4.5 space-y-1.5">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-pink-400" />
-          <div className="flex items-center gap-2 text-pink-600 dark:text-pink-300 font-semibold text-sm">
-            <Award className="w-4 h-4" />
-            <span>{t('contests.feat_formats_title')}</span>
-          </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_formats_desc')}</p>
-        </div>
-        <div className="relative overflow-hidden rounded-xl tyyoj-glass p-4 pt-4.5 space-y-1.5">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-amber-400" />
-          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-300 font-semibold text-sm">
-            <Clock className="w-4 h-4" />
-            <span>{t('contests.feat_frozen_title')}</span>
-          </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_frozen_desc')}</p>
-        </div>
-        <div className="relative overflow-hidden rounded-xl tyyoj-glass p-4 pt-4.5 space-y-1.5">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-sky-400" />
-          <div className="flex items-center gap-2 text-sky-600 dark:text-sky-300 font-semibold text-sm">
-            <Shield className="w-4 h-4" />
-            <span>{t('contests.feat_elo_title')}</span>
-          </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_elo_desc')}</p>
-        </div>
-        <div className="relative overflow-hidden rounded-xl tyyoj-glass p-4 pt-4.5 space-y-1.5">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-400" />
-          <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-300 font-semibold text-sm">
-            <Users className="w-4 h-4" />
-            <span>{t('contests.feat_virtual_title')}</span>
-          </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300">{t('contests.feat_virtual_desc')}</p>
-        </div>
-      </div>
 
       {/* Category Filter & Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">

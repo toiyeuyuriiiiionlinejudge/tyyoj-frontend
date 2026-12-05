@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { Award, Search, Users } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
 import { PaginationBar } from '../components/PaginationBar';
+import { getAccountRatingStyle } from '../components/DifficultyRatingBadge';
 import { useI18n } from '../context/useI18n';
 import { useDebounce } from '../hooks/useDebounce';
 
@@ -133,7 +134,9 @@ export const UsersView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                users.map((u, idx) => (
+                users.map((u, idx) => {
+                  const ratingStyle = getAccountRatingStyle(u.rating);
+                  return (
                   <tr key={u.id} className="hover:bg-white/50 dark:hover:bg-white/5 transition">
                     <td className="px-5 py-3.5 text-center font-mono tabular-nums-meta text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {(page - 1) * PAGE_SIZE + idx + 1}
@@ -152,17 +155,21 @@ export const UsersView: React.FC = () => {
                         {u.is_staff ? t('users.staff_badge') : t('users.member_badge')}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-center font-mono font-bold tabular-nums-meta text-pink-600 dark:text-pink-300 whitespace-nowrap">
-                      <span className="inline-flex items-center justify-center gap-1">
-                        <Award className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-                        {u.rating}
+                    <td className={`px-5 py-3.5 text-center font-mono font-bold tabular-nums-meta whitespace-nowrap ${ratingStyle.textClass}`}>
+                      <span
+                        title={t(ratingStyle.i18nKey)}
+                        className="inline-flex items-center justify-center gap-1"
+                      >
+                        <Award className={`w-4 h-4 ${ratingStyle.iconClass}`} />
+                        {ratingStyle.rating}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-right font-mono tabular-nums-meta text-slate-600 dark:text-slate-300 whitespace-nowrap">
                       {u.points}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

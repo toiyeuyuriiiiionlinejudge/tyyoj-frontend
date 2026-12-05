@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Server, Activity, ShieldAlert, Cpu, HardDrive, CheckCircle2, XCircle } from 'lucide-react';
+import { Server, Activity, Cpu, HardDrive, CheckCircle2, XCircle } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
@@ -81,15 +81,6 @@ export const JudgeStatusView: React.FC = () => {
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{t('status.subtitle')}</p>
       </div>
-
-      {isAdmin && (
-        <div className="flex items-start gap-3 p-4 rounded-xl border border-purple-500/25 bg-purple-500/10 text-purple-700 dark:text-purple-300 text-xs leading-relaxed">
-          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-purple-500" />
-          <span>
-            {t('status.telemetry')} &bull; {t('status.telemetry_active')}
-          </span>
-        </div>
-      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-20">

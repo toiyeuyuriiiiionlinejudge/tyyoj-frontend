@@ -6,13 +6,10 @@ import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
-  Award,
-  BookOpen,
   Building2,
   Calendar,
   Globe,
   Lock,
-  Megaphone,
   MessageSquare,
   PenSquare,
   Pin,
@@ -27,36 +24,6 @@ import { MathMarkdown } from '../components/MathMarkdown';
 import { UserAvatar } from '../components/UserAvatar';
 import { PaginationBar } from '../components/PaginationBar';
 import { formatDateTime } from '../utils/format';
-
-const CATEGORY_CARDS = [
-  {
-    slug: 'problem-editorials',
-    titleKey: 'blog.cat_editorials',
-    descKey: 'blog.cat_editorials_desc',
-    icon: BookOpen,
-    accentTop: 'border-t-2 border-t-pink-400',
-    accent: 'text-pink-700 dark:text-pink-300 bg-pink-500/12 border-pink-500/25',
-    activeBorder: 'ring-2 ring-pink-400/50 border-pink-400/60',
-  },
-  {
-    slug: 'contest-recaps',
-    titleKey: 'blog.cat_recaps',
-    descKey: 'blog.cat_recaps_desc',
-    icon: Award,
-    accentTop: 'border-t-2 border-t-amber-400',
-    accent: 'text-amber-700 dark:text-amber-300 bg-amber-500/12 border-amber-500/25',
-    activeBorder: 'ring-2 ring-amber-400/50 border-amber-400/60',
-  },
-  {
-    slug: 'olympiad-announcements',
-    titleKey: 'blog.cat_announcements',
-    descKey: 'blog.cat_announcements_desc',
-    icon: Megaphone,
-    accentTop: 'border-t-2 border-t-emerald-400',
-    accent: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 border-emerald-500/25',
-    activeBorder: 'ring-2 ring-emerald-400/50 border-emerald-400/60',
-  },
-] as const;
 
 export const BlogView: React.FC = () => {
   const { token } = useAuth();
@@ -164,35 +131,6 @@ export const BlogView: React.FC = () => {
             <span>{t('blog.write_post')}</span>
           </Link>
         )}
-      </div>
-
-      {/* Category Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {CATEGORY_CARDS.map((cat) => {
-          const Icon = cat.icon;
-          const isActive = selectedTag === cat.slug;
-          return (
-            <button
-              key={cat.slug}
-              type="button"
-              onClick={() => updateFilters(isActive ? '' : cat.slug, selectedOrg, appliedQuery)}
-              aria-pressed={isActive}
-              className={`text-left rounded-2xl tyyoj-glass p-4 transition cursor-pointer ${cat.accentTop} ${
-                isActive ? cat.activeBorder : 'hover:border-pink-400/40'
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${cat.accent}`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">{t(cat.titleKey)}</h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">{t(cat.descKey)}</p>
-                </div>
-              </div>
-            </button>
-          );
-        })}
       </div>
 
       {/* Search Bar & Filters */}

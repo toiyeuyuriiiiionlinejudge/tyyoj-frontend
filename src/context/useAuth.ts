@@ -20,6 +20,7 @@ export interface UserInfo {
   is_banned: boolean;
   is_muted: boolean;
   admin_tier?: 'owner' | 'super_admin' | 'content_admin' | 'curator' | 'none' | string;
+  rating?: number;
   media_quota_bytes?: number | null;
   media_used_bytes?: number;
   site_theme?: string;
