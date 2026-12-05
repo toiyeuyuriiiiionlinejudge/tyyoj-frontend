@@ -8,6 +8,7 @@ import { Server, Activity, ShieldAlert, Cpu, HardDrive, CheckCircle2, XCircle } 
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
+import { formatDateTime } from '../utils/format';
 import { canViewJudgeTelemetry } from '../utils/permissions';
 
 interface JudgeInfo {
@@ -221,7 +222,7 @@ export const JudgeStatusView: React.FC = () => {
                       <span>{t('status.uptime')}</span>
                     </div>
                     <div className="font-mono tabular-nums-meta text-slate-900 dark:text-slate-100">
-                      {j.start_time ? new Date(j.start_time).toLocaleString() : '—'}
+                      {j.start_time ? formatDateTime(j.start_time) : '—'}
                     </div>
                   </div>
                 </div>

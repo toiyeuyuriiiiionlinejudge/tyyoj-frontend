@@ -4,6 +4,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { AuthContext, BackgroundPreviewConfig, UserInfo } from './useAuth';
+import { setActiveUserTimezone } from '../utils/format';
 import { hasEffectivePermission } from '../utils/permissions';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -11,6 +12,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<UserInfo | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(localStorage.getItem('tyyoj_token')));
   const [backgroundPreview, setBackgroundPreview] = useState<BackgroundPreviewConfig | null>(null);
+
+  useEffect(() => {
+    setActiveUserTimezone(user?.timezone);
+  }, [user?.timezone]);
 
   const fetchCurrentUser = useCallback(async (authToken: string) => {
     try {

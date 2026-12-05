@@ -196,6 +196,8 @@ interface SiteConfigState {
   submissions_open: boolean;
   theme_default: string;
   max_submission_size_kb: number;
+  base_url?: string;
+  configured_base_url?: string;
 }
 
 type TabKey =
@@ -257,7 +259,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     submissions_open: true,
     theme_default: 'system',
     max_submission_size_kb: 64,
+    base_url: '',
+    configured_base_url: '',
   });
+  const [openErrorCount, setOpenErrorCount] = useState<number>(0);
 
   // Modal controls
   const [problemEditorState, setProblemEditorState] = useState<{ open: boolean; editCode: string | null }>({
@@ -423,10 +428,15 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
           })
           .catch(() => {});
         if (isGlobalAdmin(user)) {
-          fetch('/api/v2/admin/config', { headers })
+          fetch('/api/v2/admin/settings', { headers })
             .then((r) => r.json())
             .then((d) => {
-              if (d.data) setSiteConfig(d.data);
+              if (d.data) {
+                setSiteConfig({
+                  ...d.data,
+                  base_url: d.data.configured_base_url || d.data.base_url || '',
+                });
+              }
             })
             .catch(() => {});
         }
@@ -434,6 +444,22 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     },
     [token, user, getHeaders, showDeletedContests, contestSearch, contestMonth, contestYear]
   );
+
+  useEffect(() => {
+    if (!token || !isGlobalAdmin(user)) return;
+    let active = true;
+    fetch('/api/v2/admin/logs?resolved=open&limit=1', { headers: getHeaders() })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && typeof d?.data?.summary?.total_open === 'number') {
+          setOpenErrorCount(d.data.summary.total_open);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token, user, activeTab, getHeaders]);
 
   useEffect(() => {
     loadDataForTab(activeTab);
@@ -780,14 +806,20 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch('/api/v2/admin/config', {
+    const res = await fetch('/api/v2/admin/settings', {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify(siteConfig),
     });
     const d = await res.json();
     if (res.ok) {
-      showToast(d.message || t('admin.config_save_ok'));
+      if (d.data) {
+        setSiteConfig({
+          ...d.data,
+          base_url: d.data.configured_base_url || d.data.base_url || '',
+        });
+      }
+      showToast(d.message || t('admin.settings_saved'));
     } else {
       showToast(d.error || t('admin.config_save_err'), true);
     }
@@ -887,7 +919,18 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span className={`truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{tab.label}</span>
+                    <span className={`truncate flex-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{tab.label}</span>
+                    {tab.key === 'logs' && openErrorCount > 0 && !sidebarCollapsed && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono shrink-0 ${
+                          active
+                            ? 'bg-white/25 text-white'
+                            : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
+                        }`}
+                      >
+                        {openErrorCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -1971,6 +2014,21 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                     onChange={(e) => setSiteConfig({ ...siteConfig, default_memory_limit: parseInt(e.target.value) })}
                     className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
                   />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('admin.base_url_label')}
+                  </label>
+                  <input
+                    type="url"
+                    value={siteConfig.base_url ?? ''}
+                    onChange={(e) => setSiteConfig({ ...siteConfig, base_url: e.target.value })}
+                    placeholder="https://tyyoj.nmkdeveloper.io.vn"
+                    className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    {t('admin.base_url_hint')}
+                  </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-6 md:col-span-2 pt-2">

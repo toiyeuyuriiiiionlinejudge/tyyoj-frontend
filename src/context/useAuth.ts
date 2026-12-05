@@ -8,6 +8,12 @@ export interface UserInfo {
   id: number;
   username: string;
   email: string;
+  first_name?: string;
+  last_name?: string;
+  display_name?: string;
+  display_name_override?: string;
+  school?: string;
+  website_url?: string;
   is_staff: boolean;
   is_superuser: boolean;
   is_active: boolean;

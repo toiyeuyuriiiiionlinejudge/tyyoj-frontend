@@ -40,6 +40,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { formatDateTime } from '../utils/format';
 import { useSocketRoom } from '../utils/realtime';
 import { canAccessAdminPanel } from '../utils/permissions';
 
@@ -1070,7 +1071,7 @@ export const ContestDetailView: React.FC = () => {
             {status === 'ended' && <span>{t('contest.countdown_ended')}</span>}
           </div>
           <div className="font-mono text-[11px] opacity-85 tabular-nums-meta">
-            {new Date(contest.start_time).toLocaleString()} → {new Date(contest.end_time).toLocaleString()}
+            {formatDateTime(contest.start_time)} → {formatDateTime(contest.end_time)}
           </div>
         </div>
 
@@ -1276,7 +1277,7 @@ export const ContestDetailView: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <span className="font-bold text-xs text-slate-900 dark:text-white">{a.title}</span>
                     <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums-meta">
-                      {new Date(a.date).toLocaleString()}
+                      {formatDateTime(a.date)}
                     </span>
                   </div>
                   {a.content && <MathMarkdown content={a.content} />}
@@ -1688,7 +1689,7 @@ export const ContestDetailView: React.FC = () => {
                         : Math.round(s.points * 100) / 100}
                     </td>
                     <td className="py-3 px-4 text-right text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                      {new Date(s.submitted_at).toLocaleString()}
+                      {formatDateTime(s.submitted_at)}
                     </td>
                   </tr>
                 ))}
@@ -1881,7 +1882,7 @@ export const ContestDetailView: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums-meta">
-                          {flag.created_at ? new Date(flag.created_at).toLocaleString() : '—'}
+                          {flag.created_at ? formatDateTime(flag.created_at) : '—'}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
@@ -2016,7 +2017,7 @@ export const ContestDetailView: React.FC = () => {
                             <span className="text-slate-500 dark:text-slate-400">{t('anticheat.ban_expired')}</span>
                           ) : (
                             <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                              {formatDuration(remainingMs)} ({new Date(ban.expires_at).toLocaleString()})
+                              {formatDuration(remainingMs)} ({formatDateTime(ban.expires_at)})
                             </span>
                           )}
                         </td>

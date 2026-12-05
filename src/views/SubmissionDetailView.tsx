@@ -32,6 +32,7 @@ import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
+import { formatDateTime } from '../utils/format';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 
 interface SubmissionSubtaskItem {
@@ -534,7 +535,7 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
           )}
           {detail.rejudged_at && (
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              {t('submission.rejudged_at_label')}: {new Date(detail.rejudged_at).toLocaleString()}
+              {t('submission.rejudged_at_label')}: {formatDateTime(detail.rejudged_at)}
             </span>
           )}
         </div>

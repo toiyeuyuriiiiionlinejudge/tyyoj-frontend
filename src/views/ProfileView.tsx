@@ -9,6 +9,7 @@ import {
   Activity,
   Award,
   BarChart3,
+  Building2,
   Calendar,
   Check,
   AlertCircle,
@@ -16,8 +17,11 @@ import {
   CheckCircle2,
   Clock,
   Code2,
+  ExternalLink,
+  Globe,
   Settings,
 } from 'lucide-react';
+import { formatDate } from '../utils/format';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import {
@@ -52,7 +56,12 @@ interface SolvedProblemItem {
 interface UserProfileData {
   id: number;
   username: string;
+  first_name?: string;
+  last_name?: string;
   display_name_override?: string | null;
+  school?: string;
+  website_url?: string;
+  timezone?: string;
   display_rank: string;
   display_badge?: string | null;
   points: number;
@@ -281,8 +290,32 @@ export const ProfileView: React.FC = () => {
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400 mt-2">
                 <span className="inline-flex items-center gap-1 tabular-nums-meta">
                   <Calendar className="w-3.5 h-3.5" />
-                  {t('profile.joined')}: {new Date(profile.date_joined).toLocaleDateString()}
+                  {t('profile.joined')}: {formatDate(profile.date_joined, profile.timezone || currentUser?.timezone)}
                 </span>
+                {profile.school && (
+                  <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200 font-medium">
+                    <Building2 className="w-3.5 h-3.5 text-pink-500" />
+                    {profile.school}
+                  </span>
+                )}
+                {profile.website_url && (profile.website_url.startsWith('https://') || profile.website_url.startsWith('http://')) && (
+                  <a
+                    href={profile.website_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-pink-600 dark:text-pink-400 hover:underline font-medium"
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    <span className="truncate max-w-[200px]">{profile.website_url}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                {profile.timezone && (
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    <Clock className="w-3 h-3" />
+                    {profile.timezone}
+                  </span>
+                )}
                 {profile.organizations && profile.organizations.length > 0 && (
                   <span className="text-slate-700 dark:text-slate-200 font-medium">
                     &bull; {profile.organizations.map((o) => o.name).join(', ')}

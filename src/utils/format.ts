@@ -41,28 +41,86 @@ export function formatDurationSeconds(seconds: number | null): string {
   return `${hrs}h ${remMins}m`;
 }
 
+let activeUserTimeZone = 'Asia/Ho_Chi_Minh';
+
 /**
- * Formats an ISO timestamp or Date value as a localized calendar date (`—` on invalid inputs).
- *
- * @param value - Date input value.
- * @returns Localized date string or `"—"`.
+ * Synchronizes the default IANA timezone used by client-side date formatters
+ * whenever the authenticated user's profile loads or updates.
  */
-export function formatDate(value: string | number | Date | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '—';
-  const parsed = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString();
+export function setActiveUserTimezone(tz?: string | null): void {
+  const clean = (tz || '').trim();
+  if (!clean) {
+    activeUserTimeZone = 'Asia/Ho_Chi_Minh';
+    return;
+  }
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: clean });
+    activeUserTimeZone = clean;
+  } catch {
+    activeUserTimeZone = 'Asia/Ho_Chi_Minh';
+  }
 }
 
 /**
- * Formats an ISO timestamp or Date value as a localized date and time (`—` on invalid inputs).
+ * Returns the resolved active IANA timezone string (`Asia/Ho_Chi_Minh` fallback).
+ */
+export function getActiveUserTimezone(overrideTz?: string | null): string {
+  const candidate = (overrideTz || '').trim();
+  if (candidate) {
+    try {
+      new Intl.DateTimeFormat(undefined, { timeZone: candidate });
+      return candidate;
+    } catch {
+      // Fallback to synced active user timezone
+    }
+  }
+  return activeUserTimeZone;
+}
+
+/**
+ * Formats an ISO timestamp or Date value as a localized calendar date (`—` on invalid inputs)
+ * honoring the user's configured IANA timezone.
  *
  * @param value - Date input value.
- * @returns Localized date-time string or `"—"`.
+ * @param timeZone - Optional explicit IANA timezone identifier.
+ * @returns Localized date string or `"—"`.
  */
-export function formatDateTime(value: string | number | Date | null | undefined): string {
+export function formatDate(
+  value: string | number | Date | null | undefined,
+  timeZone?: string | null,
+): string {
   if (value === null || value === undefined || value === '') return '—';
   const parsed = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString();
+  if (Number.isNaN(parsed.getTime())) return '—';
+  const tz = getActiveUserTimezone(timeZone);
+  try {
+    return parsed.toLocaleDateString(undefined, { timeZone: tz });
+  } catch {
+    return parsed.toLocaleDateString();
+  }
+}
+
+/**
+ * Formats an ISO timestamp or Date value as a localized date and time (`—` on invalid inputs)
+ * honoring the user's configured IANA timezone.
+ *
+ * @param value - Date input value.
+ * @param timeZone - Optional explicit IANA timezone identifier.
+ * @returns Localized date-time string or `"—"`.
+ */
+export function formatDateTime(
+  value: string | number | Date | null | undefined,
+  timeZone?: string | null,
+): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const parsed = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  const tz = getActiveUserTimezone(timeZone);
+  try {
+    return parsed.toLocaleString(undefined, { timeZone: tz });
+  } catch {
+    return parsed.toLocaleString();
+  }
 }
 
 /**

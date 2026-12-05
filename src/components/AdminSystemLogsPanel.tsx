@@ -22,6 +22,7 @@ import {
 import { useI18n } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { parseApiError, type ParsedApiError } from '../utils/apiError';
+import { getActiveUserTimezone } from '../utils/format';
 import { ApiErrorAlert } from './ApiErrorAlert';
 
 interface SystemErrorLogItem {
@@ -212,6 +213,7 @@ export const AdminSystemLogsPanel: React.FC<AdminSystemLogsPanelProps> = ({
   const formatTimestamp = (iso: string) => {
     try {
       return new Date(iso).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US', {
+        timeZone: getActiveUserTimezone(),
         month: '2-digit',
         day: '2-digit',
         hour: '2-digit',
@@ -472,21 +474,50 @@ export const AdminSystemLogsPanel: React.FC<AdminSystemLogsPanelProps> = ({
                                 </div>
                               </div>
                               <div className="space-y-1">
-                                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                  {t('logs.user_message_label')}
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                    {t('logs.user_message_label')}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void copy(`umsg-${item.id}`, item.user_message || '');
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-900/10 dark:border-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                                    title={t('logs.copy_user_msg')}
+                                  >
+                                    {copiedKey === `umsg-${item.id}` ? <Check className="w-2.5 h-2.5 text-emerald-500" /> : <Copy className="w-2.5 h-2.5" />}
+                                    <span>{t('media.copy')}</span>
+                                  </button>
                                 </div>
-                                <div className="text-slate-800 dark:text-slate-200 break-words">
+                                <div className="text-slate-800 dark:text-slate-200 break-words rounded-lg bg-white/50 dark:bg-zinc-900/50 border border-slate-900/10 dark:border-white/10 p-2.5">
                                   {item.user_message}
                                 </div>
                               </div>
                             </div>
 
                             <div className="space-y-1">
-                              <div className="flex items-center justify-between">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
                                   {t('logs.admin_detail_label')}
                                 </span>
                                 <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void copy(`adet-${item.id}`, item.admin_detail || '');
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/70 dark:bg-zinc-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                                  >
+                                    {copiedKey === `adet-${item.id}` ? (
+                                      <Check className="w-3 h-3 text-emerald-500" />
+                                    ) : (
+                                      <Copy className="w-3 h-3" />
+                                    )}
+                                    <span>{t('logs.copy_admin_detail')}</span>
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={(e) => {

@@ -39,6 +39,7 @@ import {
 import { ModalShell } from '../components/ModalShell';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
+import { formatDateTime } from '../utils/format';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { isGlobalAdmin } from '../utils/permissions';
@@ -1059,7 +1060,7 @@ export const OrganizationDetailView: React.FC = () => {
                 </div>
                 <h3 className="font-bold text-slate-900 dark:text-white">{c.name}</h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums-meta">
-                  {new Date(c.start_time).toLocaleString()} → {new Date(c.end_time).toLocaleString()}
+                  {formatDateTime(c.start_time)} → {formatDateTime(c.end_time)}
                 </p>
                 <div className="pt-2">
                   <Link

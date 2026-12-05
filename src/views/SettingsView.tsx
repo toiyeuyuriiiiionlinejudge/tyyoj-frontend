@@ -26,6 +26,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
   Settings,
   Shield,
   ShieldAlert,
@@ -48,21 +49,48 @@ import { EDITOR_THEMES, getCodeMirrorTheme } from '../utils/editorThemes';
 
 type SettingsTab = 'appearance' | 'profile' | 'script' | 'security';
 
-const TIMEZONE_OPTIONS = [
+const FALLBACK_TIMEZONE_OPTIONS = [
   'Asia/Ho_Chi_Minh',
   'Asia/Bangkok',
   'Asia/Singapore',
   'Asia/Tokyo',
   'Asia/Seoul',
+  'Asia/Shanghai',
+  'Asia/Hong_Kong',
+  'Asia/Taipei',
+  'Asia/Kolkata',
   'UTC',
   'Europe/London',
   'Europe/Paris',
+  'Europe/Berlin',
   'America/New_York',
+  'America/Chicago',
+  'America/Denver',
   'America/Los_Angeles',
+  'Australia/Sydney',
+  'Pacific/Auckland',
 ];
+
+function getAllIanaTimezones(): string[] {
+  try {
+    const intlObj = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+    if (typeof intlObj.supportedValuesOf === 'function') {
+      const supported = intlObj.supportedValuesOf('timeZone');
+      if (Array.isArray(supported) && supported.length > 0) {
+        const merged = Array.from(new Set(['Asia/Ho_Chi_Minh', 'UTC', ...supported]));
+        return merged;
+      }
+    }
+  } catch {
+    // Fallback to curated IANA list
+  }
+  return FALLBACK_TIMEZONE_OPTIONS;
+}
 
 const SUBMISSION_LANG_OPTIONS = [
   { value: 'CPP14', label: 'C++14 (g++ -O2 -std=c++14)' },
+  { value: 'CPP17', label: 'C++17 (g++ -O2 -std=c++17)' },
+  { value: 'CPP20', label: 'C++20 (g++ -O2 -std=c++20)' },
   { value: 'C11', label: 'C11 (gcc -O2 -std=c11)' },
   { value: 'PAS', label: 'Free Pascal (fpc -O2)' },
   { value: 'PP', label: 'Pascal (fpc)' },
@@ -107,6 +135,12 @@ interface SecurityState {
 }
 
 interface SettingsApiPayload {
+  first_name?: string;
+  last_name?: string;
+  display_name?: string;
+  display_name_override?: string;
+  school?: string;
+  website_url?: string;
   language?: string;
   site_theme?: string;
   ace_theme?: string;
@@ -126,7 +160,7 @@ interface SettingsApiPayload {
 }
 
 export const SettingsView: React.FC = () => {
-  const { token, user, refreshUser, setBackgroundPreview } = useAuth();
+  const { token, user, refreshUser, updateUserLocal, setBackgroundPreview } = useAuth();
   const { t, setLang } = useI18n();
   const { setTheme } = useTheme();
   const [searchParams] = useSearchParams();
@@ -161,6 +195,12 @@ export const SettingsView: React.FC = () => {
   const [bgDragActive, setBgDragActive] = useState(false);
   const [defaultLanguage, setDefaultLanguage] = useState<string>('CPP14');
   const [timezone, setTimezone] = useState<string>('Asia/Ho_Chi_Minh');
+  const [timezoneSearch, setTimezoneSearch] = useState<string>('');
+  const [displayNameOverride, setDisplayNameOverride] = useState<string>('');
+  const [firstName, setFirstName] = useState<string>('');
+  const [lastName, setLastName] = useState<string>('');
+  const [school, setSchool] = useState<string>('');
+  const [websiteUrl, setWebsiteUrl] = useState<string>('');
   const [currentOrgId, setCurrentOrgId] = useState<number | null>(null);
   const [customScript, setCustomScript] = useState<string>('');
   const [customScriptEnabled, setCustomScriptEnabled] = useState<boolean>(false);
@@ -224,6 +264,11 @@ export const SettingsView: React.FC = () => {
         ? Math.max(0, Math.min(24, d.background_blur))
         : 6,
     );
+    setFirstName(d.first_name || '');
+    setLastName(d.last_name || '');
+    setDisplayNameOverride(d.display_name_override || d.display_name || '');
+    setSchool(d.school || '');
+    setWebsiteUrl(d.website_url || '');
     setDefaultLanguage(d.default_language || 'CPP14');
     setTimezone(d.timezone || 'Asia/Ho_Chi_Minh');
     setCurrentOrgId(d.current_organization_id ?? null);
@@ -449,6 +494,11 @@ export const SettingsView: React.FC = () => {
           about,
           default_language: defaultLanguage,
           timezone,
+          display_name_override: displayNameOverride,
+          first_name: firstName,
+          last_name: lastName,
+          school,
+          website_url: websiteUrl,
           current_organization_id: currentOrgId,
           custom_script: customScript,
           custom_script_enabled: customScriptEnabled,
@@ -457,6 +507,18 @@ export const SettingsView: React.FC = () => {
       const json = await res.json();
       if (res.ok && json.data) {
         applyResponseData(json.data);
+        updateUserLocal({
+          first_name: json.data.first_name,
+          last_name: json.data.last_name,
+          display_name: json.data.display_name,
+          display_name_override: json.data.display_name_override,
+          school: json.data.school,
+          website_url: json.data.website_url,
+          timezone: json.data.timezone,
+          default_language: json.data.default_language,
+          language: json.data.language === 'en' ? 'en' : 'vi',
+          about: json.data.about,
+        });
         setLang(json.data.language === 'en' ? 'en' : 'vi', false);
         setTheme(
           json.data.site_theme === 'dark' || json.data.site_theme === 'light'
@@ -686,6 +748,16 @@ export const SettingsView: React.FC = () => {
       loadSettings();
     }
   };
+
+  const allTimezones = useMemo(() => getAllIanaTimezones(), []);
+  const filteredTimezones = useMemo(() => {
+    const q = timezoneSearch.trim().toLowerCase();
+    const matches = q ? allTimezones.filter((tz) => tz.toLowerCase().includes(q)) : allTimezones;
+    if (timezone && !matches.includes(timezone)) {
+      return [timezone, ...matches];
+    }
+    return matches;
+  }, [allTimezones, timezoneSearch, timezone]);
 
   const scriptByteLength = useMemo(() => new TextEncoder().encode(customScript).length, [customScript]);
 
@@ -1088,6 +1160,78 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <User className="w-4 h-4 text-pink-500" />
+              <span>{t('settings.personal_info_title')}</span>
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('usersMgmt.display_name_override')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={150}
+                  value={displayNameOverride}
+                  onChange={(e) => setDisplayNameOverride(e.target.value)}
+                  placeholder={user?.username || ''}
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('settings.first_name_label')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={150}
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('settings.last_name_label')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={150}
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('settings.school_label')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={160}
+                  value={school}
+                  onChange={(e) => setSchool(e.target.value)}
+                  placeholder={t('settings.school_ph')}
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('settings.website_label')}
+                </label>
+                <input
+                  type="url"
+                  maxLength={512}
+                  value={websiteUrl}
+                  onChange={(e) => setWebsiteUrl(e.target.value)}
+                  placeholder={t('settings.website_ph')}
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               {t('settings.about_label')}
             </h2>
@@ -1107,58 +1251,101 @@ export const SettingsView: React.FC = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 tyyoj-glass rounded-2xl p-5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {t('settings.default_lang_label')}
-              </label>
-              <select
-                value={defaultLanguage}
-                onChange={(e) => setDefaultLanguage(e.target.value)}
-                className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
-              >
-                {SUBMISSION_LANG_OPTIONS.map((l) => (
-                  <option key={l.value} value={l.value}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Globe className="w-4 h-4 text-pink-500" />
+              <span>{t('settings.region_prefs_title')}</span>
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('settings.ui_language_label')}
+                </label>
+                <select
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value === 'en' ? 'en' : 'vi')}
+                  className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
+                >
+                  <option value="vi">Tiếng Việt</option>
+                  <option value="en">English</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('settings.default_lang_label')}
+                </label>
+                <select
+                  value={defaultLanguage}
+                  onChange={(e) => setDefaultLanguage(e.target.value)}
+                  className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
+                >
+                  {SUBMISSION_LANG_OPTIONS.map((l) => (
+                    <option key={l.value} value={l.value}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('settings.timezone_label')}
+                </label>
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={timezoneSearch}
+                      onChange={(e) => setTimezoneSearch(e.target.value)}
+                      placeholder={t('settings.timezone_search_ph')}
+                      className="tyyoj-input w-full pl-8 pr-2.5 py-1.5 rounded-lg text-[11px]"
+                    />
+                  </div>
+                  <select
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                    className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
+                  >
+                    {filteredTimezones.map((tz) => (
+                      <option key={tz} value={tz}>
+                        {tz}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1">
+                  <Building2 className="w-3.5 h-3.5 text-pink-500" />
+                  {t('settings.primary_org_label')}
+                </label>
+                <select
+                  value={currentOrgId ?? ''}
+                  onChange={(e) => setCurrentOrgId(e.target.value ? Number(e.target.value) : null)}
+                  className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
+                >
+                  <option value="">{t('settings.org_none')}</option>
+                  {memberOrgs.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      [{o.slug}] {o.name} {o.short_name ? `(${o.short_name})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {t('settings.timezone_label')}
-              </label>
-              <select
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="tyyoj-btn-primary inline-flex items-center gap-2 px-5 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
               >
-                {TIMEZONE_OPTIONS.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {tz}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5 text-pink-500" />
-                {t('settings.primary_org_label')}
-              </label>
-              <select
-                value={currentOrgId ?? ''}
-                onChange={(e) => setCurrentOrgId(e.target.value ? Number(e.target.value) : null)}
-                className="tyyoj-select w-full min-h-[38px] rounded-lg px-3 text-xs"
-              >
-                <option value="">{t('settings.org_none')}</option>
-                {memberOrgs.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    [{o.slug}] {o.name} {o.short_name ? `(${o.short_name})` : ''}
-                  </option>
-                ))}
-              </select>
+                <Save className="w-4 h-4" />
+                <span>{saving ? t('settings.saving') : t('settings.save_btn')}</span>
+              </button>
             </div>
           </div>
         </form>

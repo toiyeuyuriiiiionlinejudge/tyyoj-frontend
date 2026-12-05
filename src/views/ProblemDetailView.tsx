@@ -37,6 +37,7 @@ import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { LIVEIDE_HANDOFF_STORAGE_KEY, MathMarkdown } from '../components/MathMarkdown';
 import { IdeTestRunnerPanel } from '../components/IdeTestRunnerPanel';
+import { formatDateTime } from '../utils/format';
 import {
   InlineSubmissionInitialSeed,
   InlineSubmissionStatusCard,
@@ -1101,7 +1102,7 @@ export const ProblemDetailView: React.FC = () => {
             {problem.contest_ban_reason && <p className="opacity-90">{problem.contest_ban_reason}</p>}
             {effectiveBanUntil && (
               <p className="font-mono text-[11px]">
-                {t('problem.contest_banned_until')}: {new Date(effectiveBanUntil).toLocaleString()}
+                {t('problem.contest_banned_until')}: {formatDateTime(effectiveBanUntil)}
               </p>
             )}
           </div>

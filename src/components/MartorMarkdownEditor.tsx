@@ -21,13 +21,14 @@ import {
   Table,
   Eye,
   Edit3,
-  Upload,
+  FolderOpen,
   Columns2,
   StickyNote,
   EyeOff,
   SquareDashed,
 } from 'lucide-react';
 import { MathMarkdown } from './MathMarkdown';
+import { MediaLibraryPickerModal } from './MediaLibraryPickerModal';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { canUploadMedia as canUploadMediaPerm } from '../utils/permissions';
@@ -115,9 +116,8 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
   const { t } = useI18n();
   const canUploadMedia = canUploadMediaPerm(token, user);
   const [activeMode, setActiveMode] = useState<'editor' | 'preview'>('editor');
-  const [uploading, setUploading] = useState(false);
+  const [showMediaPicker, setShowMediaPicker] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const insertSnippet = useCallback(
     (prefix: string, suffix: string, fallbackText: string) => {
@@ -149,31 +149,6 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
     },
     [onChange, value]
   );
-
-  const handleImageUpload = async (file: File) => {
-    if (!token) return;
-    setUploading(true);
-    try {
-      const buf = await file.arrayBuffer();
-      const res = await fetch('/api/media/upload', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': file.type || 'image/png',
-          'X-Filename': file.name,
-        },
-        body: buf,
-      });
-      const data = await res.json();
-      if (res.ok && data.url) {
-        insertSnippet(`![${file.name}](`, ')', data.url);
-      }
-    } catch {
-      // Ignore network errors cleanly
-    } finally {
-      setUploading(false);
-    }
-  };
 
   return (
     <div className="rounded-2xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 overflow-hidden shadow-xs">
@@ -248,29 +223,15 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
             })}
 
             {canUploadMedia && (
-              <>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,.pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleImageUpload(f);
-                    e.target.value = '';
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                  title={t('editor.upload_image_title')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-pink-500/12 text-pink-600 dark:text-pink-400 hover:bg-pink-500/20 transition cursor-pointer disabled:opacity-50"
-                >
-                  <Upload className="w-3 h-3" />
-                  {uploading ? '...' : t('editor.upload_image')}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => setShowMediaPicker(true)}
+                title={t('editor.pick_from_media_title')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-pink-500/12 text-pink-600 dark:text-pink-400 hover:bg-pink-500/20 transition cursor-pointer"
+              >
+                <FolderOpen className="w-3 h-3" />
+                {t('editor.pick_from_media')}
+              </button>
             )}
           </div>
         )}
@@ -295,6 +256,20 @@ export const MartorMarkdownEditor: React.FC<MartorMarkdownEditorProps> = ({
           )}
         </div>
       )}
+
+      <MediaLibraryPickerModal
+        isOpen={showMediaPicker}
+        onClose={() => setShowMediaPicker(false)}
+        initialFilter="images"
+        onSelect={(item) => {
+          const isImg = (item.content_type || '').startsWith('image/');
+          if (isImg) {
+            insertSnippet(`![${item.original_filename}](`, ')', item.relative_url);
+          } else {
+            insertSnippet(`[${item.original_filename}](`, ')', item.relative_url);
+          }
+        }}
+      />
     </div>
   );
 };

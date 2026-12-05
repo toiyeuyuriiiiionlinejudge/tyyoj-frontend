@@ -17,6 +17,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useI18n } from '../context/useI18n';
+import { formatDateTime } from '../utils/format';
 import { formatBytes, getTierBadgeClass } from '../utils/mediaHelpers';
 import { PaginationBar } from './PaginationBar';
 import { UserAvatar } from './UserAvatar';
@@ -61,10 +62,7 @@ interface AdminUsersPanelProps {
 type StatusFilter = 'all' | 'owners_admins' | 'active' | 'banned' | 'muted' | 'unlisted' | '2fa';
 
 function formatShortDate(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString();
+  return formatDateTime(iso);
 }
 
 /**

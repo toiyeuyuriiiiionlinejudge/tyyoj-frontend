@@ -11,7 +11,7 @@ import {
   Calendar,
   Clock,
   FileText,
-  Upload,
+  FolderOpen,
   Plus,
   X,
   CheckSquare,
@@ -25,6 +25,7 @@ import {
   getRatingTier,
 } from './DifficultyRatingBadge';
 import { MartorMarkdownEditor } from './MartorMarkdownEditor';
+import { MediaLibraryPickerModal } from './MediaLibraryPickerModal';
 import { SearchableUserMultiSelect, LookupUser } from './SearchableUserMultiSelect';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
@@ -172,7 +173,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
   const [newTagInput, setNewTagInput] = useState('');
   const [loading, setLoading] = useState(isEditing);
   const [saving, setSaving] = useState(false);
-  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [showPdfPicker, setShowPdfPicker] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -258,32 +259,6 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
     form.pdf_url.trim().startsWith('https://') ||
     form.pdf_url.trim().startsWith('http://') ||
     form.pdf_url.trim().startsWith('/media/');
-
-  const handlePdfUpload = async (file: File) => {
-    setUploadingPdf(true);
-    try {
-      const buf = await file.arrayBuffer();
-      const res = await fetch('/api/media/upload', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/pdf',
-          'X-Filename': file.name,
-        },
-        body: buf,
-      });
-      const d = await res.json();
-      if (res.ok && d.url) {
-        setForm((prev) => ({ ...prev, pdf_url: d.url }));
-      } else {
-        setErrorMsg(d.error || 'Failed to upload PDF file');
-      }
-    } catch {
-      setErrorMsg('PDF upload network error');
-    } finally {
-      setUploadingPdf(false);
-    }
-  };
 
   const toggleType = (typeKey: string) => {
     setForm((prev) => ({
@@ -786,25 +761,25 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               />
             </div>
             {canUploadMedia && (
-              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                <Upload className="w-3.5 h-3.5" />
-                <span>{uploadingPdf ? '...' : 'Upload PDF'}</span>
-                <input
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handlePdfUpload(f);
-                    e.target.value = '';
-                  }}
-                />
-              </label>
+              <button
+                type="button"
+                onClick={() => setShowPdfPicker(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-pink-500" />
+                <span>{t('wpadmin.pick_from_media')}</span>
+              </button>
             )}
           </div>
           <p className={`text-[11px] mt-1 ${pdfValid ? 'text-slate-400' : 'text-rose-500 font-semibold'}`}>
             {t('wpadmin.pdf_hint')}
           </p>
+          <MediaLibraryPickerModal
+            isOpen={showPdfPicker}
+            onClose={() => setShowPdfPicker(false)}
+            initialFilter="pdf"
+            onSelect={(item) => setForm((prev) => ({ ...prev, pdf_url: item.relative_url }))}
+          />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

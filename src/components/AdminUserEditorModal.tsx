@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../context/useI18n';
+import { formatDateTime } from '../utils/format';
 import { MathMarkdown } from './MathMarkdown';
 import { UserAvatar } from './UserAvatar';
 
@@ -765,11 +766,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
     }
   };
 
-  const formatDate = (val: string | null) => {
-    if (!val) return '—';
-    const d = new Date(val);
-    return Number.isNaN(d.getTime()) ? val : d.toLocaleString();
-  };
+  const formatDate = (val: string | null) => formatDateTime(val);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/65 backdrop-blur-xs">
