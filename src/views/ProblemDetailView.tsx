@@ -43,12 +43,14 @@ import {
 } from '../components/InlineSubmissionStatusCard';
 import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
+import { ApiErrorAlert } from '../components/ApiErrorAlert';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n, Language } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
-import { hasAnyEffectivePermission } from '../utils/permissions';
+import { hasAnyEffectivePermission, isGlobalAdmin } from '../utils/permissions';
+import { parseApiError, reportClientError, type ParsedApiError } from '../utils/apiError';
 import { queryClient } from '../utils/realtime';
 import {
   CaseExecutionResult,
@@ -121,7 +123,7 @@ export const ProblemDetailView: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<number | null>(null);
   const [submittedSeed, setSubmittedSeed] = useState<InlineSubmissionInitialSeed | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<ParsedApiError | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const [forbiddenStatus, setForbiddenStatus] = useState<number | null>(null);
   const [forbiddenMessage, setForbiddenMessage] = useState<string | null>(null);
@@ -173,7 +175,7 @@ export const ProblemDetailView: React.FC = () => {
       setIsForbidden(false);
       setForbiddenStatus(null);
       setForbiddenMessage(null);
-      setErrorMsg(null);
+      setApiError(null);
 
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -200,7 +202,7 @@ export const ProblemDetailView: React.FC = () => {
         }
         const d = await res.json();
         if (!res.ok) {
-          setErrorMsg(d?.error || t('auth.invalid_request'));
+          setApiError(parseApiError(d, t('auth.invalid_request'), res.status));
           return;
         }
         if (d && d.data) {
@@ -225,8 +227,13 @@ export const ProblemDetailView: React.FC = () => {
             });
           }
         }
-      } catch {
-        setErrorMsg(t('auth.server_error'));
+      } catch (err) {
+        setApiError(parseApiError(null, t('auth.server_error')));
+        void reportClientError(token, {
+          subsystem: 'problem',
+          user_message: t('auth.server_error'),
+          detail: err instanceof Error ? err.message : String(err),
+        });
       }
     },
     [code, token, preferredLang, contestKey, t],
@@ -261,6 +268,18 @@ export const ProblemDetailView: React.FC = () => {
           }
           return null;
         }
+        if (!res.ok) {
+          let errPayload: unknown = null;
+          try {
+            errPayload = await res.json();
+          } catch {
+            // ignore non-JSON body
+          }
+          if (active) {
+            setApiError(parseApiError(errPayload, t('auth.invalid_request'), res.status));
+          }
+          return null;
+        }
         return res.json();
       })
       .then((d) => {
@@ -268,7 +287,7 @@ export const ProblemDetailView: React.FC = () => {
         setIsForbidden(false);
         setForbiddenStatus(null);
         setForbiddenMessage(null);
-        setErrorMsg(null);
+        setApiError(null);
         setProblem(d.data);
         setSubmitBannedUntil(d.data.contest_banned_until || null);
         setNowMs(Date.now());
@@ -291,8 +310,15 @@ export const ProblemDetailView: React.FC = () => {
           });
         }
       })
-      .catch(() => {
-        if (active) setErrorMsg(t('auth.server_error'));
+      .catch((err) => {
+        if (active) {
+          setApiError(parseApiError(null, t('auth.server_error')));
+          void reportClientError(token, {
+            subsystem: 'problem',
+            user_message: t('auth.server_error'),
+            detail: err instanceof Error ? err.message : String(err),
+          });
+        }
       });
 
     return () => {
@@ -337,7 +363,7 @@ export const ProblemDetailView: React.FC = () => {
     setSubmitting(true);
     setSubmittedId(null);
     setSubmittedSeed(null);
-    setErrorMsg(null);
+    setApiError(null);
 
     try {
       const headers: Record<string, string> = {
@@ -380,10 +406,15 @@ export const ProblemDetailView: React.FC = () => {
           setSubmitBannedUntil(data.banned_until);
           setNowMs(Date.now());
         }
-        setErrorMsg(data.error || t('auth.invalid_request'));
+        setApiError(parseApiError(data, t('auth.invalid_request'), res.status));
       }
-    } catch {
-      setErrorMsg(t('auth.server_error'));
+    } catch (err) {
+      setApiError(parseApiError(null, t('auth.server_error')));
+      void reportClientError(token, {
+        subsystem: 'submission',
+        user_message: t('auth.server_error'),
+        detail: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       setSubmitting(false);
     }
@@ -1076,11 +1107,11 @@ export const ProblemDetailView: React.FC = () => {
           </div>
         )}
 
-        {errorMsg && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-700 dark:text-rose-300">
-            {errorMsg}
-          </div>
-        )}
+        <ApiErrorAlert
+          error={apiError}
+          isAdmin={isGlobalAdmin(user)}
+          onDismiss={() => setApiError(null)}
+        />
 
         {!token && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300">

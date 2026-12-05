@@ -30,6 +30,8 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
+import { parseApiError, type ParsedApiError } from '../utils/apiError';
+import { ApiErrorAlert } from './ApiErrorAlert';
 
 export interface CloudflaredIngressRule {
   hostname: string;
@@ -226,6 +228,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
   const [showLogsDrawer, setShowLogsDrawer] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [logsLoading, setLogsLoading] = useState(false);
+  const [panelError, setPanelError] = useState<ParsedApiError | null>(null);
   const { copiedKey, copy } = useCopyToClipboard(2000);
 
   useEffect(() => {
@@ -233,11 +236,13 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
     fetch('/api/v2/admin/cloudflared', {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
-      .then(({ ok, d }) => {
+      .then((r) => r.json().then((d) => ({ ok: r.ok, status: r.status, d })))
+      .then(({ ok, status, d }) => {
         if (!active) return;
         if (ok && d?.data) {
           setForm(d.data as CloudflaredConfigData);
+        } else if (!ok) {
+          setPanelError(parseApiError(d, t('cf.save_failed'), status));
         }
       })
       .catch(() => {})
@@ -247,7 +252,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [t, token]);
 
   const fetchLogs = async () => {
     setLogsLoading(true);
@@ -259,7 +264,9 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
       if (res.ok && Array.isArray(d?.logs)) {
         setLogs(d.logs);
       } else {
-        onToast(d?.error || t('cf.logs_error'), true);
+        const parsed = parseApiError(d, t('cf.logs_error'), res.status);
+        setPanelError(parsed);
+        onToast(parsed.message, true);
       }
     } catch {
       onToast(t('cf.logs_error'), true);
@@ -314,6 +321,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
       });
       const d = await res.json();
       if (res.ok && d?.data) {
+        setPanelError(null);
         setForm(d.data as CloudflaredConfigData);
         setTunnelTokenInput('');
         setCredentialsInput('');
@@ -321,9 +329,12 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
         setClearCreds(false);
         onToast(d.message || t('cf.saved_ok'));
       } else {
-        onToast(d?.error || t('cf.save_failed'), true);
+        const parsed = parseApiError(d, t('cf.save_failed'), res.status);
+        setPanelError(parsed);
+        onToast(parsed.message, true);
       }
     } catch {
+      setPanelError({ message: t('cf.save_failed') });
       onToast(t('cf.save_failed'), true);
     } finally {
       setSaving(false);
@@ -339,12 +350,16 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
       });
       const d = await res.json();
       if (res.ok && d?.runtime) {
+        setPanelError(null);
         setForm((prev) => ({ ...prev, runtime: d.runtime as CloudflaredRuntimeStatus }));
         onToast(t('cf.restarted_ok'));
       } else {
-        onToast(d?.error || t('cf.restart_failed'), true);
+        const parsed = parseApiError(d, t('cf.restart_failed'), res.status);
+        setPanelError(parsed);
+        onToast(parsed.message, true);
       }
     } catch {
+      setPanelError({ message: t('cf.restart_failed') });
       onToast(t('cf.restart_failed'), true);
     } finally {
       setRestarting(false);
@@ -421,6 +436,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
 
   return (
     <div className="space-y-6 min-w-0 max-w-full">
+      <ApiErrorAlert error={panelError} isAdmin onDismiss={() => setPanelError(null)} />
       {/* Status & Lifecycle Bar */}
       <div className="p-5 rounded-2xl tyyoj-glass shadow-sm space-y-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

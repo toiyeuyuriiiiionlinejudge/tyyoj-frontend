@@ -36,6 +36,7 @@ import {
   RotateCcw,
   ExternalLink,
   Cloud,
+  FileWarning,
   PanelLeftClose,
   PanelLeftOpen,
   type LucideIcon,
@@ -50,6 +51,7 @@ import { WpAdminContestEditor } from '../components/WpAdminContestEditor';
 import { WpAdminOrganizationEditor } from '../components/WpAdminOrganizationEditor';
 import { AdminMediaPanel } from '../components/AdminMediaPanel';
 import { AdminCloudflaredPanel } from '../components/AdminCloudflaredPanel';
+import { AdminSystemLogsPanel } from '../components/AdminSystemLogsPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
@@ -207,7 +209,8 @@ type TabKey =
   | 'judges'
   | 'media'
   | 'tickets'
-  | 'cloudflared';
+  | 'cloudflared'
+  | 'logs';
 
 export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => {
   const { token, user } = useAuth();
@@ -220,7 +223,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     const tabParam = searchParams.get('tab') as TabKey | null;
     if (
       tabParam &&
-      ['overview', 'problems', 'contests', 'organizations', 'blogs', 'submissions', 'users', 'judges', 'media', 'tickets', 'cloudflared'].includes(tabParam)
+      ['overview', 'problems', 'contests', 'organizations', 'blogs', 'submissions', 'users', 'judges', 'media', 'tickets', 'cloudflared', 'logs'].includes(tabParam)
     ) {
       return tabParam;
     }
@@ -802,6 +805,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     { key: 'media', label: t('admin.media'), icon: ImageIcon },
     { key: 'tickets', label: t('admin.tickets_config'), icon: Settings },
     { key: 'cloudflared', label: 'Cloudflared', icon: Cloud },
+    { key: 'logs', label: t('admin.logs_errors'), icon: FileWarning },
   ];
   const tabs = allTabs.filter((tab) => canSeeAdminTab(user, tab.key));
 
@@ -2009,6 +2013,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* TAB 10: CLOUDFLARED TUNNEL (OWNER-ONLY) */}
         {activeTab === 'cloudflared' && user?.admin_tier === 'owner' && (
           <AdminCloudflaredPanel token={token || ''} onToast={showToast} />
+        )}
+
+        {/* TAB 11: SYSTEM ERROR LOGS (OWNER & SUPER ADMIN ONLY) */}
+        {activeTab === 'logs' && isAdminGlobal && (
+          <AdminSystemLogsPanel token={token || ''} onToast={showToast} />
         )}
           </div>
         </div>

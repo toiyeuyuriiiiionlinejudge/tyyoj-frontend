@@ -17,7 +17,8 @@ export type AdminPanelTabKey =
   | 'judges'
   | 'media'
   | 'tickets'
-  | 'cloudflared';
+  | 'cloudflared'
+  | 'logs';
 
 const CONTEST_MANAGE_PERMS = [
   'edit_all_contest',
@@ -186,6 +187,8 @@ export function canSeeAdminTab(
       return hasAnyEffectivePermission(user, TICKET_ADMIN_PERMS);
     case 'cloudflared':
       return isSiteOwner(user);
+    case 'logs':
+      return isGlobalAdmin(user);
     default:
       return false;
   }
@@ -203,6 +206,7 @@ const ALL_ADMIN_TABS: readonly AdminPanelTabKey[] = [
   'media',
   'tickets',
   'cloudflared',
+  'logs',
 ];
 
 /** Lists every `/admin` tab permitted for `user`. */
