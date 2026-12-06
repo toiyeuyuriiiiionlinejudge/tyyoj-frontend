@@ -34,7 +34,7 @@ interface PaletteAction {
   id: string;
   label: string;
   subtitle?: string;
-  difficultyRating?: number;
+  difficultyRating?: number | null;
   path: string;
   kind: 'nav' | 'problem';
   icon: React.ReactNode;
@@ -43,7 +43,7 @@ interface PaletteAction {
 interface ProblemHit {
   code: string;
   name: string;
-  difficulty_rating?: number;
+  difficulty_rating?: number | null;
   difficulty_tier?: string;
   points?: number;
 }
@@ -260,8 +260,8 @@ export const CommandPalette: React.FC = () => {
                         <span className="truncate font-medium">{item.label}</span>
                       </span>
                       <span className="flex items-center gap-2 shrink-0">
-                        {typeof item.difficultyRating === 'number' && (
-                          <DifficultyRatingBadge rating={item.difficultyRating} size="sm" />
+                        {item.kind === 'problem' && (
+                          <DifficultyRatingBadge rating={item.difficultyRating ?? null} size="sm" />
                         )}
                         <span className="text-[11px] font-mono tabular-nums-meta text-slate-400 dark:text-slate-400">
                           {item.subtitle || item.path}

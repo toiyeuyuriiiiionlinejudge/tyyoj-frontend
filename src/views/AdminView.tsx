@@ -45,6 +45,8 @@ import { ProtectedRoute } from '../components/ProtectedRoute';
 import { ModalShell } from '../components/ModalShell';
 import { TranslationModal } from '../components/TranslationModal';
 import { VerdictBadge } from '../components/VerdictBadge';
+import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
+import { getSubmissionPath } from '../utils/submissionUrl';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { WpAdminProblemEditor } from '../components/WpAdminProblemEditor';
 import { WpAdminContestEditor } from '../components/WpAdminContestEditor';
@@ -86,7 +88,7 @@ interface AdminProblemItem {
   id: number;
   code: string;
   name: string;
-  difficulty_rating?: number;
+  difficulty_rating?: number | null;
   difficulty_tier?: string;
   points?: number;
   time_limit?: number;
@@ -128,6 +130,8 @@ interface AdminOrganizationItem {
 
 interface AdminSubmissionItem {
   id: number;
+  public_id?: string;
+  short_id?: string;
   username: string;
   problem_code: string;
   language: string;
@@ -1071,10 +1075,15 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 token={token}
                 currentUsername={user?.username}
                 onCancel={() => setProblemEditorState({ open: false, editCode: null })}
-                onSaved={(msg) => {
+                onSaved={(msg, savedCode) => {
+                  const wasNew = !problemEditorState.editCode;
                   showToast(msg);
                   setProblemEditorState({ open: false, editCode: null });
-                  loadDataForTab('problems');
+                  if (wasNew && savedCode) {
+                    navigate(`/admin/problems/${encodeURIComponent(savedCode)}?created=1`);
+                  } else {
+                    loadDataForTab('problems');
+                  }
                 }}
               />
             ) : (
@@ -1117,7 +1126,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                               )}
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap">
-                              <DifficultyRatingBadge rating={p.difficulty_rating ?? 800} size="sm" />
+                              <DifficultyRatingBadge rating={p.difficulty_rating ?? null} size="sm" />
                             </td>
                             <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums-meta">
                               {p.time_limit ?? 0}s / {Math.ceil((p.memory_limit ?? 0) / 1024)}MB
@@ -1685,18 +1694,15 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   {submissions.map((s) => (
                     <tr
                       key={s.id}
-                      data-submission-row-id={s.id}
-                      onClick={() => navigate(`/submission/${s.id}`)}
+                      data-submission-row-id={s.public_id || s.id}
+                      onClick={() => navigate(getSubmissionPath(s, s.problem_code))}
                       className="hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] cursor-pointer transition"
                     >
-                      <td className="py-3 px-4 font-mono font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                        <Link
-                          to={`/submission/${s.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="hover:text-pink-600 dark:hover:text-pink-300 hover:underline"
-                        >
-                          #{s.id}
-                        </Link>
+                      <td
+                        className="py-3 px-4 font-mono font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <SubmissionHashBadge submission={s} problemCode={s.problem_code} showCopy />
                       </td>
                       <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">{s.username}</td>
                       <td className="py-3 px-4 font-mono text-pink-600 dark:text-pink-400 whitespace-nowrap">{s.problem_code}</td>

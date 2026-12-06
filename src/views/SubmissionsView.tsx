@@ -10,8 +10,10 @@ import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
 import { python } from '@codemirror/lang-python';
 import { ModalShell } from '../components/ModalShell';
+import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
+import { getSubmissionPath, getSubmissionShortHash } from '../utils/submissionUrl';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n } from '../context/useI18n';
@@ -21,9 +23,12 @@ import { getCodeMirrorTheme } from '../utils/editorThemes';
 
 interface Submission {
   id: number;
+  public_id?: string;
+  short_id?: string;
   username: string;
   avatar_url?: string;
   problem: string;
+  problem_code?: string;
   language: string;
   verdict: string;
   points: number;
@@ -55,6 +60,7 @@ export const SubmissionsView: React.FC = () => {
 
   const [activeSourceModal, setActiveSourceModal] = useState<{
     id: number;
+    label?: string;
     code?: string;
     language?: string;
     error?: string;
@@ -92,9 +98,12 @@ export const SubmissionsView: React.FC = () => {
         if (!raw || typeof raw.id !== 'number') return;
         const normalized: Submission = {
           id: raw.id,
+          public_id: typeof raw.public_id === 'string' ? raw.public_id : undefined,
+          short_id: typeof raw.short_id === 'string' ? raw.short_id : undefined,
           username: String(raw.username || raw.user || ''),
           avatar_url: typeof raw.avatar_url === 'string' ? raw.avatar_url : undefined,
           problem: String(raw.problem || raw.problem_code || ''),
+          problem_code: typeof raw.problem_code === 'string' ? raw.problem_code : undefined,
           language: String(raw.language || ''),
           verdict: String(raw.verdict || 'QU'),
           points: Number(raw.points ?? 0),
@@ -107,7 +116,7 @@ export const SubmissionsView: React.FC = () => {
           memory_taken: Number(raw.memory_taken ?? 0),
           submitted_at: String(raw.submitted_at || new Date().toISOString()),
         };
-        qc.setQueryData<Submission[]>(['submissions'], (prev = []) => [
+        qc.setQueryData<Submission[]>(['submissions', Boolean(token)], (prev = []) => [
           normalized,
           ...prev.filter((s) => s.id !== normalized.id),
         ]);
@@ -116,32 +125,39 @@ export const SubmissionsView: React.FC = () => {
     [['submissions']],
   );
 
-  const handleViewSource = async (id: number) => {
+  const handleViewSource = async (sub: Submission) => {
     setLoadingSource(true);
-    setActiveSourceModal({ id });
+    const label = getSubmissionShortHash(sub);
+    setActiveSourceModal({ id: sub.id, label });
 
     try {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(`/api/v2/submission/${id}/source`, { headers });
+      const lookupKey = sub.public_id || sub.id;
+      const res = await fetch(
+        `/api/v2/submission/${encodeURIComponent(String(lookupKey))}/source`,
+        { headers },
+      );
       if (res.status === 403 || res.status === 401) {
-        setActiveSourceModal({ id, error: t('submissions.forbidden_source') });
+        setActiveSourceModal({ id: sub.id, label, error: t('submissions.forbidden_source') });
         return;
       }
       if (!res.ok) {
-        setActiveSourceModal({ id, error: t('submissions.not_found_source') });
+        setActiveSourceModal({ id: sub.id, label, error: t('submissions.not_found_source') });
         return;
       }
       const json = await res.json();
       setActiveSourceModal({
-        id,
+        id: sub.id,
+        label,
         code: json.data?.source_code || '',
         language: json.data?.language || 'CPP20',
       });
     } catch (e: unknown) {
       setActiveSourceModal({
-        id,
+        id: sub.id,
+        label,
         error: e instanceof Error ? e.message : t('submissions.not_found_source'),
       });
     } finally {
@@ -223,18 +239,15 @@ export const SubmissionsView: React.FC = () => {
                 submissions.map((sub) => (
                   <tr
                     key={sub.id}
-                    data-submission-row-id={sub.id}
-                    onClick={() => navigate(`/submission/${sub.id}`)}
+                    data-submission-row-id={sub.public_id || sub.id}
+                    onClick={() => navigate(getSubmissionPath(sub))}
                     className="hover:bg-white/50 dark:hover:bg-white/5 transition cursor-pointer"
                   >
-                    <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                      <Link
-                        to={`/submission/${sub.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="hover:text-pink-600 dark:hover:text-pink-300 hover:underline font-semibold"
-                      >
-                        #{sub.id}
-                      </Link>
+                    <td
+                      className="px-5 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <SubmissionHashBadge submission={sub} showCopy />
                     </td>
                     <td className="px-5 py-3.5 font-sans font-bold text-slate-900 dark:text-white whitespace-nowrap">
                       <Link
@@ -278,7 +291,7 @@ export const SubmissionsView: React.FC = () => {
                     >
                       <button
                         type="button"
-                        onClick={() => handleViewSource(sub.id)}
+                        onClick={() => handleViewSource(sub)}
                         className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
                         title={t('submissions.view_source')}
                       >
@@ -318,7 +331,11 @@ export const SubmissionsView: React.FC = () => {
         isOpen={Boolean(activeSourceModal)}
         onClose={() => setActiveSourceModal(null)}
         icon={<Code2 className="w-5 h-5 text-pink-500" />}
-        title={activeSourceModal ? `${t('submissions.source_title_prefix')}${activeSourceModal.id}` : ''}
+        title={
+          activeSourceModal
+            ? `${t('submissions.source_title_prefix')}${activeSourceModal.label || activeSourceModal.id}`
+            : ''
+        }
       >
         {activeSourceModal && (
           <div className="p-6 max-h-[80vh] overflow-y-auto">

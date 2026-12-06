@@ -80,6 +80,9 @@ const LiveIdeView = lazy(() =>
 const ProblemDataEditorView = lazy(() =>
   import('./views/ProblemDataEditorView.tsx').then((m) => ({ default: m.ProblemDataEditorView }))
 );
+const AdminProblemEditView = lazy(() =>
+  import('./views/AdminProblemEditView.tsx').then((m) => ({ default: m.AdminProblemEditView }))
+);
 
 const UserPreferencesSync: React.FC = () => {
   const { user } = useAuth();
@@ -128,6 +131,7 @@ const AppShell: React.FC = () => {
             <Route path="/contest/:key/problem/:code" element={<ProblemDetailView />} />
             <Route path="/submissions" element={<SubmissionsView />} />
             <Route path="/submission/:id" element={<SubmissionDetailView />} />
+            <Route path="/:problemCode/submission/:hash" element={<SubmissionDetailView />} />
             <Route path="/status" element={<JudgeStatusView />} />
             <Route path="/contests" element={<ContestsView />} />
             <Route
@@ -188,6 +192,14 @@ const AppShell: React.FC = () => {
               element={
                 <ProtectedRoute requireAdminAccess>
                   <AdminView key="admin-media" initialTab="media" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/problems/:code"
+              element={
+                <ProtectedRoute>
+                  <AdminProblemEditView />
                 </ProtectedRoute>
               }
             />

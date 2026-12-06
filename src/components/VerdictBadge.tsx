@@ -19,6 +19,7 @@ export interface VerdictBadgeProps {
 const PILL_LABELS: Record<string, string> = {
   OK: 'OK (Accepted)',
   AC: 'OK (Accepted)',
+  PA: 'PA (Partially Accepted)',
   CE: 'CE (Compile Error)',
   TLE: 'TLE (Time Limit Exceeded)',
   MLE: 'MLE (Memory Limit Exceeded)',
@@ -32,6 +33,8 @@ function getColorClasses(verdict: string, variant: VerdictBadgeVariant): string 
     case 'OK':
     case 'AC':
       return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
+    case 'PA':
+      return 'bg-teal-500/12 text-teal-700 dark:text-teal-300 border-teal-500/30';
     case 'WA':
       return 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20';
     case 'CE':

@@ -33,10 +33,11 @@ import { MathMarkdown } from '../components/MathMarkdown';
 import { MartorMarkdownEditor } from '../components/MartorMarkdownEditor';
 import {
   DifficultyRatingBadge,
-  QUICK_RATING_VALUES,
   getAccountRatingStyle,
-  getRatingTier,
 } from '../components/DifficultyRatingBadge';
+import { ProblemRatingSlider } from '../components/ProblemRatingSlider';
+import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
+import { getSubmissionPath } from '../utils/submissionUrl';
 import { ModalShell } from '../components/ModalShell';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
@@ -62,7 +63,7 @@ interface OrgProblemRow {
   id: number;
   code: string;
   name: string;
-  difficulty_rating?: number;
+  difficulty_rating?: number | null;
   difficulty_tier?: string;
   time_limit: number;
   memory_limit: number;
@@ -80,6 +81,8 @@ interface OrgContestRow {
 
 interface OrgSubmissionRow {
   id: number;
+  public_id?: string;
+  short_id?: string;
   user: string;
   problem: string;
   language: string;
@@ -121,7 +124,7 @@ interface OrgDetailData {
     code: string;
     name: string;
     points: number;
-    difficulty_rating: number;
+    difficulty_rating: number | null;
     difficulty_tier?: string;
     is_public: boolean;
     is_organization_private: boolean;
@@ -204,14 +207,24 @@ export const OrganizationDetailView: React.FC = () => {
   const [blogForm, setBlogForm] = useState({ title: '', content: '', slug: '' });
 
   // Org-scoped problem & contest creators
-  const [probForm, setProbForm] = useState({
+  const [probForm, setProbForm] = useState<{
+    code: string;
+    name: string;
+    description: string;
+    points: number;
+    time_limit: number;
+    memory_limit: number;
+    difficulty_rating: number | null;
+    is_public: boolean;
+    is_organization_private: boolean;
+  }>({
     code: '',
     name: '',
     description: '',
     points: 100,
     time_limit: 1.0,
     memory_limit: 65536,
-    difficulty_rating: 800,
+    difficulty_rating: null,
     is_public: false,
     is_organization_private: true,
   });
@@ -854,7 +867,7 @@ export const OrganizationDetailView: React.FC = () => {
                             {p.code} • {new Date(p.created_at).toLocaleDateString()}
                           </div>
                         </div>
-                        <DifficultyRatingBadge rating={p.difficulty_rating ?? 800} size="sm" />
+                        <DifficultyRatingBadge rating={p.difficulty_rating ?? null} size="sm" />
                       </Link>
                     ))}
                   </div>
@@ -1029,7 +1042,7 @@ export const OrganizationDetailView: React.FC = () => {
                       )}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <DifficultyRatingBadge rating={p.difficulty_rating ?? 800} size="sm" />
+                      <DifficultyRatingBadge rating={p.difficulty_rating ?? null} size="sm" />
                     </td>
                     <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 tabular-nums-meta">
                       {p.time_limit}s / {Math.ceil(p.memory_limit / 1024)}MB
@@ -1104,18 +1117,15 @@ export const OrganizationDetailView: React.FC = () => {
                 submissions.map((s) => (
                   <tr
                     key={s.id}
-                    data-submission-row-id={s.id}
-                    onClick={() => navigate(`/submission/${s.id}`)}
+                    data-submission-row-id={s.public_id || s.id}
+                    onClick={() => navigate(getSubmissionPath(s, s.problem))}
                     className="hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] cursor-pointer transition"
                   >
-                    <td className="py-3 px-4 font-mono tabular-nums-meta">
-                      <Link
-                        to={`/submission/${s.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-pink-600 dark:text-pink-400 hover:underline font-semibold"
-                      >
-                        #{s.id}
-                      </Link>
+                    <td
+                      className="py-3 px-4 font-mono tabular-nums-meta"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <SubmissionHashBadge submission={s} problemCode={s.problem} showCopy />
                     </td>
                     <td className="py-3 px-4 font-semibold">
                       <Link
@@ -1684,15 +1694,19 @@ export const OrganizationDetailView: React.FC = () => {
               headers: getHeaders(true),
               body: JSON.stringify({
                 ...probForm,
-                difficulty_rating: Number.isFinite(probForm.difficulty_rating)
-                  ? Math.max(0, Math.min(4000, Math.round(probForm.difficulty_rating)))
-                  : 800,
+                difficulty_rating:
+                  probForm.difficulty_rating !== null &&
+                  Number.isFinite(probForm.difficulty_rating) &&
+                  probForm.difficulty_rating > 0
+                    ? Math.max(1, Math.min(4000, Math.round(probForm.difficulty_rating)))
+                    : null,
                 organization_id: org.id,
               }),
             });
             const d = await res.json();
             if (res.ok) {
-              notify(`${t('orgs.prob_created')} (${probForm.code})`);
+              const createdCode = String(d?.code || probForm.code.trim());
+              notify(`${t('orgs.prob_created')} (${createdCode})`);
               setIsCreateProblemOpen(false);
               setProbForm({
                 code: '',
@@ -1701,12 +1715,11 @@ export const OrganizationDetailView: React.FC = () => {
                 points: 100,
                 time_limit: 1.0,
                 memory_limit: 65536,
-                difficulty_rating: 800,
+                difficulty_rating: null,
                 is_public: false,
                 is_organization_private: true,
               });
-              loadOrganization();
-              loadTabData('problems');
+              navigate(`/admin/problems/${encodeURIComponent(createdCode)}?created=1`);
             } else {
               notify(d.error || t('orgs.prob_err'), true);
             }
@@ -1732,50 +1745,15 @@ export const OrganizationDetailView: React.FC = () => {
             />
           </div>
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="org-create-prob-rating" className="block text-xs font-semibold">
-                {t('problems.difficulty_rating_label')}
-              </label>
-              <DifficultyRatingBadge rating={probForm.difficulty_rating} size="sm" showTier />
-            </div>
-            <input
+            <label htmlFor="org-create-prob-rating" className="block text-xs font-semibold">
+              {t('problems.difficulty_rating_label')}
+            </label>
+            <ProblemRatingSlider
               id="org-create-prob-rating"
-              type="number"
-              min={0}
-              max={4000}
-              step={100}
+              compact
               value={probForm.difficulty_rating}
-              onChange={(e) => {
-                const next = Number(e.target.value);
-                setProbForm({
-                  ...probForm,
-                  difficulty_rating: Number.isFinite(next)
-                    ? Math.max(0, Math.min(4000, Math.round(next)))
-                    : 800,
-                });
-              }}
-              className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+              onChange={(next) => setProbForm({ ...probForm, difficulty_rating: next })}
             />
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_RATING_VALUES.map((val) => {
-                const active = probForm.difficulty_rating === val;
-                const tier = getRatingTier(val);
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setProbForm({ ...probForm, difficulty_rating: val })}
-                    className={`px-2 py-0.5 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer ${
-                      active
-                        ? `${tier.badgeClass} ring-2 ring-pink-500/40`
-                        : 'tyyoj-glass-subtle text-slate-600 dark:text-slate-300 hover:border-pink-400'
-                    }`}
-                  >
-                    {val}
-                  </button>
-                );
-              })}
-            </div>
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">{t('orgs.prob_desc')}</label>

@@ -4,8 +4,8 @@
  * (`case_points / case_total`), per-testcase verdicts, compiler output, and source code.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CodeMirror from '@uiw/react-codemirror';
 import { cpp } from '@codemirror/lang-cpp';
@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
+import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
+import { getSubmissionPath } from '../utils/submissionUrl';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n } from '../context/useI18n';
@@ -69,9 +71,12 @@ interface SubmissionTestcaseItem {
 interface SubmissionDetailData {
   id: number;
   submission_id: number;
+  public_id?: string;
+  short_id?: string;
   username: string;
   avatar_url?: string;
   problem: string;
+  problem_code?: string;
   contest_key?: string | null;
   language: string;
   status: 'queued' | 'compiling' | 'judging' | 'done' | string;
@@ -118,15 +123,30 @@ function formatMemoryMb(memoryKb: number): string {
 }
 
 export const SubmissionDetailView: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
-  const subId = Number(id || '0');
-  return <SubmissionDetailInner key={subId} subId={subId} />;
+  const { id, problemCode, hash } = useParams<{
+    id?: string;
+    problemCode?: string;
+    hash?: string;
+  }>();
+  const lookupKey = (hash || id || '').trim();
+  const routeProblemCode = (problemCode || '').trim();
+  return (
+    <SubmissionDetailInner
+      key={`${routeProblemCode}:${lookupKey}`}
+      lookupKey={lookupKey}
+      routeProblemCode={routeProblemCode}
+    />
+  );
 };
 
-const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
+const SubmissionDetailInner: React.FC<{ lookupKey: string; routeProblemCode: string }> = ({
+  lookupKey,
+  routeProblemCode,
+}) => {
   const { token, user } = useAuth();
   const { resolvedTheme } = useTheme();
   const { t } = useI18n();
+  const navigate = useNavigate();
   const qc = useQueryClient();
 
   const [expandedCases, setExpandedCases] = useState<Record<number, boolean>>({});
@@ -137,10 +157,12 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
     setExpandedCases((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
 
-  const invalidId = !Number.isInteger(subId) || subId <= 0;
+  const isNumericLookup = /^\d+$/.test(lookupKey) && Number(lookupKey) > 0;
+  const isHexLookup = /^[a-f0-9]{7,64}$/i.test(lookupKey);
+  const invalidId = !isNumericLookup && !isHexLookup;
   const queryKey = useMemo(
-    () => ['submission-detail', subId, Boolean(token)] as const,
-    [subId, token],
+    () => ['submission-detail', routeProblemCode, lookupKey, Boolean(token)] as const,
+    [routeProblemCode, lookupKey, token],
   );
 
   const {
@@ -155,7 +177,10 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
     queryFn: async () => {
       const headers: Record<string, string> = {};
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`/api/v2/submission/${subId}`, { headers });
+      const endpoint = routeProblemCode
+        ? `/api/v2/problem/${encodeURIComponent(routeProblemCode)}/submission/${encodeURIComponent(lookupKey)}`
+        : `/api/v2/submission/${encodeURIComponent(lookupKey)}`;
+      const res = await fetch(endpoint, { headers });
       if (!res.ok) {
         throw new Error('Not found');
       }
@@ -171,6 +196,19 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
     },
   });
 
+  useEffect(() => {
+    if (!detail?.public_id || !(detail.problem_code || detail.problem)) return;
+    const canonical = getSubmissionPath(detail);
+    const expectedCurrent = routeProblemCode
+      ? `/${encodeURIComponent(routeProblemCode)}/submission/${lookupKey.toLowerCase()}`
+      : `/submission/${lookupKey.toLowerCase()}`;
+    if (canonical !== expectedCurrent) {
+      navigate(canonical, { replace: true });
+    }
+  }, [detail, routeProblemCode, lookupKey, navigate]);
+
+  const detailId = detail?.id;
+  const detailPublicId = detail?.public_id;
   const isRunning = Boolean(detail && detail.status !== 'done' && detail.verdict === 'QU');
 
   const handleRealtimeUpdate = useCallback(
@@ -178,7 +216,15 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
       if (!payload || typeof payload !== 'object') return;
       const p = payload as Record<string, unknown>;
       const evId = Number(p.submission_id ?? p.id ?? 0);
-      if (Math.round(evId) !== subId) return;
+      const evPub = typeof p.public_id === 'string' ? p.public_id.toLowerCase() : '';
+      const matchedByNumeric =
+        (isNumericLookup && Math.round(evId) === Number(lookupKey)) ||
+        (detailId && Math.round(evId) === detailId);
+      const matchedByHash =
+        Boolean(evPub) &&
+        (evPub === lookupKey.toLowerCase() ||
+          (detailPublicId && evPub === detailPublicId.toLowerCase()));
+      if (!matchedByNumeric && !matchedByHash) return;
 
       qc.setQueryData<SubmissionDetailData>(queryKey, (prev) => {
         if (!prev) return prev;
@@ -215,7 +261,7 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
         void refetch();
       }
     },
-    [subId, qc, queryKey, refetch],
+    [detailId, detailPublicId, isNumericLookup, lookupKey, qc, queryKey, refetch],
   );
 
   const socketHandlers = useMemo(
@@ -224,7 +270,14 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
   );
 
   useSocketRoom(
-    isRunning && subId > 0 ? `submission:${subId}` : null,
+    isRunning && detail?.id ? `submission:${detail.id}` : null,
+    token,
+    socketHandlers,
+  );
+  useSocketRoom(
+    isRunning && (detail?.public_id || isHexLookup)
+      ? `submission:${detail?.public_id || lookupKey.toLowerCase()}`
+      : null,
     token,
     socketHandlers,
   );
@@ -234,14 +287,18 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
     socketHandlers,
   );
 
+  const sourceFetchKey = detail?.public_id || detail?.id || lookupKey;
   const { data: sourceCode = '', isLoading: sourceLoading } = useQuery<string>({
-    queryKey: ['submission-source', subId, Boolean(token)],
+    queryKey: ['submission-source', sourceFetchKey, Boolean(token)],
     enabled: Boolean(!invalidId && detail?.can_view_source),
     retry: false,
     queryFn: async () => {
       const headers: Record<string, string> = {};
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`/api/v2/submission/${subId}/source`, { headers });
+      const res = await fetch(
+        `/api/v2/submission/${encodeURIComponent(String(sourceFetchKey))}/source`,
+        { headers },
+      );
       if (!res.ok) return '';
       const json = (await res.json()) as { data?: { source_code?: string } };
       return typeof json?.data?.source_code === 'string' ? json.data.source_code : '';
@@ -338,7 +395,9 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
   const isAccepted = displayVerdict === 'AC';
   const isPartial =
     !isAccepted &&
-    (displayVerdict === 'CE' || (detail.points > 0 && detail.points < maxPts));
+    (displayVerdict === 'CE' ||
+      displayVerdict === 'PA' ||
+      (detail.points > 0 && detail.points < maxPts));
 
   const ToneIcon = isAccepted ? CheckCircle2 : isPartial ? AlertCircle : XCircle;
   const toneClass = isAccepted
@@ -423,8 +482,14 @@ const SubmissionDetailInner: React.FC<{ subId: number }> = ({ subId }) => {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display-page text-slate-900 dark:text-white tabular-nums-meta">
-                #{detail.id}
+              <h1 className="font-display-page text-slate-900 dark:text-white tabular-nums-meta flex items-center gap-2">
+                <SubmissionHashBadge
+                  submission={detail}
+                  problemCode={detail.problem_code || detail.problem}
+                  asLink={false}
+                  showCopy
+                  className="text-base sm:text-lg"
+                />
               </h1>
               {detail.status === 'done' ? (
                 <div className="inline-flex items-center gap-2">

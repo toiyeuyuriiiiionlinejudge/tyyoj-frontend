@@ -31,12 +31,16 @@ import {
   getBracketForRating,
   getBracketRatingMeta,
 } from '../components/DifficultyRatingBadge';
+import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
+import { getSubmissionPath } from '../utils/submissionUrl';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
 
 interface RecentSubmission {
   id: number;
+  public_id?: string;
+  short_id?: string;
   problem_code: string;
   problem_title: string;
   verdict: string;
@@ -50,7 +54,7 @@ interface RecentSubmission {
 interface SolvedProblemItem {
   code: string;
   name?: string;
-  difficulty_rating?: number;
+  difficulty_rating?: number | null;
   difficulty_tier?: string;
 }
 
@@ -621,18 +625,15 @@ export const ProfileView: React.FC = () => {
                 {profile.submissions.map((sub) => (
                   <tr
                     key={sub.id}
-                    data-submission-row-id={sub.id}
-                    onClick={() => navigate(`/submission/${sub.id}`)}
+                    data-submission-row-id={sub.public_id || sub.id}
+                    onClick={() => navigate(getSubmissionPath(sub, sub.problem_code))}
                     className="hover:bg-white/50 dark:hover:bg-white/5 cursor-pointer transition"
                   >
-                    <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
-                      <Link
-                        to={`/submission/${sub.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="hover:text-pink-600 dark:hover:text-pink-300 hover:underline font-semibold"
-                      >
-                        #{sub.id}
-                      </Link>
+                    <td
+                      className="py-2.5 px-3 text-slate-500 dark:text-slate-400"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <SubmissionHashBadge submission={sub} problemCode={sub.problem_code} showCopy />
                     </td>
                     <td className="py-2.5 px-3">
                       <Link

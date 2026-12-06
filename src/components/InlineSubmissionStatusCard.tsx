@@ -17,6 +17,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { VerdictBadge } from './VerdictBadge';
+import { SubmissionHashBadge } from './SubmissionHashBadge';
+import { getSubmissionPath } from '../utils/submissionUrl';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
@@ -25,6 +27,9 @@ export type SubmissionLifecycleStatus = 'queued' | 'compiling' | 'judging' | 'do
 
 export interface LiveSubmissionProgress {
   submission_id: number;
+  public_id?: string | null;
+  short_id?: string | null;
+  problem_code?: string | null;
   status: SubmissionLifecycleStatus;
   result: string | null;
   current_case: number;
@@ -38,6 +43,9 @@ export interface LiveSubmissionProgress {
 }
 
 export interface InlineSubmissionInitialSeed {
+  public_id?: string | null;
+  short_id?: string | null;
+  problem_code?: string | null;
   status?: string | null;
   result?: string | null;
   verdict?: string | null;
@@ -53,6 +61,9 @@ export interface InlineSubmissionInitialSeed {
 
 export interface InlineSubmissionStatusCardProps {
   submissionId: number;
+  publicId?: string | null;
+  shortId?: string | null;
+  problemCode?: string | null;
   problemPoints?: number;
   initialSeed?: InlineSubmissionInitialSeed | null;
   onFinalAccepted?: (submissionId: number) => void;
@@ -95,6 +106,9 @@ function createInitialProgress(
   submissionId: number,
   seed?: InlineSubmissionInitialSeed | null,
   problemPoints?: number,
+  publicId?: string | null,
+  shortId?: string | null,
+  problemCode?: string | null,
 ): LiveSubmissionProgress {
   const status = normalizeStatus(seed?.status, seed?.verdict);
   const fallbackMax =
@@ -102,6 +116,9 @@ function createInitialProgress(
   const maxPts = Math.max(0, normalizeNumber(seed?.max_points, fallbackMax));
   return {
     submission_id: submissionId,
+    public_id: publicId ?? seed?.public_id ?? null,
+    short_id: shortId ?? seed?.short_id ?? null,
+    problem_code: problemCode ?? seed?.problem_code ?? null,
     status,
     result: status === 'done' ? normalizeResult(seed?.result, seed?.verdict) : null,
     current_case: Math.max(0, Math.round(normalizeNumber(seed?.current_case, 0))),
@@ -124,7 +141,26 @@ function mergeMonotonicProgress(
     rawPayload.submission_id ?? rawPayload.id,
     expectedSubmissionId,
   );
-  if (Math.round(payloadSubId) !== expectedSubmissionId) {
+  const incomingPubId =
+    typeof rawPayload.public_id === 'string' && rawPayload.public_id
+      ? rawPayload.public_id
+      : prev.public_id ?? null;
+  const incomingShortId =
+    typeof rawPayload.short_id === 'string' && rawPayload.short_id
+      ? rawPayload.short_id
+      : prev.short_id ?? null;
+  const incomingProbCode =
+    typeof rawPayload.problem_code === 'string' && rawPayload.problem_code
+      ? rawPayload.problem_code
+      : typeof rawPayload.problem === 'string' && rawPayload.problem
+        ? rawPayload.problem
+        : prev.problem_code ?? null;
+
+  const matchedByPub =
+    Boolean(prev.public_id) &&
+    typeof rawPayload.public_id === 'string' &&
+    rawPayload.public_id === prev.public_id;
+  if (Math.round(payloadSubId) !== expectedSubmissionId && !matchedByPub) {
     return prev;
   }
 
@@ -133,7 +169,12 @@ function mergeMonotonicProgress(
   const nextRank = STAGE_RANK[nextStatus];
 
   if (nextRank < prevRank) {
-    return prev;
+    return {
+      ...prev,
+      public_id: incomingPubId,
+      short_id: incomingShortId,
+      problem_code: incomingProbCode,
+    };
   }
 
   const nextTotalCases = Math.max(
@@ -164,6 +205,9 @@ function mergeMonotonicProgress(
 
     return {
       submission_id: expectedSubmissionId,
+      public_id: incomingPubId,
+      short_id: incomingShortId,
+      problem_code: incomingProbCode,
       status: 'done',
       result: normalizeResult(rawPayload.result, rawPayload.verdict),
       current_case: finalCurrent,
@@ -195,6 +239,9 @@ function mergeMonotonicProgress(
   if (nextRank === prevRank && nextStatus === 'judging') {
     return {
       ...prev,
+      public_id: incomingPubId,
+      short_id: incomingShortId,
+      problem_code: incomingProbCode,
       status: 'judging',
       current_case: Math.max(prev.current_case, incomingCase),
       total_cases: nextTotalCases,
@@ -208,6 +255,9 @@ function mergeMonotonicProgress(
 
   return {
     ...prev,
+    public_id: incomingPubId,
+    short_id: incomingShortId,
+    problem_code: incomingProbCode,
     status: nextStatus,
     result: null,
     current_case: Math.max(prev.current_case, incomingCase),
@@ -239,6 +289,9 @@ function formatMemoryMb(memoryKb: number): string {
 
 export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProps> = ({
   submissionId,
+  publicId,
+  shortId,
+  problemCode,
   problemPoints,
   initialSeed,
   onFinalAccepted,
@@ -246,7 +299,7 @@ export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProp
   const { token, user } = useAuth();
   const { t } = useI18n();
   const [progress, setProgress] = useState<LiveSubmissionProgress>(() =>
-    createInitialProgress(submissionId, initialSeed, problemPoints),
+    createInitialProgress(submissionId, initialSeed, problemPoints, publicId, shortId, problemCode),
   );
   const [compileExpanded, setCompileExpanded] = useState(false);
   const acceptedFiredForRef = useRef<number | null>(null);
@@ -271,6 +324,11 @@ export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProp
 
   useSocketRoom(
     !isDone && submissionId ? `submission:${submissionId}` : null,
+    token,
+    socketHandlers,
+  );
+  useSocketRoom(
+    !isDone && progress.public_id ? `submission:${progress.public_id}` : null,
     token,
     socketHandlers,
   );
@@ -514,14 +572,32 @@ export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProp
           </span>
         </div>
 
-        <Link
-          to={`/submission/${submissionId}`}
-          className="inline-flex items-center gap-1 font-sans font-semibold underline underline-offset-2 hover:opacity-80"
-        >
-          <span>
-            {t('submission.details_link')} #{submissionId} &rarr;
-          </span>
-        </Link>
+        <div className="inline-flex items-center gap-2">
+          <SubmissionHashBadge
+            submission={{
+              id: submissionId,
+              public_id: progress.public_id,
+              short_id: progress.short_id,
+              problem_code: problemCode || progress.problem_code,
+            }}
+            problemCode={problemCode || progress.problem_code}
+            showCopy
+          />
+          <Link
+            to={getSubmissionPath(
+              {
+                id: submissionId,
+                public_id: progress.public_id,
+                short_id: progress.short_id,
+                problem_code: problemCode || progress.problem_code,
+              },
+              problemCode || progress.problem_code,
+            )}
+            className="inline-flex items-center gap-1 font-sans font-semibold underline underline-offset-2 hover:opacity-80"
+          >
+            <span>{t('submission.details_link')} &rarr;</span>
+          </Link>
+        </div>
       </div>
 
       {hasCompileError && (

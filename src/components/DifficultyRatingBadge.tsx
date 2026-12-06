@@ -8,6 +8,7 @@ import { useI18n } from '../context/useI18n';
 
 /** Canonical tier keys corresponding to numeric problem rating thresholds. */
 export type RatingTierKey =
+  | 'unrated'
   | 'newbie'
   | 'pupil'
   | 'specialist'
@@ -66,6 +67,15 @@ export const QUICK_RATING_VALUES: readonly number[] = [
 ];
 
 const TIER_DEFINITIONS: Record<RatingTierKey, RatingTierInfo> = {
+  unrated: {
+    key: 'unrated',
+    i18nKey: 'rating.problem_unrated',
+    badgeClass:
+      'bg-slate-200/75 text-slate-600 dark:bg-zinc-800/80 dark:text-zinc-400 border-slate-300/80 dark:border-zinc-700',
+    dotClass: 'bg-slate-400 dark:bg-zinc-500',
+    barClass: 'bg-slate-400 dark:bg-zinc-500',
+    textClass: 'text-slate-500 dark:text-zinc-400',
+  },
   newbie: {
     key: 'newbie',
     i18nKey: 'rating.tier_newbie',
@@ -145,8 +155,11 @@ const BRACKET_REPRESENTATIVE_RATING: Record<DifficultyBracket, number> = {
 /**
  * Resolves the rating tier metadata and Light/Dark-mode colors for a numeric rating.
  */
-export function getRatingTier(rating: number): RatingTierInfo {
-  const safe = Number.isFinite(rating) ? rating : 800;
+export function getRatingTier(rating?: number | null): RatingTierInfo {
+  if (typeof rating !== 'number' || !Number.isFinite(rating) || rating <= 0) {
+    return TIER_DEFINITIONS.unrated;
+  }
+  const safe = rating;
   if (safe < 1200) return TIER_DEFINITIONS.newbie;
   if (safe < 1400) return TIER_DEFINITIONS.pupil;
   if (safe < 1600) return TIER_DEFINITIONS.specialist;
@@ -168,6 +181,7 @@ export interface AccountRatingStyle {
 }
 
 const ACCOUNT_TIER_CARD_BORDERS: Record<RatingTierKey, string> = {
+  unrated: 'border-t-slate-400/70 dark:border-t-zinc-600',
   newbie: 'border-t-slate-400',
   pupil: 'border-t-emerald-400',
   specialist: 'border-t-cyan-400',
@@ -269,11 +283,14 @@ export const DifficultyRatingBadge: React.FC<DifficultyRatingBadgeProps> = ({
   className = '',
 }) => {
   const { t } = useI18n();
-  const numericRating =
-    typeof rating === 'number' && Number.isFinite(rating) ? Math.round(rating) : 800;
+  const isUnrated = typeof rating !== 'number' || !Number.isFinite(rating) || rating <= 0;
+  const numericRating = isUnrated ? null : Math.round(rating);
   const tier = getRatingTier(numericRating);
   const tierLabel = t(tier.i18nKey);
-  const tooltip = `${t('problems.difficulty')}: ${numericRating} (${tierLabel})`;
+  const displayText = isUnrated ? t('rating.problem_unrated') : String(numericRating);
+  const tooltip = isUnrated
+    ? `${t('problems.difficulty')}: ${t('rating.problem_unrated')}`
+    : `${t('problems.difficulty')}: ${numericRating} (${tierLabel})`;
 
   return (
     <span
@@ -282,8 +299,8 @@ export const DifficultyRatingBadge: React.FC<DifficultyRatingBadgeProps> = ({
       aria-label={tooltip}
     >
       <span className={`rounded-full shrink-0 ${DOT_SIZES[size]} ${tier.dotClass}`} aria-hidden="true" />
-      <span>{numericRating}</span>
-      {showTier && (
+      <span className={isUnrated ? 'font-sans font-semibold' : ''}>{displayText}</span>
+      {showTier && !isUnrated && (
         <span className="font-sans font-semibold opacity-90">
           · {tierLabel}
         </span>

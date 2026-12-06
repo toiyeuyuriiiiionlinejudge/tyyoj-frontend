@@ -30,6 +30,7 @@ import {
   Columns2,
   Minimize2,
   ListChecks,
+  RotateCcw,
 } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorView, keymap } from '@codemirror/view';
@@ -78,8 +79,20 @@ interface ProblemDetail {
   memory_limit: number;
   is_public: boolean;
   author_id?: number;
-  difficulty_rating: number;
+  difficulty_rating: number | null;
   difficulty_tier?: string;
+  io_method?: string;
+  io_input_file?: string;
+  io_output_file?: string;
+  last_submission?: {
+    id: number;
+    public_id?: string | null;
+    short_id?: string | null;
+    language: string;
+    source_code: string;
+    verdict: string;
+    submitted_at: string;
+  } | null;
   pdf_url?: string;
   source?: string;
   license?: string;
@@ -121,9 +134,15 @@ export const ProblemDetailView: React.FC = () => {
     DEFAULT_CODE_TEMPLATES.CPP14,
   );
   const [language, setLanguage] = useState<string>(user?.default_language || 'CPP14');
+  const [loadedFromSubmission, setLoadedFromSubmission] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<number | null>(null);
+  const [submittedPublicId, setSubmittedPublicId] = useState<string | null>(null);
+  const [submittedShortId, setSubmittedShortId] = useState<string | null>(null);
   const [submittedSeed, setSubmittedSeed] = useState<InlineSubmissionInitialSeed | null>(null);
+  const isEditorDirtyRef = useRef(false);
+  const autoLoadedKeyRef = useRef('');
+  const prevProblemAuthKeyRef = useRef('');
   const [apiError, setApiError] = useState<ParsedApiError | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const [forbiddenStatus, setForbiddenStatus] = useState<number | null>(null);
@@ -150,6 +169,67 @@ export const ProblemDetailView: React.FC = () => {
   const [ideError, setIdeError] = useState<string | null>(null);
 
   const preferredLang = (user?.default_language || 'CPP14').toUpperCase();
+  const problemAuthKey = `${code || ''}:${contestKey || ''}:${token ? user?.id ?? 'auth' : 'guest'}`;
+
+  const resolveAllowedLanguage = useCallback(
+    (candidate: string | undefined | null, allowedRaw?: string[]): string => {
+      const upperCandidate = (candidate || preferredLang || 'CPP14').toUpperCase();
+      const normalized =
+        upperCandidate === 'CPP'
+          ? 'CPP14'
+          : upperCandidate === 'C'
+            ? 'C11'
+            : upperCandidate === 'PYTHON3'
+              ? 'PY3'
+              : upperCandidate === 'PASCAL'
+                ? 'PAS'
+                : upperCandidate;
+      if (!Array.isArray(allowedRaw) || allowedRaw.length === 0) {
+        return normalized;
+      }
+      const allowed = allowedRaw.map((l) => l.toUpperCase());
+      if (allowed.includes(normalized)) return normalized;
+      if (normalized === 'CPP20' && allowed.includes('CPP14')) return 'CPP20';
+      if (normalized === 'C' && allowed.includes('C11')) return 'C';
+      const fallback = allowed.includes(preferredLang) ? preferredLang : allowed[0];
+      return fallback || normalized;
+    },
+    [preferredLang],
+  );
+
+  const applyProblemData = useCallback(
+    (data: ProblemDetail, targetKey: string) => {
+      setProblem(data);
+      setSubmitBannedUntil(data.contest_banned_until || null);
+      setNowMs(Date.now());
+      const extracted = extractProblemSampleTestCases(data, t('ide.test_prefix'));
+      setTestcases(extracted);
+      setActiveTestId(extracted[0]?.id || 'tc-1');
+      setResultsByTestId({});
+      setIdeError(null);
+
+      if (!isEditorDirtyRef.current && autoLoadedKeyRef.current !== targetKey) {
+        autoLoadedKeyRef.current = targetKey;
+        const lastSub = data.last_submission;
+        if (lastSub && typeof lastSub.source_code === 'string' && lastSub.source_code.length > 0) {
+          const resolvedLang = resolveAllowedLanguage(lastSub.language, data.allowed_languages);
+          setLanguage(resolvedLang);
+          setSourceCode(lastSub.source_code);
+          setLoadedFromSubmission(true);
+        } else {
+          const resolvedLang = resolveAllowedLanguage(preferredLang, data.allowed_languages);
+          setLanguage(resolvedLang);
+          setSourceCode(
+            DEFAULT_CODE_TEMPLATES[resolvedLang] ?? DEFAULT_CODE_TEMPLATES.CPP14 ?? '',
+          );
+          setLoadedFromSubmission(false);
+        }
+      } else if (Array.isArray(data.allowed_languages) && data.allowed_languages.length > 0) {
+        setLanguage((prev) => resolveAllowedLanguage(prev, data.allowed_languages));
+      }
+    },
+    [preferredLang, resolveAllowedLanguage, t],
+  );
 
   useEffect(() => {
     if (!draggingSplit) return;
@@ -207,26 +287,7 @@ export const ProblemDetailView: React.FC = () => {
           return;
         }
         if (d && d.data) {
-          setProblem(d.data);
-          setSubmitBannedUntil(d.data.contest_banned_until || null);
-          setNowMs(Date.now());
-          const extracted = extractProblemSampleTestCases(d.data, t('ide.test_prefix'));
-          setTestcases(extracted);
-          setActiveTestId(extracted[0]?.id || 'tc-1');
-          setResultsByTestId({});
-          setIdeError(null);
-          if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
-            const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
-            setLanguage((prev) => {
-              const p = (prev || preferredLang).toUpperCase();
-              const isAllowed =
-                allowed.includes(p) ||
-                (p === 'CPP20' && allowed.includes('CPP14')) ||
-                (p === 'C' && allowed.includes('C11'));
-              if (isAllowed) return prev;
-              return allowed.includes(preferredLang) ? preferredLang : allowed[0];
-            });
-          }
+          applyProblemData(d.data, problemAuthKey);
         }
       } catch (err) {
         setApiError(parseApiError(null, t('auth.server_error')));
@@ -237,11 +298,18 @@ export const ProblemDetailView: React.FC = () => {
         });
       }
     },
-    [code, token, preferredLang, contestKey, t],
+    [code, token, contestKey, t, applyProblemData, problemAuthKey],
   );
 
   useEffect(() => {
     if (!code) return;
+    if (prevProblemAuthKeyRef.current !== problemAuthKey) {
+      prevProblemAuthKeyRef.current = problemAuthKey;
+      isEditorDirtyRef.current = false;
+      autoLoadedKeyRef.current = '';
+      setLoadedFromSubmission(false);
+      setUploadedFileName(null);
+    }
     let active = true;
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -289,27 +357,7 @@ export const ProblemDetailView: React.FC = () => {
         setForbiddenStatus(null);
         setForbiddenMessage(null);
         setApiError(null);
-        setProblem(d.data);
-        setSubmitBannedUntil(d.data.contest_banned_until || null);
-        setNowMs(Date.now());
-        const extracted = extractProblemSampleTestCases(d.data, t('ide.test_prefix'));
-        setTestcases(extracted);
-        setActiveTestId(extracted[0]?.id || 'tc-1');
-        setResultsByTestId({});
-        setIdeError(null);
-        if (Array.isArray(d.data.allowed_languages) && d.data.allowed_languages.length > 0) {
-          const allowed = d.data.allowed_languages.map((l: string) => l.toUpperCase());
-          const preferred = (user?.default_language || 'CPP14').toUpperCase();
-          setLanguage((prev) => {
-            const p = (prev || preferred).toUpperCase();
-            const isAllowed =
-              allowed.includes(p) ||
-              (p === 'CPP20' && allowed.includes('CPP14')) ||
-              (p === 'C' && allowed.includes('C11'));
-            if (isAllowed) return prev;
-            return allowed.includes(preferred) ? preferred : allowed[0];
-          });
-        }
+        applyProblemData(d.data, problemAuthKey);
       })
       .catch((err) => {
         if (active) {
@@ -325,7 +373,7 @@ export const ProblemDetailView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [code, token, user?.default_language, globalLang, contestKey, t]);
+  }, [code, token, globalLang, contestKey, t, applyProblemData, problemAuthKey]);
 
   const canManageData = Boolean(token && user && (problem?.can_manage_data ?? problem?.can_edit));
   const canTranslate = Boolean(
@@ -344,11 +392,21 @@ export const ProblemDetailView: React.FC = () => {
   );
   const canSubmit = Boolean(token && user && problem?.can_submit !== false && !isContestBanned);
 
+  const handleResetToTemplate = () => {
+    const tmpl = DEFAULT_CODE_TEMPLATES[language] ?? DEFAULT_CODE_TEMPLATES.CPP14 ?? '';
+    setSourceCode(tmpl);
+    isEditorDirtyRef.current = false;
+    setLoadedFromSubmission(false);
+    setUploadedFileName(null);
+  };
+
   const handleLoadSolutionFile = (file: File | undefined) => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
+        isEditorDirtyRef.current = true;
+        setLoadedFromSubmission(false);
         setSourceCode(reader.result);
         setUploadedFileName(file.name);
         const detected = detectLanguageFromFilename(file.name);
@@ -363,6 +421,8 @@ export const ProblemDetailView: React.FC = () => {
     if (!token || !code || !sourceCode.trim()) return;
     setSubmitting(true);
     setSubmittedId(null);
+    setSubmittedPublicId(null);
+    setSubmittedShortId(null);
     setSubmittedSeed(null);
     setApiError(null);
 
@@ -388,7 +448,12 @@ export const ProblemDetailView: React.FC = () => {
 
       const data = await res.json();
       if (res.ok && data.submission_id) {
+        const pubId = typeof data.public_id === 'string' ? data.public_id : null;
+        const shortId = typeof data.short_id === 'string' ? data.short_id : null;
         setSubmittedSeed({
+          public_id: pubId,
+          short_id: shortId,
+          problem_code: code,
           status: data.status,
           result: data.result,
           verdict: data.verdict,
@@ -402,6 +467,26 @@ export const ProblemDetailView: React.FC = () => {
           compile_error: data.compile_error,
         });
         setSubmittedId(data.submission_id);
+        setSubmittedPublicId(pubId);
+        setSubmittedShortId(shortId);
+        setLoadedFromSubmission(true);
+        isEditorDirtyRef.current = false;
+        setProblem((prev) =>
+          prev
+            ? {
+                ...prev,
+                last_submission: {
+                  id: data.submission_id,
+                  public_id: pubId,
+                  short_id: shortId,
+                  language,
+                  source_code: sourceCode,
+                  verdict: String(data.verdict || 'QU'),
+                  submitted_at: new Date().toISOString(),
+                },
+              }
+            : prev,
+        );
       } else {
         if (typeof data.banned_until === 'string' && data.banned_until) {
           setSubmitBannedUntil(data.banned_until);
@@ -732,7 +817,7 @@ export const ProblemDetailView: React.FC = () => {
           {problem.name}
         </h1>
         <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums-meta text-slate-600 dark:text-slate-300">
-          <DifficultyRatingBadge rating={problem.difficulty_rating ?? 800} showTier />
+          <DifficultyRatingBadge rating={problem.difficulty_rating} showTier />
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg tyyoj-glass-subtle">
             <Clock className="w-3.5 h-3.5 text-sky-500" />
             {problem.time_limit}s
@@ -759,6 +844,54 @@ export const ProblemDetailView: React.FC = () => {
           {problem.is_organization_private && problem.organization_name && (
             <span className="px-2 py-0.5 rounded bg-indigo-500/12 border border-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-sans font-medium text-[11px]">
               {t('problems.org_badge')}: {problem.organization_name}
+            </span>
+          )}
+        </div>
+
+        {/* Input / Output Method Format Strip */}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <Terminal className="w-3.5 h-3.5 text-pink-500" />
+            {t('problem.io_format')}:
+          </span>
+          {problem.io_method === 'file' && (problem.io_input_file || problem.io_output_file) ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {problem.io_input_file && (
+                <button
+                  type="button"
+                  onClick={() => handleCopySample(problem.io_input_file || '', 'io-input-file')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg tyyoj-glass-subtle border border-pink-500/25 font-mono text-xs text-slate-800 dark:text-slate-100 hover:border-pink-400/60 transition cursor-pointer"
+                  title={t('ide.copy')}
+                >
+                  <span className="text-[10px] font-sans uppercase text-slate-500 dark:text-slate-400">IN:</span>
+                  <span className="font-semibold text-pink-700 dark:text-pink-300">{problem.io_input_file}</span>
+                  {copiedSample === 'io-input-file' ? (
+                    <Check className="w-3 h-3 text-emerald-500" />
+                  ) : (
+                    <Copy className="w-3 h-3 opacity-70" />
+                  )}
+                </button>
+              )}
+              {problem.io_output_file && (
+                <button
+                  type="button"
+                  onClick={() => handleCopySample(problem.io_output_file || '', 'io-output-file')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg tyyoj-glass-subtle border border-indigo-500/25 font-mono text-xs text-slate-800 dark:text-slate-100 hover:border-indigo-400/60 transition cursor-pointer"
+                  title={t('ide.copy')}
+                >
+                  <span className="text-[10px] font-sans uppercase text-slate-500 dark:text-slate-400">OUT:</span>
+                  <span className="font-semibold text-indigo-700 dark:text-indigo-300">{problem.io_output_file}</span>
+                  {copiedSample === 'io-output-file' ? (
+                    <Check className="w-3 h-3 text-emerald-500" />
+                  ) : (
+                    <Copy className="w-3 h-3 opacity-70" />
+                  )}
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg tyyoj-glass-subtle font-mono text-xs text-slate-700 dark:text-slate-200">
+              {t('problem.io_standard_pill')}
             </span>
           )}
         </div>
@@ -1085,8 +1218,11 @@ export const ProblemDetailView: React.FC = () => {
 
         {submittedId && (
           <InlineSubmissionStatusCard
-            key={submittedId}
+            key={submittedPublicId || submittedId}
             submissionId={submittedId}
+            publicId={submittedPublicId}
+            shortId={submittedShortId}
+            problemCode={problem.code}
             problemPoints={problem.points}
             initialSeed={submittedSeed}
             onFinalAccepted={handleFinalAccepted}
@@ -1127,12 +1263,30 @@ export const ProblemDetailView: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Language Picker */}
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-              {t('problem.language')}
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                {t('problem.language')}
+              </label>
+              <button
+                type="button"
+                onClick={handleResetToTemplate}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>{t('problem.reset_to_template')}</span>
+              </button>
+            </div>
             <select
               value={language}
-              onChange={(e) => setLanguage(e.target.value)}
+              onChange={(e) => {
+                const nextLang = e.target.value;
+                setLanguage(nextLang);
+                if (!isEditorDirtyRef.current && !loadedFromSubmission) {
+                  setSourceCode(
+                    DEFAULT_CODE_TEMPLATES[nextLang] ?? DEFAULT_CODE_TEMPLATES.CPP14 ?? '',
+                  );
+                }
+              }}
               className="w-full tyyoj-select"
             >
               {displayedLanguageOptions.map((opt) => (
@@ -1172,9 +1326,16 @@ export const ProblemDetailView: React.FC = () => {
 
           {/* Code Editor */}
           <div className="min-w-0">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-              {t('problem.source_code')}
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                {t('problem.source_code')}
+              </label>
+              {loadedFromSubmission && (
+                <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  {t('problem.loaded_last_submission')}
+                </span>
+              )}
+            </div>
             <div className="w-full min-w-0 rounded-xl overflow-hidden border border-slate-300/80 dark:border-white/15 text-sm">
               <CodeMirror
                 value={sourceCode}
@@ -1184,7 +1345,10 @@ export const ProblemDetailView: React.FC = () => {
                 onCreateEditor={(view) => {
                   editorViewRef.current = view;
                 }}
-                onChange={(val) => setSourceCode(val)}
+                onChange={(val) => {
+                  isEditorDirtyRef.current = true;
+                  setSourceCode(val);
+                }}
               />
             </div>
           </div>

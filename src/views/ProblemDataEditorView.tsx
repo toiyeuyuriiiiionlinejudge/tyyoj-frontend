@@ -56,6 +56,14 @@ interface ProblemDataPayload {
   checker: string;
   checker_args: string;
   custom_checker_file: string;
+  checker_status?: string;
+  checker_compile_log?: string;
+  checker_updated_at?: string | null;
+  checker_source?: string | null;
+  valid?: boolean;
+  compile_time_ms?: number;
+  compiler_output?: string;
+  checker_file?: string;
   output_limit_length: number | null;
   short_circuit?: boolean;
   partial_points?: boolean;
@@ -131,6 +139,13 @@ export const ProblemDataEditorView: React.FC = () => {
   const [checker, setChecker] = useState('standard');
   const [checkerArgs, setCheckerArgs] = useState('');
   const [customCheckerFile, setCustomCheckerFile] = useState('');
+  const [checkerStatus, setCheckerStatus] = useState<'none' | 'pending' | 'compiled' | 'error'>('none');
+  const [checkerCompileLog, setCheckerCompileLog] = useState('');
+  const [checkerUpdatedAt, setCheckerUpdatedAt] = useState<string | null>(null);
+  const [checkerCompileTimeMs, setCheckerCompileTimeMs] = useState<number | null>(null);
+  const [checkerSourceCode, setCheckerSourceCode] = useState('');
+  const [checkerSourceDirty, setCheckerSourceDirty] = useState(false);
+  const [compilingChecker, setCompilingChecker] = useState(false);
   const [outputLimitInput, setOutputLimitInput] = useState('');
   const [shortCircuit, setShortCircuit] = useState(false);
   const [partialPoints, setPartialPoints] = useState(true);
@@ -162,7 +177,23 @@ export const ProblemDataEditorView: React.FC = () => {
     setIoOutputFile(d.io_output_file || '');
     setChecker(d.checker || 'standard');
     setCheckerArgs(d.checker_args || '');
-    setCustomCheckerFile(d.custom_checker_file || '');
+    setCustomCheckerFile(d.custom_checker_file || d.checker_file || '');
+    const normalizedStatus: 'none' | 'pending' | 'compiled' | 'error' =
+      d.valid === true || d.checker_status === 'compiled'
+        ? 'compiled'
+        : d.valid === false || d.checker_status === 'error'
+          ? 'error'
+          : d.checker_status === 'pending'
+            ? 'pending'
+            : 'none';
+    setCheckerStatus(normalizedStatus);
+    setCheckerCompileLog(d.compiler_output ?? d.checker_compile_log ?? '');
+    setCheckerUpdatedAt(d.checker_updated_at ?? null);
+    setCheckerCompileTimeMs(typeof d.compile_time_ms === 'number' ? d.compile_time_ms : null);
+    if (typeof d.checker_source === 'string') {
+      setCheckerSourceCode(d.checker_source);
+      setCheckerSourceDirty(false);
+    }
     setOutputLimitInput(d.output_limit_length != null ? String(d.output_limit_length) : '');
     setShortCircuit(Boolean(d.short_circuit ?? false));
     setPartialPoints(d.partial_points ?? true);
@@ -273,10 +304,8 @@ export const ProblemDataEditorView: React.FC = () => {
         }
       } else if (selectedCheckerFile) {
         const fd = new FormData();
-        fd.append('format', archiveFormat);
-        fd.append('auto_populate', autoPopulate ? 'true' : 'false');
-        fd.append('custom_checker', selectedCheckerFile);
-        const res = await fetch(`/api/v2/admin/problems/${code}/data/upload`, {
+        fd.append('checker', selectedCheckerFile);
+        const res = await fetch(`/api/v2/admin/problems/${code}/checker`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
           body: fd,
@@ -284,16 +313,104 @@ export const ProblemDataEditorView: React.FC = () => {
         const json = await res.json();
         if (!res.ok) {
           setErrorMsg(json.error || t('data.upload_failed'));
-        } else if (json.data) {
-          applyServerState(json.data);
+        } else {
+          if (json.data) {
+            applyServerState({
+              ...json.data,
+              valid: json.valid,
+              compile_time_ms: json.compile_time_ms,
+              compiler_output: json.compiler_output,
+              checker_file: json.checker_file,
+            });
+          }
           setSelectedCheckerFile(null);
-          setSuccessMsg(t('data.checker_saved'));
+          if (json.valid) {
+            setSuccessMsg(t('data.checker_saved'));
+          } else {
+            setErrorMsg(t('data.checker_status_error'));
+          }
         }
       }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : t('data.upload_failed'));
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleCompileCheckerImmediate = async (overrideFile?: File | null) => {
+    if (!code || !token || compilingChecker) return;
+    const fileToSend = overrideFile ?? selectedCheckerFile;
+    if (!fileToSend && !checkerSourceCode.trim()) return;
+
+    setCompilingChecker(true);
+    setCheckerStatus('pending');
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      let res: Response;
+      if (fileToSend && !checkerSourceDirty) {
+        const fd = new FormData();
+        fd.append('checker', fileToSend);
+        res = await fetch(`/api/v2/admin/problems/${code}/checker`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: fd,
+        });
+      } else {
+        const filename = (fileToSend?.name || customCheckerFile || 'check.cpp').trim();
+        res = await fetch(`/api/v2/admin/problems/${code}/checker`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            filename,
+            source_code: checkerSourceCode,
+          }),
+        });
+      }
+
+      const json = await res.json();
+      if (!res.ok) {
+        setCheckerStatus('error');
+        setErrorMsg(json.error || t('data.upload_failed'));
+        return;
+      }
+
+      if (json.data) {
+        applyServerState({
+          ...json.data,
+          valid: json.valid,
+          compile_time_ms: json.compile_time_ms,
+          compiler_output: json.compiler_output,
+          checker_file: json.checker_file,
+        });
+      } else {
+        setCheckerStatus(json.valid ? 'compiled' : 'error');
+        setCheckerCompileLog(json.compiler_output || '');
+        setCheckerCompileTimeMs(
+          typeof json.compile_time_ms === 'number' ? json.compile_time_ms : null,
+        );
+      }
+
+      setSelectedCheckerFile(null);
+      setCheckerSourceDirty(false);
+      if (checker === 'standard') {
+        setChecker('custom');
+      }
+      if (json.valid) {
+        setSuccessMsg(t('data.checker_saved'));
+      } else {
+        setErrorMsg(t('data.checker_status_error'));
+      }
+    } catch (err: unknown) {
+      setCheckerStatus('error');
+      setErrorMsg(err instanceof Error ? err.message : t('data.upload_failed'));
+    } finally {
+      setCompilingChecker(false);
     }
   };
 
@@ -372,6 +489,9 @@ export const ProblemDataEditorView: React.FC = () => {
           checker,
           checker_args: checkerArgs,
           custom_checker_file: customCheckerFile.trim(),
+          ...(checkerSourceDirty && checkerSourceCode.trim()
+            ? { checker_source_code: checkerSourceCode }
+            : {}),
           output_limit_length: parsedOutLimit,
           short_circuit: shortCircuit,
           partial_points: partialPoints,
@@ -780,6 +900,7 @@ export const ProblemDataEditorView: React.FC = () => {
                 <option value="floatsabs">Floats (abs)</option>
                 <option value="floatsrel">Floats (rel)</option>
                 <option value="identical">Identical</option>
+                <option value="custom">{t('data.checker_custom')}</option>
                 <option value="bridged">Bridged (testlib.h)</option>
                 <option value="themis">Themis Custom Checker</option>
               </select>
@@ -823,10 +944,39 @@ export const ProblemDataEditorView: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2 min-h-[38px]">
                 <input
                   type="file"
-                  accept=".cpp,.cc,.c,.pas,.pp"
-                  onChange={(e) => setSelectedCheckerFile(e.target.files?.[0] || null)}
+                  accept=".cpp,.cc,.cxx,.c,.pas,.pp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    setSelectedCheckerFile(file);
+                    if (file) {
+                      setCustomCheckerFile(file.name);
+                      if (checker === 'standard') setChecker('custom');
+                      void file
+                        .text()
+                        .then((src) => {
+                          setCheckerSourceCode(src);
+                          setCheckerSourceDirty(false);
+                        })
+                        .catch(() => {});
+                    }
+                  }}
                   className="block flex-1 text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-pink-500/12 file:text-pink-700 dark:file:text-pink-300 cursor-pointer"
                 />
+                {selectedCheckerFile && (
+                  <button
+                    type="button"
+                    disabled={compilingChecker}
+                    onClick={() => void handleCompileCheckerImmediate(selectedCheckerFile)}
+                    className="tyyoj-btn-primary px-3 py-1.5 min-h-[32px] text-xs disabled:opacity-50"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {compilingChecker
+                        ? t('data.checker_status_pending')
+                        : t('data.checker_upload_btn')}
+                    </span>
+                  </button>
+                )}
                 {customCheckerFile && (
                   <span className="px-2.5 py-1 rounded-lg bg-indigo-500/12 border border-indigo-500/25 text-[11px] font-mono text-indigo-700 dark:text-indigo-300">
                     {customCheckerFile}
@@ -866,6 +1016,115 @@ export const ProblemDataEditorView: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {/* Custom Checker Live Compiler & Source Diagnostic Panel */}
+          {(checker === 'custom' ||
+            checker === 'bridged' ||
+            checker === 'themis' ||
+            Boolean(customCheckerFile) ||
+            Boolean(checkerSourceCode) ||
+            Boolean(checkerCompileLog)) && (
+            <div className="p-5 rounded-2xl tyyoj-glass-subtle border border-slate-900/10 dark:border-white/10 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    {t('data.checker_status_label')}:
+                  </span>
+                  {checkerStatus === 'pending' || compilingChecker ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 animate-pulse">
+                      {t('data.checker_status_pending')}
+                    </span>
+                  ) : checkerStatus === 'compiled' ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>
+                        {t('data.checker_status_compiled')}
+                        {checkerCompileTimeMs !== null ? ` (${checkerCompileTimeMs}ms)` : ''}
+                      </span>
+                    </span>
+                  ) : checkerStatus === 'error' ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>{t('data.checker_status_error')}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-500/12 text-slate-600 dark:text-zinc-400 border border-slate-400/30 dark:border-zinc-700">
+                      {t('data.checker_status_none')}
+                    </span>
+                  )}
+                  {checkerUpdatedAt && (
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                      {t('data.checker_updated_at')}: {new Date(checkerUpdatedAt).toLocaleString()}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={customCheckerFile}
+                    onChange={(e) => setCustomCheckerFile(e.target.value)}
+                    placeholder="check.cpp"
+                    aria-label={t('data.checker_filename')}
+                    className="w-40 tyyoj-input font-mono text-xs py-1.5"
+                  />
+                  <button
+                    type="button"
+                    disabled={compilingChecker || !checkerSourceCode.trim()}
+                    onClick={() => void handleCompileCheckerImmediate(null)}
+                    className="tyyoj-btn-primary px-3 py-1.5 min-h-[34px] text-xs disabled:opacity-50"
+                  >
+                    <FileCode2 className="w-3.5 h-3.5" />
+                    <span>
+                      {compilingChecker
+                        ? t('data.checker_status_pending')
+                        : t('data.checker_compile_save_btn')}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {t('data.checker_source_editor')}
+                </label>
+                <textarea
+                  value={checkerSourceCode}
+                  onChange={(e) => {
+                    setCheckerSourceCode(e.target.value);
+                    setCheckerSourceDirty(true);
+                  }}
+                  rows={10}
+                  spellCheck={false}
+                  placeholder={`#include "testlib.h"\nint main(int argc, char* argv[]) {\n  registerTestlibCmd(argc, argv);\n  ...\n}`}
+                  className="w-full tyyoj-textarea font-mono text-xs leading-relaxed"
+                />
+              </div>
+
+              {(checkerCompileLog || checkerStatus === 'error') && (
+                <div
+                  className={`rounded-xl border p-3.5 space-y-1.5 ${
+                    checkerStatus === 'error'
+                      ? 'border-rose-500/35 bg-rose-500/10'
+                      : 'border-emerald-500/30 bg-emerald-500/8'
+                  }`}
+                >
+                  <div
+                    className={`text-[11px] font-bold uppercase tracking-wider ${
+                      checkerStatus === 'error'
+                        ? 'text-rose-700 dark:text-rose-300'
+                        : 'text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
+                    {t('data.checker_compiler_output')}
+                  </div>
+                  <pre className="font-mono text-xs max-h-56 overflow-auto whitespace-pre-wrap break-words text-slate-800 dark:text-slate-100">
+                    {checkerCompileLog || t('data.checker_status_error')}
+                  </pre>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Interactive Testcases Table */}

@@ -29,7 +29,7 @@ interface ProblemPreview {
   name: string;
   points: number;
   time_limit: number;
-  difficulty_rating?: number;
+  difficulty_rating?: number | null;
   difficulty_tier?: string;
 }
 
@@ -329,9 +329,7 @@ export const HomeView: React.FC = () => {
                       <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{p.code}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 tabular-nums-meta">
-                      {typeof p.difficulty_rating === 'number' && (
-                        <DifficultyRatingBadge rating={p.difficulty_rating} size="sm" />
-                      )}
+                      <DifficultyRatingBadge rating={p.difficulty_rating ?? null} size="sm" />
                       <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
                         {p.points} pts
                       </span>

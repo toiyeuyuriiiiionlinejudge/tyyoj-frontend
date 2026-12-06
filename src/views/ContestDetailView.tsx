@@ -38,6 +38,8 @@ import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
+import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
+import { getSubmissionPath } from '../utils/submissionUrl';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { formatDateTime } from '../utils/format';
@@ -51,7 +53,7 @@ interface ContestProblemDetail {
   letter: string;
   label: string;
   points: number;
-  difficulty_rating?: number;
+  difficulty_rating?: number | null;
   difficulty_tier?: string;
   partial: boolean;
   is_pretested: boolean;
@@ -194,8 +196,11 @@ interface StatisticsResponse {
 
 interface ContestSubmissionItem {
   id: number;
+  public_id?: string;
+  short_id?: string;
   username: string;
   problem: string;
+  problem_code?: string;
   language: string;
   verdict: string;
   points: number;
@@ -1648,18 +1653,19 @@ export const ContestDetailView: React.FC = () => {
                 {submissions.map((s) => (
                   <tr
                     key={s.id}
-                    data-submission-row-id={s.id}
-                    onClick={() => navigate(`/submission/${s.id}`)}
+                    data-submission-row-id={s.public_id || s.id}
+                    onClick={() => navigate(getSubmissionPath(s, s.problem_code || s.problem))}
                     className="hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] cursor-pointer transition"
                   >
-                    <td className="py-3 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                      <Link
-                        to={`/submission/${s.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="hover:underline font-semibold"
-                      >
-                        #{s.id}
-                      </Link>
+                    <td
+                      className="py-3 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <SubmissionHashBadge
+                        submission={s}
+                        problemCode={s.problem_code || s.problem}
+                        showCopy
+                      />
                     </td>
                     <td className="py-3 px-4 font-sans font-semibold whitespace-nowrap">
                       <Link

@@ -3,8 +3,8 @@
  * uniform 38px numeric rating filters, sorting, and quick creation modal.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -23,10 +23,9 @@ import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import {
   DifficultyRatingBadge,
-  QUICK_RATING_VALUES,
   RATING_PRESET_RANGES,
-  getRatingTier,
 } from '../components/DifficultyRatingBadge';
+import { ProblemRatingSlider } from '../components/ProblemRatingSlider';
 import { PaginationBar } from '../components/PaginationBar';
 import { useDebounce } from '../hooks/useDebounce';
 import { OPEN_COMMAND_PALETTE_EVENT } from '../components/CommandPalette';
@@ -42,7 +41,7 @@ interface Problem {
   memory_limit: number;
   is_public?: boolean;
   is_organization_private?: boolean;
-  difficulty_rating?: number;
+  difficulty_rating?: number | null;
   difficulty_tier?: string;
   problem_group?: string;
   problem_types?: string[];
@@ -113,6 +112,7 @@ function buildProblemsQuery(
   searchQuery: string,
   minRating: number | null,
   maxRating: number | null,
+  unratedOnly: boolean,
   sortMode: RatingSortMode,
 ): URLSearchParams {
   const qs = new URLSearchParams({
@@ -121,8 +121,12 @@ function buildProblemsQuery(
     limit: String(PROBLEMS_PAGE_SIZE),
   });
   if (searchQuery) qs.set('search', searchQuery);
-  if (minRating !== null) qs.set('min_rating', String(minRating));
-  if (maxRating !== null) qs.set('max_rating', String(maxRating));
+  if (unratedOnly) {
+    qs.set('unrated', 'true');
+  } else {
+    if (minRating !== null) qs.set('min_rating', String(minRating));
+    if (maxRating !== null) qs.set('max_rating', String(maxRating));
+  }
   if (sortMode) qs.set('sort', sortMode);
   return qs;
 }
@@ -132,6 +136,7 @@ const EMPTY_BRACKETS: Record<string, number> = {};
 const EMPTY_TRACK_COUNTS: Record<string, number> = { intro: 0, core: 0, olympiad: 0, peak: 0 };
 
 export const ProblemsView: React.FC = () => {
+  const navigate = useNavigate();
   const { token, user } = useAuth();
   const { t, lang } = useI18n();
   const [problems, setProblems] = useState<Problem[]>([]);
@@ -156,19 +161,19 @@ export const ProblemsView: React.FC = () => {
   const queryMaxRating = parseRatingBound(debouncedMaxInput);
   const activeMinRating = parseRatingBound(minRatingInput);
   const activeMaxRating = parseRatingBound(maxRatingInput);
+  const [unratedOnly, setUnratedOnly] = useState(false);
   const [sortMode, setSortMode] = useState<RatingSortMode>('');
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
   const [showTips, setShowTips] = useState(false);
-  const requestKey = `${token ?? ''}:${lang}:${page}:${debouncedSearch}:${queryMinRating ?? ''}:${queryMaxRating ?? ''}:${sortMode}`;
+  const requestKey = `${token ?? ''}:${lang}:${page}:${debouncedSearch}:${queryMinRating ?? ''}:${queryMaxRating ?? ''}:${unratedOnly}:${sortMode}`;
   const [loadedKey, setLoadedKey] = useState('');
   const loading = loadedKey !== requestKey;
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [creatingProblem, setCreatingProblem] = useState(false);
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
-  const [newDesc, setNewDesc] = useState('');
-  const [newDifficultyRating, setNewDifficultyRating] = useState<number>(800);
-  const [newPublic, setNewPublic] = useState(true);
+  const [newDifficultyRating, setNewDifficultyRating] = useState<number | null>(null);
   const [createMsg, setCreateMsg] = useState<{ text: string; isError: boolean } | null>(null);
 
   const canCreate = canCreateProblem(token, user);
@@ -199,44 +204,6 @@ export const ProblemsView: React.FC = () => {
     };
   }, [token, user?.username]);
 
-  const fetchProblems = useCallback(
-    async (targetToken: string | null, targetLang: string, targetPage = page) => {
-      const headers: Record<string, string> = {};
-      if (targetToken) headers['Authorization'] = `Bearer ${targetToken}`;
-      const qs = buildProblemsQuery(
-        targetLang,
-        targetPage,
-        debouncedSearch,
-        queryMinRating,
-        queryMaxRating,
-        sortMode,
-      );
-
-      try {
-        const r = await fetch(`/api/v2/problems?${qs.toString()}`, { headers });
-        const d = await r.json();
-        setProblems(Array.isArray(d?.data) ? d.data : []);
-        setHasNext(Boolean(d?.has_next));
-        if (d?.track_counts && typeof d.track_counts === 'object') {
-          setServerTrackCounts({
-            intro: Number(d.track_counts.intro) || 0,
-            core: Number(d.track_counts.core) || 0,
-            olympiad: Number(d.track_counts.olympiad) || 0,
-            peak: Number(d.track_counts.peak) || 0,
-          });
-        }
-      } catch {
-        setProblems([]);
-        setHasNext(false);
-      } finally {
-        setLoadedKey(
-          `${targetToken ?? ''}:${targetLang}:${targetPage}:${debouncedSearch}:${queryMinRating ?? ''}:${queryMaxRating ?? ''}:${sortMode}`,
-        );
-      }
-    },
-    [page, debouncedSearch, queryMinRating, queryMaxRating, sortMode],
-  );
-
   useEffect(() => {
     let active = true;
     const headers: Record<string, string> = {};
@@ -247,6 +214,7 @@ export const ProblemsView: React.FC = () => {
       debouncedSearch,
       queryMinRating,
       queryMaxRating,
+      unratedOnly,
       sortMode,
     );
 
@@ -278,44 +246,39 @@ export const ProblemsView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [token, lang, page, debouncedSearch, queryMinRating, queryMaxRating, sortMode, requestKey]);
+  }, [token, lang, page, debouncedSearch, queryMinRating, queryMaxRating, unratedOnly, sortMode, requestKey]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || !newCode || !newName) return;
+    const cleanCode = newCode.trim();
+    const cleanName = newName.trim();
+    if (!token || !cleanCode || !cleanName || creatingProblem) return;
     setCreateMsg(null);
-    const clampedRating = Number.isFinite(newDifficultyRating)
-      ? Math.max(0, Math.min(4000, Math.round(newDifficultyRating)))
-      : 800;
+    setCreatingProblem(true);
 
     try {
-      const res = await fetch('/api/v2/problems', {
+      const res = await fetch('/api/v2/admin/problems', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          code: newCode,
-          name: newName,
-          description: newDesc,
-          difficulty_rating: clampedRating,
-          is_public: newPublic,
+          code: cleanCode,
+          name: cleanName,
+          difficulty_rating: newDifficultyRating,
         }),
       });
 
       const d = await res.json();
       if (res.ok) {
-        setCreateMsg({ text: t('problems.create_success'), isError: false });
-        setTimeout(() => {
-          setShowCreateModal(false);
-          setCreateMsg(null);
-          setNewCode('');
-          setNewName('');
-          setNewDesc('');
-          setNewDifficultyRating(800);
-          void fetchProblems(token, lang);
-        }, 1000);
+        const createdCode = String(d?.code || cleanCode);
+        setShowCreateModal(false);
+        setCreateMsg(null);
+        setNewCode('');
+        setNewName('');
+        setNewDifficultyRating(null);
+        navigate(`/admin/problems/${encodeURIComponent(createdCode)}?created=1`);
       } else {
         setCreateMsg({ text: d.error || t('problems.create_failed'), isError: true });
       }
@@ -324,6 +287,8 @@ export const ProblemsView: React.FC = () => {
         text: err instanceof Error ? err.message : t('problems.create_failed'),
         isError: true,
       });
+    } finally {
+      setCreatingProblem(false);
     }
   };
 
@@ -337,7 +302,8 @@ export const ProblemsView: React.FC = () => {
   const trackTotals = useMemo(() => {
     const counts: Record<string, number> = { intro: 0, core: 0, olympiad: 0, peak: 0 };
     for (const p of problems) {
-      const r = p.difficulty_rating ?? 800;
+      if (typeof p.difficulty_rating !== 'number' || p.difficulty_rating <= 0) continue;
+      const r = p.difficulty_rating;
       if (r <= 1199) counts.intro += 1;
       else if (r <= 1599) counts.core += 1;
       else if (r <= 2099) counts.olympiad += 1;
@@ -422,6 +388,7 @@ export const ProblemsView: React.FC = () => {
                     setMinRatingInput('');
                     setMaxRatingInput('');
                   } else {
+                    setUnratedOnly(false);
                     setMinRatingInput(String(track.min));
                     setMaxRatingInput(String(track.max));
                   }
@@ -469,12 +436,14 @@ export const ProblemsView: React.FC = () => {
               {t('problems.rating_filter_label')}:
             </span>
             {RATING_PRESET_RANGES.map((preset) => {
-              const active = activeMinRating === preset.min && activeMaxRating === preset.max;
+              const active =
+                !unratedOnly && activeMinRating === preset.min && activeMaxRating === preset.max;
               return (
                 <button
                   key={preset.id}
                   type="button"
                   onClick={() => {
+                    setUnratedOnly(false);
                     setMinRatingInput(preset.min !== null ? String(preset.min) : '');
                     setMaxRatingInput(preset.max !== null ? String(preset.max) : '');
                     setPage(1);
@@ -489,6 +458,22 @@ export const ProblemsView: React.FC = () => {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setUnratedOnly((prev) => !prev);
+                setMinRatingInput('');
+                setMaxRatingInput('');
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                unratedOnly
+                  ? 'bg-slate-700 dark:bg-zinc-200 text-white dark:text-slate-900 border-slate-700 dark:border-zinc-200 shadow-xs'
+                  : 'bg-white/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-900/10 dark:border-white/10 hover:border-pink-400/50'
+              }`}
+            >
+              {t('problems.filter_unrated')}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -499,6 +484,7 @@ export const ProblemsView: React.FC = () => {
               step={100}
               value={minRatingInput}
               onChange={(e) => {
+                setUnratedOnly(false);
                 setMinRatingInput(e.target.value);
                 setPage(1);
               }}
@@ -514,6 +500,7 @@ export const ProblemsView: React.FC = () => {
               step={100}
               value={maxRatingInput}
               onChange={(e) => {
+                setUnratedOnly(false);
                 setMaxRatingInput(e.target.value);
                 setPage(1);
               }}
@@ -521,10 +508,11 @@ export const ProblemsView: React.FC = () => {
               placeholder={t('problems.max_rating_placeholder')}
               className="w-24 sm:w-28 tyyoj-input font-mono text-xs"
             />
-            {(activeMinRating !== null || activeMaxRating !== null) && (
+            {(unratedOnly || activeMinRating !== null || activeMaxRating !== null) && (
               <button
                 type="button"
                 onClick={() => {
+                  setUnratedOnly(false);
                   setMinRatingInput('');
                   setMaxRatingInput('');
                   setPage(1);
@@ -674,7 +662,7 @@ export const ProblemsView: React.FC = () => {
                       )}
                     </td>
                     <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap tabular-nums-meta">
-                      <DifficultyRatingBadge rating={prob.difficulty_rating ?? 800} size="sm" />
+                      <DifficultyRatingBadge rating={prob.difficulty_rating ?? null} size="sm" />
                     </td>
                     <td className="px-4 sm:px-6 py-3.5 text-center font-mono font-bold tabular-nums-meta text-amber-600 dark:text-amber-300 whitespace-nowrap">
                       {prob.points}
@@ -759,82 +747,32 @@ export const ProblemsView: React.FC = () => {
                 </div>
               </div>
 
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                {t('problems.quick_create_hint')}
+              </p>
+
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="quick-create-rating"
-                    className="block text-xs font-medium text-slate-600 dark:text-slate-300"
-                  >
-                    {t('problems.difficulty_rating_label')}
-                  </label>
-                  <DifficultyRatingBadge rating={newDifficultyRating} size="sm" showTier />
-                </div>
-                <input
+                <label
+                  htmlFor="quick-create-rating"
+                  className="block text-xs font-medium text-slate-600 dark:text-slate-300"
+                >
+                  {t('problems.difficulty_rating_label')}
+                </label>
+                <ProblemRatingSlider
                   id="quick-create-rating"
-                  type="number"
-                  min={0}
-                  max={4000}
-                  step={100}
+                  compact
                   value={newDifficultyRating}
-                  onChange={(e) => {
-                    const next = Number(e.target.value);
-                    setNewDifficultyRating(
-                      Number.isFinite(next) ? Math.max(0, Math.min(4000, Math.round(next))) : 800,
-                    );
-                  }}
-                  className="w-full tyyoj-input font-mono"
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_RATING_VALUES.map((val) => {
-                    const active = newDifficultyRating === val;
-                    const tier = getRatingTier(val);
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setNewDifficultyRating(val)}
-                        className={`px-2 py-0.5 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer ${
-                          active
-                            ? `${tier.badgeClass} ring-2 ring-pink-500/40`
-                            : 'bg-white/60 dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-900/10 dark:border-white/10 hover:border-pink-400'
-                        }`}
-                      >
-                        {val}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  {t('problems.statement_hint')}
-                </label>
-                <textarea
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  rows={5}
-                  placeholder="$a + b$"
-                  required
-                  className="w-full tyyoj-textarea font-mono text-xs"
+                  onChange={setNewDifficultyRating}
+                  disabled={creatingProblem}
                 />
               </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="public-check"
-                  checked={newPublic}
-                  onChange={(e) => setNewPublic(e.target.checked)}
-                  className="rounded border-slate-300 dark:border-slate-700 text-pink-600 focus:ring-pink-500"
-                />
-                <label htmlFor="public-check" className="text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                  {t('wpadmin.is_public')}
-                </label>
-              </div>
-
-              <button type="submit" className="w-full tyyoj-btn-primary py-2.5">
-                {t('wpadmin.create_problem')}
+              <button
+                type="submit"
+                disabled={creatingProblem || !newCode.trim() || !newName.trim()}
+                className="w-full tyyoj-btn-primary py-2.5 disabled:opacity-50"
+              >
+                {creatingProblem ? t('data.saving') : t('wpadmin.create_problem')}
               </button>
             </form>
           </div>
