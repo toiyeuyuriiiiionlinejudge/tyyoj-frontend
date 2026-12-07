@@ -20,6 +20,7 @@ import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
 import { formatDateTime } from '../utils/format';
 import { canManageJudgeContainers, canViewJudgeTelemetry } from '../utils/permissions';
+import { getJudgeCrashBannerKind } from '../utils/judgeCrash';
 
 interface JudgeInfo {
   id?: number;
@@ -253,40 +254,48 @@ export const JudgeStatusView: React.FC = () => {
               )}
 
               {canControlContainers &&
-                (j.auto_start_disabled_by_crash || Boolean(j.last_crash_error_id)) && (
-                  <div className="mt-4 rounded-xl border border-rose-500/35 bg-rose-500/10 dark:bg-rose-500/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-200">
-                        <AlertOctagon className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                        <span>{t('admin.judge_crash_banner_title')}</span>
-                        {j.last_crash_at && (
-                          <span className="font-mono font-normal opacity-80">
-                            ({formatDateTime(j.last_crash_at)})
-                          </span>
+                (() => {
+                  const crashKind = getJudgeCrashBannerKind(j);
+                  if (crashKind === 'none') return null;
+                  const bannerTitle =
+                    crashKind === 'autostart_disabled'
+                      ? t('admin.judge_crash_banner_title')
+                      : t('admin.judge_start_crash_manual_title');
+                  return (
+                    <div className="mt-4 rounded-xl border border-rose-500/35 bg-rose-500/10 dark:bg-rose-500/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-200">
+                          <AlertOctagon className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <span>{bannerTitle}</span>
+                          {j.last_crash_at && (
+                            <span className="font-mono font-normal opacity-80">
+                              ({formatDateTime(j.last_crash_at)})
+                            </span>
+                          )}
+                        </div>
+                        {j.last_crash_reason && (
+                          <div className="text-xs font-mono text-rose-900 dark:text-rose-100 break-words">
+                            {j.last_crash_reason}
+                          </div>
+                        )}
+                        {j.last_crash_error_id && (
+                          <div className="text-[11px] font-mono text-rose-800 dark:text-rose-200">
+                            {t('admin.judge_error_code_label')}: {j.last_crash_error_id}
+                          </div>
                         )}
                       </div>
-                      {j.last_crash_reason && (
-                        <div className="text-xs font-mono text-rose-900 dark:text-rose-100 break-words">
-                          {j.last_crash_reason}
-                        </div>
-                      )}
                       {j.last_crash_error_id && (
-                        <div className="text-[11px] font-mono text-rose-800 dark:text-rose-200">
-                          {t('admin.judge_error_code_label')}: {j.last_crash_error_id}
-                        </div>
+                        <Link
+                          to={`/admin?tab=logs&q=${encodeURIComponent(j.last_crash_error_id)}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shrink-0 transition"
+                        >
+                          <span>{t('admin.judge_view_error_details')}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
                       )}
                     </div>
-                    {j.last_crash_error_id && (
-                      <Link
-                        to={`/admin?tab=logs&q=${encodeURIComponent(j.last_crash_error_id)}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shrink-0 transition"
-                      >
-                        <span>{t('admin.judge_view_error_details')}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    )}
-                  </div>
-                )}
+                  );
+                })()}
             </div>
           ))}
         </div>

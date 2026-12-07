@@ -63,6 +63,7 @@ const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { formatDateTime } from '../utils/format';
+import { getJudgeCrashBannerKind } from '../utils/judgeCrash';
 import {
   canSeeAdminTab,
   getAccessibleAdminTabs,
@@ -1990,9 +1991,8 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   ? (containerDrafts[jid] ?? (j.container_name || ''))
                   : (j.container_name || '');
                 const effectiveContainer = j.effective_container_name || j.container_name || j.name;
-                const showCrashBanner = Boolean(
-                  j.auto_start_disabled_by_crash || (j.last_crash_error_id && j.last_crash_error_id.trim()),
-                );
+                const crashBannerKind = getJudgeCrashBannerKind(j);
+                const showCrashBanner = crashBannerKind !== 'none';
                 const isBusyAutoStart = jid !== undefined && savingAutoStartId === jid;
                 const isBusyStartNow = jid !== undefined && startingJudgeId === jid;
 
@@ -2247,7 +2247,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-rose-700 dark:text-rose-200 font-bold text-xs sm:text-sm">
                             <AlertOctagon className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                            <span>{t('admin.judge_crash_banner_title')}</span>
+                            <span>
+                              {crashBannerKind === 'startup_failed'
+                                ? t('admin.judge_start_crash_manual_title')
+                                : t('admin.judge_crash_banner_title')}
+                            </span>
                           </div>
                           {j.last_crash_at && (
                             <span className="text-[11px] font-mono tabular-nums-meta text-rose-700/80 dark:text-rose-200/80">
