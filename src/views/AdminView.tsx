@@ -181,6 +181,13 @@ interface AdminJudgeItem {
   container_runtime?: JudgeRuntimeInfo;
 }
 
+interface PodmanContainerItem {
+  name: string;
+  state: string;
+  status: string;
+  image: string;
+}
+
 const JUDGE_LANGUAGE_OPTIONS = ['CPP14', 'C11', 'PAS', 'PP', 'PY3', 'JAVA'] as const;
 
 function normalizeUiJudgeLangs(langs?: string[]): string[] {
@@ -279,6 +286,8 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
   const [organizations, setOrganizations] = useState<AdminOrganizationItem[]>([]);
   const [submissions, setSubmissions] = useState<AdminSubmissionItem[]>([]);
   const [judges, setJudges] = useState<AdminJudgeItem[]>([]);
+  const [availableContainers, setAvailableContainers] = useState<PodmanContainerItem[]>([]);
+  const [loadingContainers, setLoadingContainers] = useState(false);
   const [languages, setLanguages] = useState<AdminLanguageItem[]>([]);
   const [tickets, setTickets] = useState<AdminTicketItem[]>([]);
   const [siteConfig, setSiteConfig] = useState<SiteConfigState>({
@@ -398,6 +407,24 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     return headers;
   }, [token]);
 
+  const fetchJudgeContainers = useCallback(() => {
+    if (!token) return;
+    fetch('/api/v2/admin/judges/containers', { headers: getHeaders() })
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.data)) {
+          setAvailableContainers(d.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingContainers(false));
+  }, [token, getHeaders]);
+
+  const handleReloadContainers = () => {
+    setLoadingContainers(true);
+    fetchJudgeContainers();
+  };
+
   const loadDataForTab = useCallback(
     (tab: TabKey) => {
       if (!token || !canSeeAdminTab(user, tab)) return;
@@ -451,6 +478,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             if (d.data) setJudges(d.data);
           })
           .catch(() => {});
+        fetchJudgeContainers();
         fetch('/api/v2/admin/languages', { headers })
           .then((r) => r.json())
           .then((d) => {
@@ -479,7 +507,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         }
       }
     },
-    [token, user, getHeaders, showDeletedContests, contestSearch, contestMonth, contestYear]
+    [token, user, getHeaders, fetchJudgeContainers, showDeletedContests, contestSearch, contestMonth, contestYear]
   );
 
   useEffect(() => {
@@ -625,6 +653,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       container_name: '',
       supported_languages: [...JUDGE_LANGUAGE_OPTIONS],
     });
+    fetchJudgeContainers();
     setIsJudgeModalOpen(true);
   };
 
@@ -640,7 +669,57 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       container_name: j.container_name || '',
       supported_languages: normalizeUiJudgeLangs(j.languages),
     });
+    fetchJudgeContainers();
     setIsJudgeModalOpen(true);
+  };
+
+  const renderContainerSelector = (
+    selectId: string,
+    inputId: string,
+    val: string,
+    onChangeVal: (next: string) => void,
+    placeholderText: string,
+  ) => {
+    const hasMatch = availableContainers.some((c) => c.name === val);
+    return (
+      <>
+        <div className="inline-flex items-center gap-1.5 min-w-0">
+          <select
+            id={selectId}
+            aria-label={t('admin.judge_container_picker_label')}
+            value={val}
+            onChange={(e) => onChangeVal(e.target.value)}
+            className="tyyoj-input min-h-[34px] rounded-lg px-2.5 text-xs font-mono max-w-[230px]"
+          >
+            <option value="">-- {t('admin.judge_container_auto')} --</option>
+            {availableContainers.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name} ({c.state})
+              </option>
+            ))}
+            {val && !hasMatch && <option value={val}>{val}</option>}
+          </select>
+          <button
+            type="button"
+            disabled={loadingContainers}
+            onClick={handleReloadContainers}
+            title={t('admin.judge_containers_reload')}
+            aria-label={t('admin.judge_containers_reload')}
+            className="tyyoj-btn-secondary inline-flex items-center justify-center px-2 min-h-[34px] rounded-lg text-xs disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            <RotateCcw className={`w-3.5 h-3.5 ${loadingContainers ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+        <input
+          id={inputId}
+          type="text"
+          value={val}
+          onChange={(e) => onChangeVal(e.target.value)}
+          placeholder={placeholderText}
+          className="tyyoj-input min-h-[34px] rounded-lg px-2.5 text-xs font-mono flex-1 min-w-[160px] max-w-xs"
+        />
+      </>
+    );
   };
 
   const toggleJudgeLang = (langKey: string) => {
@@ -2099,19 +2178,17 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           >
                             {t('admin.judge_container_name_label')}:
                           </label>
-                          <input
-                            id={`judge-container-${jid}`}
-                            type="text"
-                            value={containerDraft}
-                            onChange={(e) =>
+                          {renderContainerSelector(
+                            `judge-container-select-${jid}`,
+                            `judge-container-${jid}`,
+                            containerDraft,
+                            (nextVal) =>
                               setContainerDrafts((prev) => ({
                                 ...prev,
-                                [jid]: e.target.value,
-                              }))
-                            }
-                            placeholder={j.name}
-                            className="tyyoj-input min-h-[34px] rounded-lg px-2.5 text-xs font-mono flex-1 min-w-[180px] max-w-xs"
-                          />
+                                [jid]: nextVal,
+                              })),
+                            j.name,
+                          )}
                           <button
                             type="button"
                             disabled={isBusyAutoStart}
@@ -2541,16 +2618,21 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor="judge-modal-container-input"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
                 {t('admin.judge_container_name_label')}
               </label>
-              <input
-                type="text"
-                value={judgeForm.container_name}
-                onChange={(e) => setJudgeForm({ ...judgeForm, container_name: e.target.value })}
-                placeholder={judgeForm.name.trim() || t('admin.judge_container_placeholder')}
-                className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                {renderContainerSelector(
+                  'judge-modal-container-select',
+                  'judge-modal-container-input',
+                  judgeForm.container_name,
+                  (nextVal) => setJudgeForm({ ...judgeForm, container_name: nextVal }),
+                  judgeForm.name.trim() || t('admin.judge_container_placeholder'),
+                )}
+              </div>
             </div>
 
             <div className="tyyoj-glass-subtle rounded-xl px-3.5 py-2.5">

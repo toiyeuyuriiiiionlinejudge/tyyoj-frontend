@@ -393,18 +393,18 @@ export const AdminSystemLogsPanel: React.FC<AdminSystemLogsPanelProps> = ({
             {t('logs.empty')}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="w-full min-w-0 overflow-x-auto [container-type:inline-size]">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-900/10 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-900/[0.03] dark:bg-white/[0.03]">
-                  <th className="py-3 px-4">{t('logs.col_time')}</th>
-                  <th className="py-3 px-3">{t('logs.col_error_id')}</th>
-                  <th className="py-3 px-3">{t('logs.col_severity')}</th>
-                  <th className="py-3 px-3">{t('logs.col_subsystem')}</th>
-                  <th className="py-3 px-3">{t('logs.col_http')}</th>
-                  <th className="py-3 px-3">{t('logs.col_user')}</th>
-                  <th className="py-3 px-4">{t('logs.col_summary')}</th>
-                  <th className="py-3 px-4 text-right">{t('logs.col_status')}</th>
+                  <th className="py-3 px-2.5 whitespace-nowrap">{t('logs.col_time')}</th>
+                  <th className="py-3 px-2.5 whitespace-nowrap">{t('logs.col_error_id')}</th>
+                  <th className="py-3 px-2 whitespace-nowrap">{t('logs.col_severity')}</th>
+                  <th className="py-3 px-2 whitespace-nowrap">{t('logs.col_subsystem')}</th>
+                  <th className="py-3 px-2 whitespace-nowrap">{t('logs.col_http')}</th>
+                  <th className="py-3 px-2 whitespace-nowrap">{t('logs.col_user')}</th>
+                  <th className="py-3 px-2.5">{t('logs.col_summary')}</th>
+                  <th className="py-3 px-2.5 text-right whitespace-nowrap">{t('logs.col_status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
@@ -416,13 +416,13 @@ export const AdminSystemLogsPanel: React.FC<AdminSystemLogsPanelProps> = ({
                         onClick={() => setExpandedId(isExpanded ? null : item.id)}
                         className="hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.03] cursor-pointer transition-colors"
                       >
-                        <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-3 px-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
                           {formatTimestamp(item.created_at)}
                         </td>
-                        <td className="py-3 px-3 font-mono font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
+                        <td className="py-3 px-2.5 font-mono font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
                           {item.error_id}
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
+                        <td className="py-3 px-2 whitespace-nowrap">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase ${severityBadge(
                               item.severity,
@@ -431,24 +431,24 @@ export const AdminSystemLogsPanel: React.FC<AdminSystemLogsPanelProps> = ({
                             {item.severity}
                           </span>
                         </td>
-                        <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                        <td className="py-3 px-2 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">
                           {item.subsystem}
                         </td>
-                        <td className="py-3 px-3 font-mono whitespace-nowrap">
+                        <td className="py-3 px-2 font-mono whitespace-nowrap">
                           <span className="font-bold">{item.status_code}</span>{' '}
                           <span className="text-slate-500 dark:text-slate-400">
                             {item.http_method}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                        <td className="py-3 px-2 text-slate-700 dark:text-slate-200 whitespace-nowrap">
                           {item.username || (
                             <span className="text-slate-400 italic">{t('logs.guest')}</span>
                           )}
                         </td>
-                        <td className="py-3 px-4 max-w-xs truncate text-slate-800 dark:text-slate-200">
+                        <td className="py-3 px-2.5 max-w-[180px] xl:max-w-xs truncate text-slate-800 dark:text-slate-200">
                           {item.admin_detail || item.user_message}
                         </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <td className="py-3 px-2.5 text-right whitespace-nowrap">
                           <span className="inline-flex items-center gap-1.5">
                             {item.is_resolved ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
@@ -471,109 +471,111 @@ export const AdminSystemLogsPanel: React.FC<AdminSystemLogsPanelProps> = ({
 
                       {isExpanded && (
                         <tr className="bg-slate-900/[0.02] dark:bg-zinc-950/40">
-                          <td colSpan={8} className="p-4 space-y-3">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                              <div className="space-y-1">
-                                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                  {t('logs.request_path_ip')}
-                                </div>
-                                <div className="font-mono text-slate-800 dark:text-slate-200 break-all">
-                                  {item.http_method} {item.request_path} ({item.client_ip || '127.0.0.1'})
-                                </div>
-                              </div>
-                              <div className="space-y-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                    {t('logs.user_message_label')}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      void copy(`umsg-${item.id}`, item.user_message || '');
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-900/10 dark:border-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
-                                    title={t('logs.copy_user_msg')}
-                                  >
-                                    {copiedKey === `umsg-${item.id}` ? <Check className="w-2.5 h-2.5 text-emerald-500" /> : <Copy className="w-2.5 h-2.5" />}
-                                    <span>{t('media.copy')}</span>
-                                  </button>
-                                </div>
-                                <div className="text-slate-800 dark:text-slate-200 break-words rounded-lg bg-white/50 dark:bg-zinc-900/50 border border-slate-900/10 dark:border-white/10 p-2.5">
-                                  {item.user_message}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
-                                  {t('logs.admin_detail_label')}
-                                </span>
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      void copy(`adet-${item.id}`, item.admin_detail || '');
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/70 dark:bg-zinc-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                                  >
-                                    {copiedKey === `adet-${item.id}` ? (
-                                      <Check className="w-3 h-3 text-emerald-500" />
-                                    ) : (
-                                      <Copy className="w-3 h-3" />
-                                    )}
-                                    <span>{t('logs.copy_admin_detail')}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      void copy(
-                                        `log-${item.id}`,
-                                        JSON.stringify(item, null, 2),
-                                      );
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/70 dark:bg-zinc-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                                  >
-                                    {copiedKey === `log-${item.id}` ? (
-                                      <Check className="w-3 h-3 text-emerald-500" />
-                                    ) : (
-                                      <Copy className="w-3 h-3" />
-                                    )}
-                                    <span>{t('logs.copy_json')}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      void handleToggleResolve(item);
-                                    }}
-                                    className="tyyoj-btn-primary px-3 py-1 min-h-[28px] text-[11px]"
-                                  >
-                                    {item.is_resolved
-                                      ? t('logs.reopen_btn')
-                                      : t('logs.resolve_btn')}
-                                  </button>
-                                </div>
-                              </div>
-                              <pre className="p-3 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-all max-h-48">
-                                {item.admin_detail}
-                              </pre>
-                            </div>
-
-                            {item.diagnostics_json &&
-                              Object.keys(item.diagnostics_json).length > 0 && (
-                                <div className="space-y-1">
+                          <td colSpan={8} className="p-0 max-w-0 w-full overflow-hidden">
+                            <div className="sticky left-0 w-full max-w-[100cqi] min-w-0 p-4 space-y-3 box-border overflow-hidden">
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs min-w-0">
+                                <div className="space-y-1 min-w-0">
                                   <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                    {t('logs.diagnostics_label')}
+                                    {t('logs.request_path_ip')}
                                   </div>
-                                  <pre className="p-3 rounded-xl bg-slate-900 text-amber-200 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-all max-h-56">
-                                    {JSON.stringify(item.diagnostics_json, null, 2)}
-                                  </pre>
+                                  <div className="font-mono text-slate-800 dark:text-slate-200 break-all">
+                                    {item.http_method} {item.request_path} ({item.client_ip || '127.0.0.1'})
+                                  </div>
                                 </div>
-                              )}
+                                <div className="space-y-1 min-w-0">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                      {t('logs.user_message_label')}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void copy(`umsg-${item.id}`, item.user_message || '');
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-900/10 dark:border-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer whitespace-nowrap shrink-0"
+                                      title={t('logs.copy_user_msg')}
+                                    >
+                                      {copiedKey === `umsg-${item.id}` ? <Check className="w-2.5 h-2.5 text-emerald-500" /> : <Copy className="w-2.5 h-2.5" />}
+                                      <span>{t('media.copy')}</span>
+                                    </button>
+                                  </div>
+                                  <div className="text-slate-800 dark:text-slate-200 break-words rounded-lg bg-white/50 dark:bg-zinc-900/50 border border-slate-900/10 dark:border-white/10 p-2.5">
+                                    {item.user_message}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                                  <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                                    {t('logs.admin_detail_label')}
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-2 max-w-full">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void copy(`adet-${item.id}`, item.admin_detail || '');
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/70 dark:bg-zinc-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                      {copiedKey === `adet-${item.id}` ? (
+                                        <Check className="w-3 h-3 text-emerald-500" />
+                                      ) : (
+                                        <Copy className="w-3 h-3" />
+                                      )}
+                                      <span>{t('logs.copy_admin_detail')}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void copy(
+                                          `log-${item.id}`,
+                                          JSON.stringify(item, null, 2),
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-900/15 dark:border-white/15 bg-white/70 dark:bg-zinc-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                      {copiedKey === `log-${item.id}` ? (
+                                        <Check className="w-3 h-3 text-emerald-500" />
+                                      ) : (
+                                        <Copy className="w-3 h-3" />
+                                      )}
+                                      <span>{t('logs.copy_json')}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void handleToggleResolve(item);
+                                      }}
+                                      className="tyyoj-btn-primary px-3 py-1 min-h-[28px] text-[11px] whitespace-nowrap shrink-0"
+                                    >
+                                      {item.is_resolved
+                                        ? t('logs.reopen_btn')
+                                        : t('logs.resolve_btn')}
+                                    </button>
+                                  </div>
+                                </div>
+                                <pre className="w-full max-w-full p-3 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-all sm:break-words max-h-48 box-border">
+                                  {item.admin_detail}
+                                </pre>
+                              </div>
+
+                              {item.diagnostics_json &&
+                                Object.keys(item.diagnostics_json).length > 0 && (
+                                  <div className="space-y-1 min-w-0">
+                                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                      {t('logs.diagnostics_label')}
+                                    </div>
+                                    <pre className="w-full max-w-full p-3 rounded-xl bg-slate-900 text-amber-200 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-all sm:break-words max-h-56 box-border">
+                                      {JSON.stringify(item.diagnostics_json, null, 2)}
+                                    </pre>
+                                  </div>
+                                )}
+                            </div>
                           </td>
                         </tr>
                       )}
