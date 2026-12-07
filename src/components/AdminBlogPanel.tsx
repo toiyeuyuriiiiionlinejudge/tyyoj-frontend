@@ -27,6 +27,7 @@ import { UserAvatar } from './UserAvatar';
 import { useI18n } from '../context/useI18n';
 import { formatDateTime } from '../utils/format';
 import type { BlogPostItem, BlogTagItem, BlogPaginationMeta } from '../types/blog';
+import { ModalOverlay } from './Portal';
 
 /** Visibility filter options for the admin blog list. */
 export type BlogVisibilityFilter = 'all' | 'public' | 'hidden' | 'global' | 'sticky' | 'scheduled';
@@ -1098,9 +1099,13 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
         )}
 
         {/* Inline tag creation modal */}
-        {tagModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-md max-w-[calc(100vw-2rem)] rounded-2xl tyyoj-glass p-6 space-y-4 shadow-xl">
+        <ModalOverlay
+          isOpen={tagModalOpen}
+          onClose={() => setTagModalOpen(false)}
+          containerClassName="max-w-md"
+          backdropClass="bg-black/60 backdrop-blur-xs"
+        >
+            <div className="w-full rounded-2xl tyyoj-glass-modal p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Tag className="w-4 h-4 text-rose-500" />
@@ -1167,8 +1172,7 @@ export const AdminBlogPanel: React.FC<AdminBlogPanelProps> = ({
                 </button>
               </div>
             </div>
-          </div>
-        )}
+        </ModalOverlay>
       </div>
     );
   }

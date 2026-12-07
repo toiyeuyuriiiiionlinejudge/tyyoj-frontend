@@ -26,6 +26,7 @@ import { useI18n } from '../context/useI18n';
 import { formatDateTime } from '../utils/format';
 import { MathMarkdown } from './MathMarkdown';
 import { UserAvatar } from './UserAvatar';
+import { ModalOverlay } from './Portal';
 
 interface PickerGroup {
   id: number;
@@ -769,8 +770,14 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
   const formatDate = (val: string | null) => formatDateTime(val);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/65 backdrop-blur-xs">
-      <div className="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-2xl tyyoj-glass shadow-2xl overflow-hidden">
+    <>
+    <ModalOverlay
+      isOpen={true}
+      onClose={onClose}
+      containerClassName="max-w-5xl"
+      backdropClass="bg-black/65 backdrop-blur-xs"
+    >
+      <div className="w-full max-h-[92vh] flex flex-col rounded-2xl tyyoj-glass-modal shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-slate-900/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 bg-slate-900/[0.03] dark:bg-white/[0.03]">
           <div className="flex items-center gap-3 min-w-0">
@@ -1641,13 +1648,18 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
           </div>
         </div>
       </div>
+    </ModalOverlay>
 
-      {/* Inline + Create Group Sub-Modal */}
-      {showCreateGroup && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60">
+      {/* Inline + Create Group Sub-Modal (portaled sequentially above main user modal) */}
+      <ModalOverlay
+        isOpen={showCreateGroup}
+        onClose={() => setShowCreateGroup(false)}
+        containerClassName="max-w-md"
+        backdropClass="bg-black/60 backdrop-blur-xs"
+      >
           <form
             onSubmit={handleCreateGroup}
-            className="w-full max-w-md rounded-2xl tyyoj-glass p-5 space-y-4 shadow-2xl"
+            className="w-full rounded-2xl tyyoj-glass-modal p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -1712,8 +1724,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
               </button>
             </div>
           </form>
-        </div>
-      )}
-    </div>
+      </ModalOverlay>
+    </>
   );
 };

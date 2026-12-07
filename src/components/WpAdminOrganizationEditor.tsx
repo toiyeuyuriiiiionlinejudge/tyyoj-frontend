@@ -233,7 +233,7 @@ export const WpAdminOrganizationEditor: React.FC<WpAdminOrganizationEditorProps>
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-20 z-20 tyyoj-glass-header flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl">
+      <div className="sticky top-14 z-20 tyyoj-glass-header flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"

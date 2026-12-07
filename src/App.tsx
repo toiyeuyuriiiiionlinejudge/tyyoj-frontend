@@ -114,7 +114,7 @@ const AppShell: React.FC = () => {
   const isLiveIde = location.pathname === '/liveide';
 
   return (
-    <div className="relative z-10 flex-1 flex flex-col min-h-screen w-full overflow-x-hidden text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="relative z-0 flex-1 flex flex-col min-h-screen w-full overflow-x-clip text-slate-900 dark:text-slate-100 transition-colors duration-200">
       <Navbar />
       <main
         className={

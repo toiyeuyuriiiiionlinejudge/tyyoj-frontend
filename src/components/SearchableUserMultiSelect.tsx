@@ -2,9 +2,10 @@
  * @file Searchable chip-based multi-user autocomplete selector for admin forms.
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Search, X, Plus } from 'lucide-react';
 import { useDebounce } from '../hooks/useDebounce';
+import { FloatingPopover } from './Portal';
 
 export interface LookupUser {
   id: number;
@@ -39,6 +40,7 @@ export const SearchableUserMultiSelect: React.FC<SearchableUserMultiSelectProps>
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 120);
   const [isOpen, setIsOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   const normalizedQuery = debouncedQuery.toLowerCase();
   const filtered = availableUsers.filter(
@@ -66,7 +68,10 @@ export const SearchableUserMultiSelect: React.FC<SearchableUserMultiSelectProps>
       </label>
 
       {/* Selected User Chips */}
-      <div className="min-h-[38px] p-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 flex flex-wrap items-center gap-1.5">
+      <div
+        ref={boxRef}
+        className="min-h-[38px] p-1.5 rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 flex flex-wrap items-center gap-1.5"
+      >
         {selected.map((uname) => (
           <span
             key={uname}
@@ -90,7 +95,6 @@ export const SearchableUserMultiSelect: React.FC<SearchableUserMultiSelectProps>
             type="text"
             value={query}
             onFocus={() => setIsOpen(true)}
-            onBlur={() => setTimeout(() => setIsOpen(false), 180)}
             onChange={(e) => {
               setQuery(e.target.value);
               setIsOpen(true);
@@ -111,9 +115,15 @@ export const SearchableUserMultiSelect: React.FC<SearchableUserMultiSelectProps>
         </div>
       </div>
 
-      {/* Dropdown Options */}
-      {isOpen && filtered.length > 0 && (
-        <div className="absolute left-0 right-0 z-40 mt-1 max-h-44 overflow-y-auto rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass shadow-xl divide-y divide-slate-900/10 dark:divide-white/10">
+      {/* Portaled Dropdown Options */}
+      <FloatingPopover
+        isOpen={isOpen && filtered.length > 0}
+        anchorRef={boxRef}
+        onClose={() => setIsOpen(false)}
+        align="left"
+        matchWidth
+        className="max-h-44 overflow-y-auto rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass-modal shadow-xl divide-y divide-slate-900/10 dark:divide-white/10"
+      >
           {filtered.slice(0, 12).map((u) => (
             <button
               key={u.id}
@@ -133,8 +143,7 @@ export const SearchableUserMultiSelect: React.FC<SearchableUserMultiSelectProps>
               </span>
             </button>
           ))}
-        </div>
-      )}
+      </FloatingPopover>
     </div>
   );
 };

@@ -27,6 +27,7 @@ import { useI18n } from '../context/useI18n';
 import { SearchableFileSelect } from '../components/SearchableFileSelect';
 import { ChunkedUploadProgress } from '../components/ChunkedUploadProgress';
 import { useChunkedUpload } from '../utils/chunkedUpload';
+import { ModalOverlay } from '../components/Portal';
 
 export interface ProblemTestcaseItem {
   id?: number;
@@ -679,7 +680,7 @@ export const ProblemDataEditorView: React.FC = () => {
   return (
     <div className="space-y-6 py-4">
       {/* Single Sticky Top Header + Primary Save Action */}
-      <div className="sticky top-14 z-30 tyyoj-glass-header rounded-2xl border p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div className="sticky top-14 z-20 tyyoj-glass-header rounded-2xl border p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <Link to="/admin" className="tyyoj-btn-secondary px-3 py-1.5 min-h-[34px] text-xs shrink-0">
             <ArrowLeft className="w-4 h-4" />
@@ -1412,9 +1413,12 @@ export const ProblemDataEditorView: React.FC = () => {
       </form>
 
       {/* View YAML Modal */}
-      {isYamlOpen && (
-        <div className="fixed inset-0 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="tyyoj-glass-modal rounded-2xl max-w-3xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4">
+      <ModalOverlay
+        isOpen={isYamlOpen}
+        onClose={() => setIsYamlOpen(false)}
+        containerClassName="max-w-3xl"
+      >
+          <div className="tyyoj-glass-modal rounded-2xl max-h-[90vh] overflow-y-auto w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-900/10 dark:border-white/10 pb-3">
               <div className="flex items-center gap-2">
                 <FileCode2 className="w-5 h-5 text-indigo-500" />
@@ -1446,15 +1450,17 @@ export const ProblemDataEditorView: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
-      )}
+      </ModalOverlay>
 
       {/* Multi-file Build ZIP Modal */}
-      {isBuildModalOpen && (
-        <div className="fixed inset-0 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <ModalOverlay
+        isOpen={isBuildModalOpen}
+        onClose={() => setIsBuildModalOpen(false)}
+        containerClassName="max-w-xl"
+      >
           <form
             onSubmit={handleBuildZip}
-            className="tyyoj-glass-modal rounded-2xl max-w-xl max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto w-full p-6 space-y-4"
+            className="tyyoj-glass-modal rounded-2xl max-h-[90vh] overflow-y-auto w-full p-6 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-900/10 dark:border-white/10 pb-3">
               <div className="flex items-center gap-2">
@@ -1509,8 +1515,7 @@ export const ProblemDataEditorView: React.FC = () => {
               </button>
             </div>
           </form>
-        </div>
-      )}
+      </ModalOverlay>
     </div>
   );
 };

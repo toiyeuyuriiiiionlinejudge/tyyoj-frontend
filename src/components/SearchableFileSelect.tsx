@@ -2,8 +2,9 @@
  * @file Filterable dropdown selector for problem archive input/output/checker files.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
+import { FloatingPopover } from './Portal';
 
 interface SearchableFileSelectProps {
   value: string;
@@ -25,16 +26,6 @@ export const SearchableFileSelect: React.FC<SearchableFileSelectProps> = ({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, []);
 
   if (disabled) {
     return (
@@ -77,8 +68,15 @@ export const SearchableFileSelect: React.FC<SearchableFileSelectProps> = ({
         </button>
       </div>
 
-      {open && (
-        <div className="absolute left-0 right-0 mt-1 rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass shadow-xl z-40 overflow-hidden min-w-[260px]">
+      <FloatingPopover
+        isOpen={open}
+        anchorRef={containerRef}
+        onClose={() => setOpen(false)}
+        align="left"
+        matchWidth
+        minWidth={260}
+        className="rounded-xl border border-slate-900/15 dark:border-white/15 tyyoj-glass-modal shadow-xl overflow-hidden"
+      >
           <div className="p-2 border-b border-slate-900/10 dark:border-white/10 flex items-center gap-1.5 bg-slate-900/[0.03] dark:bg-white/[0.03]">
             <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <input
@@ -113,8 +111,7 @@ export const SearchableFileSelect: React.FC<SearchableFileSelectProps> = ({
               ))
             )}
           </div>
-        </div>
-      )}
+      </FloatingPopover>
     </div>
   );
 };

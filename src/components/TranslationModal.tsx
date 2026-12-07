@@ -7,6 +7,7 @@ import { X, Globe, Save, Trash2, Eye, Edit3, CheckCircle, AlertCircle, Columns }
 import { MathMarkdown } from './MathMarkdown';
 import { useAuth } from '../context/useAuth';
 import { useI18n, Language } from '../context/useI18n';
+import { ModalOverlay } from './Portal';
 
 type TranslationEntry = Record<string, string | undefined>;
 
@@ -202,8 +203,13 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="tyyoj-glass-modal rounded-2xl w-full max-w-5xl max-w-[calc(100vw-2rem)] max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+    <ModalOverlay
+      isOpen={true}
+      onClose={onClose}
+      containerClassName="max-w-5xl"
+      backdropClass="bg-black/60 backdrop-blur-xs"
+    >
+      <div className="tyyoj-glass-modal rounded-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Modal Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03]">
           <div className="flex items-center gap-3">
@@ -524,6 +530,6 @@ const TranslationModalInner: React.FC<TranslationModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

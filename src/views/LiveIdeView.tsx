@@ -41,6 +41,7 @@ import {
 } from '../components/IdeCloudDrawer';
 import { IdeTestRunnerPanel } from '../components/IdeTestRunnerPanel';
 import { ModalShell } from '../components/ModalShell';
+import { FloatingPopover } from '../components/Portal';
 import { LIVEIDE_HANDOFF_STORAGE_KEY } from '../components/MathMarkdown';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
@@ -380,21 +381,6 @@ export const LiveIdeView: React.FC = () => {
       // ignore storage quota errors
     }
   }, [tabs, activeTabId, testcases, activeTestId, settings]);
-
-  // Close popovers on outside pointer click
-  useEffect(() => {
-    const onDown = (ev: MouseEvent) => {
-      const target = ev.target as Node;
-      if (templatesRef.current && !templatesRef.current.contains(target)) {
-        setTemplatesOpen(false);
-      }
-      if (settingsRef.current && !settingsRef.current.contains(target)) {
-        setSettingsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, []);
 
   // Resizable split drag listener
   useEffect(() => {
@@ -1070,8 +1056,14 @@ export const LiveIdeView: React.FC = () => {
               <span className="hidden sm:inline">{t('ide.templates')}</span>
               <ChevronDown className="w-3 h-3 opacity-70" />
             </button>
-            {templatesOpen && (
-              <div className="absolute left-0 mt-1.5 w-60 rounded-xl tyyoj-glass-modal p-1.5 z-50 space-y-0.5">
+            <FloatingPopover
+              isOpen={templatesOpen}
+              anchorRef={templatesRef}
+              onClose={() => setTemplatesOpen(false)}
+              align="left"
+              dataMenuAttr="data-ide-templates-menu"
+              className="w-60 rounded-xl tyyoj-glass-modal p-1.5 space-y-0.5"
+            >
                 {QUICK_TEMPLATES.map((tpl) => (
                   <button
                     key={tpl.id}
@@ -1091,8 +1083,7 @@ export const LiveIdeView: React.FC = () => {
                     <span className="font-mono text-[10px] opacity-60">{tpl.language}</span>
                   </button>
                 ))}
-              </div>
-            )}
+            </FloatingPopover>
           </div>
 
           <input
@@ -1211,8 +1202,14 @@ export const LiveIdeView: React.FC = () => {
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">{t('ide.editor_settings')}</span>
             </button>
-            {settingsOpen && (
-              <div className="absolute right-0 mt-1.5 w-72 rounded-xl tyyoj-glass-modal p-4 z-50 space-y-3 text-xs">
+            <FloatingPopover
+              isOpen={settingsOpen}
+              anchorRef={settingsRef}
+              onClose={() => setSettingsOpen(false)}
+              align="right"
+              dataMenuAttr="data-ide-settings-popover"
+              className="w-72 rounded-xl tyyoj-glass-modal p-4 space-y-3 text-xs"
+            >
                 <div>
                   <div className="flex justify-between font-semibold mb-1">
                     <span>{t('ide.font_size')}</span>
@@ -1299,8 +1296,7 @@ export const LiveIdeView: React.FC = () => {
                     />
                   </div>
                 </div>
-              </div>
-            )}
+            </FloatingPopover>
           </div>
 
           <button
@@ -1406,8 +1402,8 @@ export const LiveIdeView: React.FC = () => {
         >
           {/* Editor Pane (Left or Top) */}
         <section
-          className="tyyoj-glass rounded-2xl overflow-hidden flex flex-col min-w-0 min-h-[360px] lg:min-h-0"
-          style={{ flexBasis: `${settings.splitPct}%`, flexGrow: 0, flexShrink: 0 }}
+          className="tyyoj-glass rounded-2xl overflow-hidden flex flex-col min-w-0 min-h-[360px] lg:min-h-0 lg:basis-[var(--ide-split)] lg:grow-0 lg:shrink-0"
+          style={{ ['--ide-split' as string]: `${settings.splitPct}%` }}
         >
           {/* Multi-Tab Scratchpad Bar */}
           <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-900/[0.03] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10 shrink-0">

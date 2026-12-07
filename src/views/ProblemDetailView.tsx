@@ -44,6 +44,7 @@ import {
   InlineSubmissionStatusCard,
 } from '../components/InlineSubmissionStatusCard';
 import { TranslationModal } from '../components/TranslationModal';
+import { Portal } from '../components/Portal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { ApiErrorAlert } from '../components/ApiErrorAlert';
 import { useAuth } from '../context/useAuth';
@@ -252,6 +253,17 @@ export const ProblemDetailView: React.FC = () => {
       window.removeEventListener('mouseup', onUp);
     };
   }, [draggingSplit]);
+
+  useEffect(() => {
+    if (!splitWorkspace) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        setSplitWorkspace(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [splitWorkspace]);
 
   const fetchProblem = useCallback(
     async (targetLang: Language) => {
@@ -1201,7 +1213,7 @@ export const ProblemDetailView: React.FC = () => {
 
   const editorAndSubmitPanel = (
     <div className="min-w-0 w-full space-y-5">
-      <div className="rounded-2xl tyyoj-glass p-4 sm:p-5 space-y-4 min-w-0 overflow-hidden">
+      <div className="rounded-2xl tyyoj-glass p-4 sm:p-5 space-y-4 min-w-0 overflow-x-clip">
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 min-w-0">
             <Send className="w-4 h-4 text-pink-500 dark:text-pink-400 shrink-0" />
@@ -1510,38 +1522,71 @@ export const ProblemDetailView: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Content: Standard 12-Col OR Resizable Split-Pane Workspace */}
-      {splitWorkspace ? (
-        <div
-          ref={splitContainerRef}
-          className="flex flex-col lg:flex-row gap-4 lg:gap-0 items-stretch min-h-[75vh]"
-        >
+      {/* Main Content: Standard 12-Col + Optional Portaled Full-Viewport Split Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        <div className="lg:col-span-8 min-w-0">{statementSections}</div>
+        <div className="lg:col-span-4 min-w-0 lg:sticky lg:top-16">{editorAndSubmitPanel}</div>
+      </div>
+
+      {splitWorkspace && (
+        <Portal>
           <div
-            className="min-w-0 lg:pr-3 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto"
-            style={{ flexBasis: `${splitPct}%` }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${problem.code} — ${t('problem.code_here')}`}
+            className="fixed inset-0 z-[60] flex p-2 sm:p-4"
           >
-            {statementSections}
+            <div
+              aria-hidden="true"
+              onMouseDown={() => setSplitWorkspace(false)}
+              className="absolute inset-0 z-0 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm"
+            />
+            <div className="relative z-10 w-full h-full flex flex-col rounded-2xl tyyoj-glass-modal overflow-hidden shadow-2xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Columns2 className="w-4 h-4 text-pink-500 shrink-0" />
+                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-pink-500/12 text-pink-700 dark:text-pink-300 shrink-0">
+                    {problem.code}
+                  </span>
+                  <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                    {problem.name}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSplitWorkspace(false)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-500/12 text-pink-700 dark:text-pink-300 border border-pink-500/25 hover:bg-pink-500/20 transition cursor-pointer shrink-0"
+                >
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span>{t('problem.exit_split')}</span>
+                </button>
+              </div>
+
+              <div
+                ref={splitContainerRef}
+                className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 lg:gap-0 p-3 sm:p-4 overflow-hidden"
+              >
+                <div
+                  className="min-w-0 min-h-0 flex-1 lg:flex-none lg:basis-[var(--prob-split)] lg:grow-0 lg:shrink-0 overflow-y-auto lg:pr-3"
+                  style={{ ['--prob-split' as string]: `${splitPct}%` }}
+                >
+                  {statementSections}
+                </div>
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  onMouseDown={() => setDraggingSplit(true)}
+                  className="hidden lg:flex w-3 shrink-0 items-center justify-center cursor-col-resize group"
+                >
+                  <div className="w-1 h-24 rounded-full bg-slate-300 dark:bg-white/15 group-hover:bg-pink-400 transition" />
+                </div>
+                <div className="flex-1 min-w-0 min-h-0 overflow-y-auto lg:pl-3">
+                  {editorAndSubmitPanel}
+                </div>
+              </div>
+            </div>
           </div>
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            onMouseDown={() => setDraggingSplit(true)}
-            className="hidden lg:flex w-3 shrink-0 items-center justify-center cursor-col-resize group"
-          >
-            <div className="w-1 h-24 rounded-full bg-slate-300 dark:bg-white/15 group-hover:bg-pink-400 transition" />
-          </div>
-          <div
-            className="min-w-0 lg:pl-3"
-            style={{ flexBasis: `${100 - splitPct}%` }}
-          >
-            <div className="lg:sticky lg:top-20">{editorAndSubmitPanel}</div>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-          <div className="lg:col-span-8 min-w-0">{statementSections}</div>
-          <div className="lg:col-span-4 min-w-0 lg:sticky lg:top-20">{editorAndSubmitPanel}</div>
-        </div>
+        </Portal>
       )}
 
       {code && (

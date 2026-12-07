@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { ModalShell } from '../components/ModalShell';
+import { ToastPortal } from '../components/Portal';
 import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { UserAvatar } from '../components/UserAvatar';
@@ -1015,15 +1016,17 @@ export const ContestDetailView: React.FC = () => {
   return (
     <div className="space-y-6 py-8">
       {toastMsg && (
-        <div
-          className={`fixed bottom-4 right-4 z-50 px-4 py-3 rounded-xl border text-xs font-semibold shadow-lg ${
-            toastMsg.isError
-              ? 'bg-rose-950 border-rose-700 text-rose-100'
-              : 'bg-emerald-950 border-emerald-700 text-emerald-100'
-          }`}
-        >
-          {toastMsg.text}
-        </div>
+        <ToastPortal>
+          <div
+            className={`px-4 py-3 rounded-xl border text-xs font-semibold shadow-lg ${
+              toastMsg.isError
+                ? 'bg-rose-950 border-rose-700 text-rose-100'
+                : 'bg-emerald-950 border-emerald-700 text-emerald-100'
+            }`}
+          >
+            {toastMsg.text}
+          </div>
+        </ToastPortal>
       )}
 
       {/* Header Card */}

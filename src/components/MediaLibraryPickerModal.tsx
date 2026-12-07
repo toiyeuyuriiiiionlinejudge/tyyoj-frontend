@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { formatBytes } from '../utils/mediaHelpers';
+import { ModalOverlay } from './Portal';
 
 export interface MediaLibraryPickerItem {
   id: string;
@@ -88,16 +89,15 @@ export const MediaLibraryPickerModal: React.FC<MediaLibraryPickerModalProps> = (
     });
   }, [data, filter, search]);
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
-      onClick={onClose}
+    <ModalOverlay
+      isOpen={isOpen}
+      onClose={onClose}
+      containerClassName="max-w-3xl"
+      backdropClass="bg-slate-950/60 backdrop-blur-xs"
     >
       <div
-        className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl tyyoj-glass border border-slate-900/15 dark:border-white/15 shadow-2xl overflow-hidden bg-white dark:bg-zinc-900"
-        onClick={(e) => e.stopPropagation()}
+        className="w-full max-h-[85vh] flex flex-col rounded-2xl tyyoj-glass border border-slate-900/15 dark:border-white/15 shadow-2xl overflow-hidden bg-white dark:bg-zinc-900"
       >
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-slate-900/10 dark:border-white/10 flex items-center justify-between gap-3">
@@ -251,6 +251,6 @@ export const MediaLibraryPickerModal: React.FC<MediaLibraryPickerModalProps> = (
           )}
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

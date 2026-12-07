@@ -69,7 +69,7 @@ export const TwilightBackdrop: React.FC = () => {
       <div
         aria-hidden="true"
         data-custom-backdrop="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden select-none"
       >
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-[filter,transform] duration-200"
@@ -96,7 +96,7 @@ export const TwilightBackdrop: React.FC = () => {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden select-none"
     >
       {/* Base Atmospheric Canvas */}
       <div className="absolute inset-0 bg-gradient-to-br from-[#f1f5f9] via-[#fdf2f8] to-[#eef2ff] dark:from-[#070b14] dark:via-[#0f172a] dark:to-[#171226] transition-colors duration-300" />

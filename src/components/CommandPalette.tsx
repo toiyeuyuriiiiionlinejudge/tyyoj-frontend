@@ -29,6 +29,7 @@ import { useI18n } from '../context/useI18n';
 import { DifficultyRatingBadge } from './DifficultyRatingBadge';
 import { useDebounce } from '../hooks/useDebounce';
 import { canAccessAdminPanel } from '../utils/permissions';
+import { ModalOverlay } from './Portal';
 
 interface PaletteAction {
   id: string;
@@ -82,9 +83,6 @@ export const CommandPalette: React.FC = () => {
           }
           return false;
         });
-      } else if (e.key === 'Escape' && open) {
-        e.preventDefault();
-        setOpen(false);
       }
     };
     const onCustomOpen = () => openPalette();
@@ -95,7 +93,7 @@ export const CommandPalette: React.FC = () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onCustomOpen);
     };
-  }, [open]);
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -184,19 +182,15 @@ export const CommandPalette: React.FC = () => {
     navigate(action.path);
   };
 
-  if (!open) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('palette.title')}
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) setOpen(false);
-      }}
+    <ModalOverlay
+      isOpen={open}
+      onClose={() => setOpen(false)}
+      ariaLabel={t('palette.title')}
+      alignTop
+      containerClassName="max-w-xl"
     >
-      <div className="w-full max-w-xl rounded-2xl tyyoj-glass-modal overflow-hidden">
+      <div className="w-full rounded-2xl tyyoj-glass-modal overflow-hidden">
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-900/10 dark:border-white/10">
           <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 shrink-0" />
           <input
@@ -280,6 +274,6 @@ export const CommandPalette: React.FC = () => {
           <span className="font-mono">Esc</span>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

@@ -36,6 +36,7 @@ import { UserAvatar } from './UserAvatar';
 import { getAccountRatingStyle } from './DifficultyRatingBadge';
 import { OPEN_COMMAND_PALETTE_EVENT } from './CommandPalette';
 import { canAccessAdminPanel, isGlobalAdmin } from '../utils/permissions';
+import { FloatingPopover, Portal } from './Portal';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
@@ -73,15 +74,6 @@ export const Navbar: React.FC = () => {
   ];
 
   useEffect(() => {
-    const onPointerDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (communityRef.current && !communityRef.current.contains(target)) {
-        setCommunityOpen(false);
-      }
-      if (avatarRef.current && !avatarRef.current.contains(target)) {
-        setAvatarOpen(false);
-      }
-    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setCommunityOpen(false);
@@ -89,11 +81,16 @@ export const Navbar: React.FC = () => {
         setMobileOpen(false);
       }
     };
-    document.addEventListener('mousedown', onPointerDown);
+    const onPopState = () => {
+      setCommunityOpen(false);
+      setAvatarOpen(false);
+      setMobileOpen(false);
+    };
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('popstate', onPopState);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('popstate', onPopState);
     };
   }, []);
 
@@ -150,7 +147,7 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full tyyoj-glass-header border-b transition-colors duration-200">
+    <header className="sticky top-0 z-40 w-full tyyoj-glass-header border-b transition-colors duration-200">
       <div className="max-w-[1360px] w-full mx-auto px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 h-14">
         <Link to="/" onClick={closeAll} className="flex items-center gap-2 xl:gap-2.5 group shrink-0">
           <img
@@ -194,32 +191,34 @@ export const Navbar: React.FC = () => {
               />
             </button>
 
-            {communityOpen && (
-              <div
-                data-community-menu="true"
-                className="absolute left-0 mt-2 w-52 rounded-xl tyyoj-glass-modal p-1.5 z-50"
-              >
-                {communityLinks.map((link) => {
-                  const Icon = link.icon;
-                  const active = location.pathname.startsWith(link.to);
-                  return (
-                    <Link
-                      key={link.to}
-                      to={link.to}
-                      onClick={closeAll}
-                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition ${
-                        active
-                          ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 font-semibold'
-                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{link.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
+            <FloatingPopover
+              isOpen={communityOpen}
+              anchorRef={communityRef}
+              onClose={() => setCommunityOpen(false)}
+              align="left"
+              dataMenuAttr="data-community-menu"
+              className="w-52 rounded-xl tyyoj-glass-modal p-1.5"
+            >
+              {communityLinks.map((link) => {
+                const Icon = link.icon;
+                const active = location.pathname.startsWith(link.to);
+                return (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    onClick={closeAll}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+                      active
+                        ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 font-semibold'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{link.label}</span>
+                  </Link>
+                );
+              })}
+            </FloatingPopover>
           </div>
 
           {renderDesktopLink({ to: '/liveide', label: t('nav.liveide'), icon: Terminal })}
@@ -266,11 +265,14 @@ export const Navbar: React.FC = () => {
                 />
               </button>
 
-              {avatarOpen && (
-                <div
-                  data-avatar-menu="true"
-                  className="absolute right-0 mt-2 w-64 rounded-xl tyyoj-glass-modal p-1.5 z-50"
-                >
+              <FloatingPopover
+                isOpen={avatarOpen}
+                anchorRef={avatarRef}
+                onClose={() => setAvatarOpen(false)}
+                align="right"
+                dataMenuAttr="data-avatar-menu"
+                className="w-64 rounded-xl tyyoj-glass-modal p-1.5"
+              >
                   <div className="px-3 py-2 border-b border-slate-200/70 dark:border-white/10 mb-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
@@ -410,8 +412,7 @@ export const Navbar: React.FC = () => {
                     <LogOut className="w-4 h-4 shrink-0" />
                     <span>{t('nav.signout')}</span>
                   </button>
-                </div>
-              )}
+              </FloatingPopover>
             </div>
           ) : (
             <Link
@@ -437,31 +438,43 @@ export const Navbar: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile & Tablet Slide-Down Frosted Glass Drawer (< 1024px) */}
+      {/* Mobile & Tablet Slide-Down Frosted Glass Drawer (< 1024px, portaled above page content) */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-slate-900/10 dark:border-white/10 tyyoj-glass-modal px-4 py-3 space-y-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            {allMobileLinks.map((link) => {
-              const Icon = link.icon;
-              const active = location.pathname.startsWith(link.to);
-              return (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  onClick={closeAll}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
-                    active
-                      ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 border border-pink-500/25 font-semibold'
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{link.label}</span>
-                </Link>
-              );
-            })}
+        <Portal>
+          <div className="lg:hidden fixed inset-x-0 top-14 bottom-0 z-[60]">
+            <div
+              aria-hidden="true"
+              onMouseDown={() => setMobileOpen(false)}
+              className="absolute inset-0 z-0 bg-slate-950/50 dark:bg-black/65 backdrop-blur-xs"
+            />
+            <div
+              data-mobile-nav-drawer="true"
+              className="relative z-10 border-t border-slate-900/10 dark:border-white/10 tyyoj-glass-modal px-4 py-3 space-y-2 max-h-[calc(100dvh-3.5rem)] overflow-y-auto shadow-2xl"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {allMobileLinks.map((link) => {
+                  const Icon = link.icon;
+                  const active = location.pathname.startsWith(link.to);
+                  return (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      onClick={closeAll}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition ${
+                        active
+                          ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 border border-pink-500/25 font-semibold'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{link.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-        </div>
+        </Portal>
       )}
     </header>
   );

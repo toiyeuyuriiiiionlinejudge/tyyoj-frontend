@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { TranslationModal } from '../components/TranslationModal';
+import { ModalOverlay } from '../components/Portal';
 import { useSocketRoom } from '../utils/realtime';
 import { canManageContestsSitewide, canRateContestsSitewide } from '../utils/permissions';
 
@@ -531,9 +532,13 @@ export const ContestsView: React.FC = () => {
       )}
 
       {/* Quick Scoreboard Modal */}
-      {selectedContest && scoreboardData && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="tyyoj-glass-modal rounded-2xl w-full max-w-4xl max-w-[calc(100vw-2rem)] max-h-[90vh] flex flex-col overflow-hidden">
+      <ModalOverlay
+        isOpen={Boolean(selectedContest && scoreboardData)}
+        onClose={() => setSelectedContest(null)}
+        containerClassName="max-w-4xl"
+      >
+        {selectedContest && scoreboardData && (
+          <div className="tyyoj-glass-modal rounded-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/10 dark:border-white/10">
               <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Trophy className="w-5 h-5 text-amber-500" />
@@ -620,13 +625,16 @@ export const ContestsView: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalOverlay>
 
       {/* Registration Modal */}
-      {registeringKey && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="tyyoj-glass-modal rounded-2xl w-full max-w-md max-w-[calc(100vw-2rem)] overflow-hidden">
+      <ModalOverlay
+        isOpen={Boolean(registeringKey)}
+        onClose={() => setRegisteringKey(null)}
+        containerClassName="max-w-md"
+      >
+          <div className="tyyoj-glass-modal rounded-2xl w-full overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/10 dark:border-white/10">
               <h3 className="font-bold text-slate-900 dark:text-white">{registeringKey}</h3>
               <button
@@ -675,8 +683,7 @@ export const ContestsView: React.FC = () => {
               </button>
             </form>
           </div>
-        </div>
-      )}
+      </ModalOverlay>
 
       {translatingKey && (
         <TranslationModal

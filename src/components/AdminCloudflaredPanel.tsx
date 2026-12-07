@@ -32,6 +32,7 @@ import { useI18n } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { parseApiError, type ParsedApiError } from '../utils/apiError';
 import { ApiErrorAlert } from './ApiErrorAlert';
+import { ModalOverlay } from './Portal';
 
 export interface CloudflaredIngressRule {
   hostname: string;
@@ -1162,9 +1163,13 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
       </form>
 
       {/* Preview config.yml Modal */}
-      {showPreviewModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl tyyoj-glass shadow-2xl overflow-hidden">
+      <ModalOverlay
+        isOpen={showPreviewModal}
+        onClose={() => setShowPreviewModal(false)}
+        containerClassName="max-w-2xl"
+        backdropClass="bg-black/70 backdrop-blur-xs"
+      >
+          <div className="w-full max-h-[85vh] flex flex-col rounded-2xl tyyoj-glass-modal shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-900/10 dark:border-white/10">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 {t('cf.preview_yml')} (/var/cloudflared/config.yml)
@@ -1191,8 +1196,7 @@ export const AdminCloudflaredPanel: React.FC<AdminCloudflaredPanelProps> = ({
               {form.config_yml_preview}
             </pre>
           </div>
-        </div>
-      )}
+      </ModalOverlay>
     </div>
   );
 };

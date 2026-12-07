@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { ModalShell } from '../components/ModalShell';
+import { ToastPortal } from '../components/Portal';
 import { TranslationModal } from '../components/TranslationModal';
 import { VerdictBadge } from '../components/VerdictBadge';
 import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
@@ -1050,18 +1051,20 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
   return (
     <ProtectedRoute requireAdminAccess>
       <div className="space-y-6 py-4">
-        {/* Toast */}
+        {/* Toast (portaled at top z-[70] alert layer) */}
         {toastMsg && (
-          <div
-            className={`fixed bottom-6 right-4 left-4 sm:left-auto sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold transition-all ${
-              toastMsg.isError
-                ? 'bg-rose-600 text-white border-rose-500'
-                : 'bg-emerald-600 text-white border-emerald-500'
-            }`}
-          >
-            {toastMsg.isError ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <CheckCircle className="w-4 h-4 shrink-0" />}
-            <span>{toastMsg.text}</span>
-          </div>
+          <ToastPortal>
+            <div
+              className={`flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold transition-all ${
+                toastMsg.isError
+                  ? 'bg-rose-600 text-white border-rose-500'
+                  : 'bg-emerald-600 text-white border-emerald-500'
+              }`}
+            >
+              {toastMsg.isError ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <CheckCircle className="w-4 h-4 shrink-0" />}
+              <span>{toastMsg.text}</span>
+            </div>
+          </ToastPortal>
         )}
 
         {/* Header */}
@@ -1085,7 +1088,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           <aside
             data-admin-sidebar="true"
-            className={`w-full shrink-0 tyyoj-glass rounded-2xl p-2.5 lg:sticky lg:top-20 transition-all ${
+            className={`w-full shrink-0 tyyoj-glass rounded-2xl p-2.5 lg:sticky lg:top-16 lg:z-30 transition-all ${
               sidebarCollapsed ? 'lg:w-[74px]' : 'lg:w-64'
             }`}
           >

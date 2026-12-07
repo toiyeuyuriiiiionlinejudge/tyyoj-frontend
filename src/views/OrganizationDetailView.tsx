@@ -39,6 +39,7 @@ import { ProblemRatingSlider } from '../components/ProblemRatingSlider';
 import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
 import { getSubmissionPath } from '../utils/submissionUrl';
 import { ModalShell } from '../components/ModalShell';
+import { ToastPortal } from '../components/Portal';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
 import { formatDateTime } from '../utils/format';
@@ -530,15 +531,17 @@ export const OrganizationDetailView: React.FC = () => {
   return (
     <div className="space-y-6 py-8">
       {toast && (
-        <div
-          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-xs font-bold shadow-lg border ${
-            toast.err
-              ? 'bg-rose-600 text-white border-rose-500'
-              : 'bg-emerald-600 text-white border-emerald-500'
-          }`}
-        >
-          {toast.msg}
-        </div>
+        <ToastPortal>
+          <div
+            className={`px-4 py-3 rounded-xl text-xs font-bold shadow-lg border ${
+              toast.err
+                ? 'bg-rose-600 text-white border-rose-500'
+                : 'bg-emerald-600 text-white border-emerald-500'
+            }`}
+          >
+            {toast.msg}
+          </div>
+        </ToastPortal>
       )}
 
       {/* Top Header Bar */}

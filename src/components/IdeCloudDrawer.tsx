@@ -4,7 +4,7 @@
  * and authenticated sign-in prompt for guests.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Check,
@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../context/useI18n';
+import { Portal } from './Portal';
 
 export interface CloudQuota {
   used_files: number;
@@ -140,8 +141,30 @@ export const IdeCloudDrawer: React.FC<IdeCloudDrawerProps> = ({
     return Math.min(100, Math.round((quota.used_files / quota.max_files) * 100));
   }, [quota]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
-    <aside className="w-full lg:w-80 xl:w-[340px] shrink-0 tyyoj-glass rounded-2xl overflow-hidden flex flex-col max-h-[540px] lg:max-h-none lg:h-full min-h-0">
+    <Portal>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('ide.cloud_drawer_btn')}
+        className="fixed inset-0 z-[60] flex justify-start p-2 sm:p-4"
+      >
+        <div
+          aria-hidden="true"
+          onMouseDown={onClose}
+          className="absolute inset-0 z-0 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs"
+        />
+        <aside className="relative z-10 w-full max-w-[360px] h-full tyyoj-glass-modal rounded-2xl overflow-hidden flex flex-col min-h-0 shadow-2xl">
       {/* Drawer Header */}
       <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-900/[0.03] dark:bg-white/[0.03] border-b border-slate-900/10 dark:border-white/10 shrink-0">
         <div className="inline-flex items-center gap-2 min-w-0">
@@ -435,7 +458,9 @@ export const IdeCloudDrawer: React.FC<IdeCloudDrawerProps> = ({
           </div>
         </div>
       )}
-    </aside>
+        </aside>
+      </div>
+    </Portal>
   );
 };
 

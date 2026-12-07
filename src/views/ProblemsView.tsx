@@ -30,6 +30,7 @@ import { PaginationBar } from '../components/PaginationBar';
 import { useDebounce } from '../hooks/useDebounce';
 import { OPEN_COMMAND_PALETTE_EVENT } from '../components/CommandPalette';
 import { canCreateProblem } from '../utils/permissions';
+import { ModalOverlay } from '../components/Portal';
 
 const PROBLEMS_PAGE_SIZE = 30;
 
@@ -687,9 +688,12 @@ export const ProblemsView: React.FC = () => {
       />
 
       {/* Quick Create Problem Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="tyyoj-glass-modal rounded-2xl w-full max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto">
+      <ModalOverlay
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        containerClassName="max-w-lg"
+      >
+          <div className="tyyoj-glass-modal rounded-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/10 dark:border-white/10">
               <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Plus className="w-5 h-5 text-pink-500" />
@@ -776,8 +780,7 @@ export const ProblemsView: React.FC = () => {
               </button>
             </form>
           </div>
-        </div>
-      )}
+      </ModalOverlay>
     </div>
   );
 };
