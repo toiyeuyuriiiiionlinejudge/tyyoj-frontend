@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import { useI18n } from '../context/useI18n';
 
 /**
  * Display variant controlling badge geometry and human-readable suffix labels.
@@ -14,6 +15,14 @@ export interface VerdictBadgeProps {
   verdict: string;
   /** Visual presentation preset matching the host view density. */
   variant?: VerdictBadgeVariant;
+  /** Submission grading phase (`"pretest"` or `"full"`). */
+  gradingPhase?: string | null;
+  /** Whether all pretest cases passed (`true`/`false`/`null`). */
+  pretestPassed?: boolean | null;
+  /** Whether pretests contribute to points (`false` surfaces an unobtrusive pill in `pill` mode). */
+  includePretestPoints?: boolean | null;
+  /** Whether to show the `Không tính điểm` pill alongside final verdict when pretests are excluded. */
+  showPretestScorePolicy?: boolean;
 }
 
 const PILL_LABELS: Record<string, string> = {
@@ -28,7 +37,20 @@ const PILL_LABELS: Record<string, string> = {
   OLE: 'OLE (Output Limit Exceeded)',
 };
 
-function getColorClasses(verdict: string, variant: VerdictBadgeVariant): string {
+function getColorClasses(
+  verdict: string,
+  variant: VerdictBadgeVariant,
+  isPretestPhase: boolean,
+  pretestPassed?: boolean | null,
+): string {
+  if (isPretestPhase) {
+    if (verdict === 'AC' || verdict === 'OK' || pretestPassed === true) {
+      return 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border-cyan-500/30';
+    }
+    if (verdict === 'QU' || verdict === '?') {
+      return `bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/25${verdict === 'QU' ? ' animate-pulse' : ''}`;
+    }
+  }
   switch (verdict) {
     case 'OK':
     case 'AC':
@@ -61,8 +83,17 @@ function getColorClasses(verdict: string, variant: VerdictBadgeVariant): string 
 /**
  * Renders a consistent theme-aware status badge for judge and Live IDE verdicts.
  */
-export const VerdictBadge: React.FC<VerdictBadgeProps> = ({ verdict, variant = 'table' }) => {
-  const color = getColorClasses(verdict, variant);
+export const VerdictBadge: React.FC<VerdictBadgeProps> = ({
+  verdict,
+  variant = 'table',
+  gradingPhase,
+  pretestPassed,
+  includePretestPoints,
+  showPretestScorePolicy = false,
+}) => {
+  const { t } = useI18n();
+  const isPretestPhase = gradingPhase === 'pretest';
+  const color = getColorClasses(verdict, variant, isPretestPhase, pretestPassed);
   const shape =
     variant === 'pill'
       ? 'px-2.5 py-1 rounded-full text-xs font-bold border'
@@ -72,6 +103,28 @@ export const VerdictBadge: React.FC<VerdictBadgeProps> = ({ verdict, variant = '
       ? 'px-2 py-0.5 rounded text-[11px] font-bold border'
       : 'px-2 py-0.5 rounded text-xs font-bold border font-mono';
 
-  const label = variant === 'pill' ? (PILL_LABELS[verdict] ?? verdict) : verdict;
-  return <span className={`${shape} ${color}`}>{label}</span>;
+  let label = variant === 'pill' ? (PILL_LABELS[verdict] ?? verdict) : verdict;
+  if (isPretestPhase && verdict !== '?') {
+    if (verdict === 'AC' || verdict === 'OK' || pretestPassed === true) {
+      label = t('verdict.pretest_passed');
+    } else if (verdict !== 'QU') {
+      label = `${t('verdict.pretest_prefix')} ${verdict}`;
+    }
+  }
+
+  const showExcludedPill =
+    showPretestScorePolicy && !isPretestPhase && includePretestPoints === false;
+
+  if (!showExcludedPill) {
+    return <span className={`inline-flex items-center ${shape} ${color}`}>{label}</span>;
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span className={`inline-flex items-center ${shape} ${color}`}>{label}</span>
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border border-slate-400/35 bg-slate-500/10 text-slate-600 dark:text-slate-300">
+        {t('verdict.pretest_not_counted')}
+      </span>
+    </span>
+  );
 };

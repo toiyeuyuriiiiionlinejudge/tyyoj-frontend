@@ -87,6 +87,9 @@ interface OrgSubmissionRow {
   problem: string;
   language: string;
   verdict: string;
+  grading_phase?: string | null;
+  pretest_passed?: boolean | null;
+  include_pretest_points?: boolean | null;
   points: number;
 }
 
@@ -1147,7 +1150,13 @@ export const OrganizationDetailView: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 font-mono">{s.language}</td>
                     <td className="py-3 px-4">
-                      <VerdictBadge verdict={s.verdict} variant="table" />
+                      <VerdictBadge
+                        verdict={s.verdict}
+                        gradingPhase={s.grading_phase}
+                        pretestPassed={s.pretest_passed}
+                        includePretestPoints={s.include_pretest_points}
+                        variant="table"
+                      />
                     </td>
                     <td className="py-3 px-4 font-mono tabular-nums-meta">{s.points}</td>
                   </tr>

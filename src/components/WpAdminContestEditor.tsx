@@ -154,7 +154,10 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
   const [pointsPrecision, setPointsPrecision] = useState<number>(3);
   const [isFrozen, setIsFrozen] = useState(false);
   const [frozenLastMinutes, setFrozenLastMinutes] = useState<number>(0);
-  const [runPretestsOnly, setRunPretestsOnly] = useState(false);
+  const [enablePretests, setEnablePretests] = useState(false);
+  const [autoSystemTest, setAutoSystemTest] = useState(false);
+  const [systemTestPretestPassedOnly, setSystemTestPretestPassedOnly] = useState(true);
+  const [countPretestPoints, setCountPretestPoints] = useState(false);
   const [showResourceUsage, setShowResourceUsage] = useState(true);
   const [useClarifications, setUseClarifications] = useState(true);
   const [enableTeamFormation, setEnableTeamFormation] = useState(false);
@@ -299,7 +302,10 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             setPointsPrecision(Number(c.points_precision ?? 3));
             setIsFrozen(Boolean(c.is_frozen));
             setFrozenLastMinutes(Number(c.frozen_last_minutes ?? 0));
-            setRunPretestsOnly(Boolean(c.run_pretests_only));
+            setEnablePretests(Boolean(c.enable_pretests ?? c.run_pretests_only));
+            setAutoSystemTest(Boolean(c.auto_system_test ?? false));
+            setSystemTestPretestPassedOnly(Boolean(c.system_test_pretest_passed_only ?? true));
+            setCountPretestPoints(Boolean(c.count_pretest_points ?? false));
             setShowResourceUsage(c.show_resource_usage ?? true);
             setUseClarifications(c.use_clarifications ?? true);
             setEnableTeamFormation(Boolean(c.enable_team_formation));
@@ -517,7 +523,11 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
         is_frozen: isFrozen || frozenLastMinutes > 0,
         frozen_last_minutes: Number(frozenLastMinutes) || 0,
         points_precision: Number(pointsPrecision) || 3,
-        run_pretests_only: runPretestsOnly,
+        run_pretests_only: enablePretests,
+        enable_pretests: enablePretests,
+        auto_system_test: autoSystemTest,
+        system_test_pretest_passed_only: systemTestPretestPassedOnly,
+        count_pretest_points: countPretestPoints,
         show_resource_usage: showResourceUsage,
         use_clarifications: useClarifications,
         enable_team_formation: enableTeamFormation,
@@ -847,7 +857,6 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             { label: 'Is public (Listed)', val: isPublic, set: setIsPublic },
             { label: 'Is rated', val: isRated, set: setIsRated },
             { label: 'Pinned', val: pinned, set: setPinned },
-            { label: 'Run pretests only', val: runPretestsOnly, set: setRunPretestsOnly },
             { label: 'Show resource usage', val: showResourceUsage, set: setShowResourceUsage },
             { label: 'Use clarifications', val: useClarifications, set: setUseClarifications },
             { label: 'Enable team formation', val: enableTeamFormation, set: setEnableTeamFormation },
@@ -879,6 +888,68 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
               <span>{item.label}</span>
             </label>
           ))}
+        </div>
+
+        {/* Pretests & Post-Contest System Testing Configuration */}
+        <div
+          data-testid="contest-pretest-settings-card"
+          className="rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] p-4 space-y-3"
+        >
+          <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+            {t('admin.contest_pretest_sec')}
+          </h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {[
+              {
+                key: 'enable_pretests',
+                label: t('admin.contest_enable_pretests'),
+                hint: t('admin.contest_enable_pretests_hint'),
+                val: enablePretests,
+                set: setEnablePretests,
+              },
+              {
+                key: 'auto_system_test',
+                label: t('admin.contest_auto_system_test'),
+                hint: t('admin.contest_auto_system_test_hint'),
+                val: autoSystemTest,
+                set: setAutoSystemTest,
+              },
+              {
+                key: 'system_test_pretest_passed_only',
+                label: t('admin.contest_system_test_passed_only'),
+                hint: t('admin.contest_system_test_passed_only_hint'),
+                val: systemTestPretestPassedOnly,
+                set: setSystemTestPretestPassedOnly,
+              },
+              {
+                key: 'count_pretest_points',
+                label: t('admin.contest_count_pretest_points'),
+                hint: t('admin.contest_count_pretest_points_hint'),
+                val: countPretestPoints,
+                set: setCountPretestPoints,
+              },
+            ].map((cfg) => (
+              <label
+                key={cfg.key}
+                className="flex items-start gap-2.5 p-3 rounded-xl border border-cyan-500/20 bg-white/70 dark:bg-slate-900/60 text-xs cursor-pointer hover:border-cyan-500/45 transition"
+              >
+                <input
+                  type="checkbox"
+                  checked={cfg.val}
+                  onChange={(e) => cfg.set(e.target.checked)}
+                  className="mt-0.5 rounded accent-cyan-600"
+                />
+                <span className="space-y-0.5">
+                  <span className="block font-semibold text-slate-900 dark:text-white">
+                    {cfg.label}
+                  </span>
+                  <span className="block text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
+                    {cfg.hint}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">

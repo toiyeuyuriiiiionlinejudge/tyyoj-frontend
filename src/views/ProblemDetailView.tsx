@@ -91,6 +91,9 @@ interface ProblemDetail {
     language: string;
     source_code: string;
     verdict: string;
+    grading_phase?: string | null;
+    pretest_passed?: boolean | null;
+    include_pretest_points?: boolean | null;
     submitted_at: string;
   } | null;
   pdf_url?: string;
@@ -457,6 +460,10 @@ export const ProblemDetailView: React.FC = () => {
           status: data.status,
           result: data.result,
           verdict: data.verdict,
+          grading_phase: data.grading_phase,
+          pretest_passed: data.pretest_passed,
+          include_pretest_points: data.include_pretest_points,
+          is_virtual: data.is_virtual,
           current_case: data.current_case,
           total_cases: data.total_cases,
           passed_cases: data.passed_cases,
@@ -482,6 +489,9 @@ export const ProblemDetailView: React.FC = () => {
                   language,
                   source_code: sourceCode,
                   verdict: String(data.verdict || 'QU'),
+                  grading_phase: data.grading_phase,
+                  pretest_passed: data.pretest_passed,
+                  include_pretest_points: data.include_pretest_points,
                   submitted_at: new Date().toISOString(),
                 },
               }

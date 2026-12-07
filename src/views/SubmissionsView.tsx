@@ -31,6 +31,10 @@ interface Submission {
   problem_code?: string;
   language: string;
   verdict: string;
+  grading_phase?: string | null;
+  pretest_passed?: boolean | null;
+  include_pretest_points?: boolean | null;
+  is_virtual?: boolean | null;
   points: number;
   max_points?: number;
   case_points?: number;
@@ -270,7 +274,14 @@ export const SubmissionsView: React.FC = () => {
                     </td>
                     <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">{sub.language}</td>
                     <td className="px-5 py-3.5 whitespace-nowrap">
-                      <VerdictBadge verdict={sub.verdict} variant="table" />
+                      <VerdictBadge
+                        verdict={sub.verdict}
+                        gradingPhase={sub.grading_phase}
+                        pretestPassed={sub.pretest_passed}
+                        includePretestPoints={sub.include_pretest_points}
+                        showPretestScorePolicy
+                        variant="table"
+                      />
                     </td>
                     <td className="px-5 py-3.5 text-center font-bold text-slate-900 dark:text-white whitespace-nowrap">
                       {sub.max_points && sub.max_points > 0

@@ -32,6 +32,10 @@ export interface LiveSubmissionProgress {
   problem_code?: string | null;
   status: SubmissionLifecycleStatus;
   result: string | null;
+  grading_phase?: string | null;
+  pretest_passed?: boolean | null;
+  include_pretest_points?: boolean | null;
+  is_virtual?: boolean | null;
   current_case: number;
   total_cases: number;
   passed_cases: number;
@@ -49,6 +53,10 @@ export interface InlineSubmissionInitialSeed {
   status?: string | null;
   result?: string | null;
   verdict?: string | null;
+  grading_phase?: string | null;
+  pretest_passed?: boolean | null;
+  include_pretest_points?: boolean | null;
+  is_virtual?: boolean | null;
   current_case?: number | null;
   total_cases?: number | null;
   passed_cases?: number | null;
@@ -121,6 +129,10 @@ function createInitialProgress(
     problem_code: problemCode ?? seed?.problem_code ?? null,
     status,
     result: status === 'done' ? normalizeResult(seed?.result, seed?.verdict) : null,
+    grading_phase: seed?.grading_phase ?? 'full',
+    pretest_passed: seed?.pretest_passed ?? null,
+    include_pretest_points: seed?.include_pretest_points ?? true,
+    is_virtual: seed?.is_virtual ?? false,
     current_case: Math.max(0, Math.round(normalizeNumber(seed?.current_case, 0))),
     total_cases: Math.max(0, Math.round(normalizeNumber(seed?.total_cases, 0))),
     passed_cases: Math.max(0, Math.round(normalizeNumber(seed?.passed_cases, 0))),
@@ -168,12 +180,33 @@ function mergeMonotonicProgress(
   const prevRank = STAGE_RANK[prev.status];
   const nextRank = STAGE_RANK[nextStatus];
 
+  const nextPhase =
+    typeof rawPayload.grading_phase === 'string' && rawPayload.grading_phase
+      ? rawPayload.grading_phase
+      : prev.grading_phase ?? 'full';
+  const nextPretestPassed =
+    rawPayload.pretest_passed !== undefined
+      ? (rawPayload.pretest_passed as boolean | null)
+      : prev.pretest_passed ?? null;
+  const nextIncludePretestPoints =
+    typeof rawPayload.include_pretest_points === 'boolean'
+      ? rawPayload.include_pretest_points
+      : prev.include_pretest_points ?? true;
+  const nextIsVirtual =
+    typeof rawPayload.is_virtual === 'boolean'
+      ? rawPayload.is_virtual
+      : prev.is_virtual ?? false;
+
   if (nextRank < prevRank) {
     return {
       ...prev,
       public_id: incomingPubId,
       short_id: incomingShortId,
       problem_code: incomingProbCode,
+      grading_phase: nextPhase,
+      pretest_passed: nextPretestPassed,
+      include_pretest_points: nextIncludePretestPoints,
+      is_virtual: nextIsVirtual,
     };
   }
 
@@ -210,6 +243,10 @@ function mergeMonotonicProgress(
       problem_code: incomingProbCode,
       status: 'done',
       result: normalizeResult(rawPayload.result, rawPayload.verdict),
+      grading_phase: nextPhase,
+      pretest_passed: nextPretestPassed,
+      include_pretest_points: nextIncludePretestPoints,
+      is_virtual: nextIsVirtual,
       current_case: finalCurrent,
       total_cases: nextTotalCases,
       passed_cases: Math.max(
@@ -242,6 +279,10 @@ function mergeMonotonicProgress(
       public_id: incomingPubId,
       short_id: incomingShortId,
       problem_code: incomingProbCode,
+      grading_phase: nextPhase,
+      pretest_passed: nextPretestPassed,
+      include_pretest_points: nextIncludePretestPoints,
+      is_virtual: nextIsVirtual,
       status: 'judging',
       current_case: Math.max(prev.current_case, incomingCase),
       total_cases: nextTotalCases,
@@ -258,6 +299,10 @@ function mergeMonotonicProgress(
     public_id: incomingPubId,
     short_id: incomingShortId,
     problem_code: incomingProbCode,
+    grading_phase: nextPhase,
+    pretest_passed: nextPretestPassed,
+    include_pretest_points: nextIncludePretestPoints,
+    is_virtual: nextIsVirtual,
     status: nextStatus,
     result: null,
     current_case: Math.max(prev.current_case, incomingCase),
@@ -385,12 +430,13 @@ export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProp
     if (
       progress.status === 'done' &&
       progress.result === 'AC' &&
+      progress.grading_phase !== 'pretest' &&
       acceptedFiredForRef.current !== submissionId
     ) {
       acceptedFiredForRef.current = submissionId;
       onFinalAccepted?.(submissionId);
     }
-  }, [progress.status, progress.result, submissionId, onFinalAccepted]);
+  }, [progress.status, progress.result, progress.grading_phase, submissionId, onFinalAccepted]);
 
   if (progress.status === 'queued') {
     return (
@@ -515,23 +561,34 @@ export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProp
 
   // Final completed card (`status === 'done'`)
   const verdictCode = progress.result || 'AC';
-  const isAccepted = verdictCode === 'AC';
+  const isPretestPhase = progress.grading_phase === 'pretest';
+  const isFullAccepted = verdictCode === 'AC' && !isPretestPhase;
+  const isPretestPassed = verdictCode === 'AC' && isPretestPhase;
   const isPartialOrCompile =
-    !isAccepted &&
+    !isFullAccepted &&
+    !isPretestPassed &&
     (verdictCode === 'CE' || (progress.points > 0 && progress.points < progress.max_points));
 
-  const cardToneClass = isAccepted
+  const cardToneClass = isFullAccepted
     ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-900 dark:text-emerald-100'
-    : isPartialOrCompile
-      ? 'border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-100'
-      : 'border-rose-500/35 bg-rose-500/10 text-rose-900 dark:text-rose-100';
+    : isPretestPassed
+      ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-900 dark:text-cyan-100'
+      : isPartialOrCompile
+        ? 'border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-100'
+        : 'border-rose-500/35 bg-rose-500/10 text-rose-900 dark:text-rose-100';
 
-  const ToneIcon = isAccepted ? CheckCircle2 : isPartialOrCompile ? AlertCircle : XCircle;
-  const iconToneClass = isAccepted
-    ? 'text-emerald-600 dark:text-emerald-400'
+  const ToneIcon = isFullAccepted || isPretestPassed
+    ? CheckCircle2
     : isPartialOrCompile
-      ? 'text-amber-600 dark:text-amber-400'
-      : 'text-rose-600 dark:text-rose-400';
+      ? AlertCircle
+      : XCircle;
+  const iconToneClass = isFullAccepted
+    ? 'text-emerald-600 dark:text-emerald-400'
+    : isPretestPassed
+      ? 'text-cyan-600 dark:text-cyan-400'
+      : isPartialOrCompile
+        ? 'text-amber-600 dark:text-amber-400'
+        : 'text-rose-600 dark:text-rose-400';
 
   const hasCompileError = verdictCode === 'CE' && progress.compile_error.trim().length > 0;
 
@@ -545,7 +602,14 @@ export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProp
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <ToneIcon className={`w-4 h-4 shrink-0 ${iconToneClass}`} />
-          <VerdictBadge verdict={verdictCode} variant="pill" />
+          <VerdictBadge
+            verdict={verdictCode}
+            gradingPhase={progress.grading_phase}
+            pretestPassed={progress.pretest_passed}
+            includePretestPoints={progress.include_pretest_points}
+            showPretestScorePolicy
+            variant="pill"
+          />
         </div>
         <div className="font-mono font-bold tabular-nums text-sm">
           {formatPoints(progress.points)} / {formatPoints(progress.max_points)}{' '}

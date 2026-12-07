@@ -39,6 +39,8 @@ interface Contest {
   format_name?: string;
   is_frozen: boolean;
   frozen_last_minutes?: number;
+  enable_pretests?: boolean;
+  system_test_status?: string;
   is_rated: boolean;
   is_public?: boolean;
   is_private: boolean;
@@ -319,6 +321,11 @@ export const ContestsView: React.FC = () => {
             {(c.is_frozen || isNowFrozen) && (
               <span className="px-2 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 font-semibold">
                 {t('contests.frozen_badge')}
+              </span>
+            )}
+            {c.enable_pretests && (
+              <span className="px-2 py-0.5 rounded bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border border-cyan-500/25 font-semibold">
+                {t('contests.pretest_badge')}
               </span>
             )}
             {c.pinned && (

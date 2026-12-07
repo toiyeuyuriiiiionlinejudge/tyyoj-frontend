@@ -136,6 +136,9 @@ interface AdminSubmissionItem {
   problem_code: string;
   language: string;
   verdict: string;
+  grading_phase?: string | null;
+  pretest_passed?: boolean | null;
+  include_pretest_points?: boolean | null;
   points: number;
   time_taken?: number | null;
   memory_taken?: number | null;
@@ -1708,7 +1711,13 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                       <td className="py-3 px-4 font-mono text-pink-600 dark:text-pink-400 whitespace-nowrap">{s.problem_code}</td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{s.language}</td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <VerdictBadge verdict={s.verdict} variant="rounded" />
+                        <VerdictBadge
+                          verdict={s.verdict}
+                          gradingPhase={s.grading_phase}
+                          pretestPassed={s.pretest_passed}
+                          includePretestPoints={s.include_pretest_points}
+                          variant="rounded"
+                        />
                       </td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{s.points}</td>
                       <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{(s.time_taken ?? 0).toFixed(2)}s | {s.memory_taken ?? 0}KB</td>

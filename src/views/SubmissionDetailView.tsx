@@ -52,6 +52,7 @@ interface SubmissionTestcaseItem {
   testcase_id?: number | null;
   case_number?: number;
   batch_id?: number;
+  is_pretest?: boolean;
   verdict: string;
   status?: string;
   points: number;
@@ -82,6 +83,10 @@ interface SubmissionDetailData {
   status: 'queued' | 'compiling' | 'judging' | 'done' | string;
   result: string | null;
   verdict: string;
+  grading_phase?: string | null;
+  pretest_passed?: boolean | null;
+  include_pretest_points?: boolean | null;
+  is_virtual?: boolean | null;
   current_case: number;
   total_cases: number;
   passed_cases: number;
@@ -492,9 +497,21 @@ const SubmissionDetailInner: React.FC<{ lookupKey: string; routeProblemCode: str
                 />
               </h1>
               {detail.status === 'done' ? (
-                <div className="inline-flex items-center gap-2">
+                <div className="inline-flex flex-wrap items-center gap-2">
                   <ToneIcon className={`w-5 h-5 ${toneClass}`} />
-                  <VerdictBadge verdict={displayVerdict} variant="pill" />
+                  <VerdictBadge
+                    verdict={displayVerdict}
+                    gradingPhase={detail.grading_phase}
+                    pretestPassed={detail.pretest_passed}
+                    includePretestPoints={detail.include_pretest_points}
+                    showPretestScorePolicy
+                    variant="pill"
+                  />
+                  {detail.is_virtual && (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold border border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300">
+                      {t('verdict.virtual_badge')}
+                    </span>
+                  )}
                 </div>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">
@@ -604,6 +621,17 @@ const SubmissionDetailInner: React.FC<{ lookupKey: string; routeProblemCode: str
             </span>
           )}
         </div>
+
+        {detail.grading_phase === 'pretest' && (
+          <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-xs font-medium text-cyan-800 dark:text-cyan-200">
+            {t('submission.phase_pretest_note')}
+          </div>
+        )}
+        {detail.grading_phase !== 'pretest' && detail.include_pretest_points === false && (
+          <div className="rounded-xl border border-slate-400/30 bg-slate-500/10 px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+            {t('submission.pretest_points_excluded_note')}
+          </div>
+        )}
 
         {detail.compile_error?.trim() && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2">
@@ -727,6 +755,11 @@ const SubmissionDetailInner: React.FC<{ lookupKey: string; routeProblemCode: str
                           {tc.batch_id && tc.batch_id > 0 ? (
                             <span className="ml-2 px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 text-[10px]">
                               B{tc.batch_id}
+                            </span>
+                          ) : null}
+                          {tc.is_pretest ? (
+                            <span className="ml-2 px-1.5 py-0.5 rounded bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border border-cyan-500/25 text-[10px] font-bold">
+                              {t('submission.col_pretest_tag')}
                             </span>
                           ) : null}
                         </td>

@@ -31,6 +31,8 @@ import {
   Ban,
   X,
   Plus,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { ModalShell } from '../components/ModalShell';
@@ -65,6 +67,7 @@ interface ContestProblemDetail {
   my_best_score: number;
   my_attempts: number;
   is_solved: boolean;
+  is_pretest_passed?: boolean;
 }
 
 interface ContestAnnouncementItem {
@@ -94,6 +97,15 @@ interface ContestDetailData {
   is_currently_frozen: boolean;
   frozen_last_minutes: number;
   points_precision: number;
+  enable_pretests?: boolean;
+  auto_system_test?: boolean;
+  system_test_pretest_passed_only?: boolean;
+  count_pretest_points?: boolean;
+  system_test_status?: 'idle' | 'pending' | 'running' | 'completed' | 'failed' | string;
+  system_test_started_at?: string | null;
+  system_test_finished_at?: string | null;
+  system_test_total?: number;
+  system_test_completed?: number;
   use_clarifications: boolean;
   allow_list_participants: boolean;
   scoreboard_visibility: string;
@@ -167,6 +179,8 @@ interface ScoreboardRow {
       time_minutes: number;
       frozen: boolean;
       verdict: string;
+      grading_phase?: string;
+      pretest_passed?: boolean | null;
     }
   >;
 }
@@ -203,6 +217,10 @@ interface ContestSubmissionItem {
   problem_code?: string;
   language: string;
   verdict: string;
+  grading_phase?: string | null;
+  pretest_passed?: boolean | null;
+  include_pretest_points?: boolean | null;
+  is_virtual?: boolean | null;
   points: number;
   max_points?: number;
   time_taken?: number | null;
@@ -374,6 +392,17 @@ export const ContestDetailView: React.FC = () => {
   const [clarAnswerPublic, setClarAnswerPublic] = useState(true);
   const [isTranslationModalOpen, setIsTranslationModalOpen] = useState(false);
 
+  // Post-contest Full System Testing state
+  const [sysTestModalOpen, setSysTestModalOpen] = useState(false);
+  const [sysTestPassedOnly, setSysTestPassedOnly] = useState(true);
+  const [sysTestSubmitting, setSysTestSubmitting] = useState(false);
+  const [sysTestLive, setSysTestLive] = useState<{
+    status: string;
+    total: number;
+    completed: number;
+    progress_percent: number;
+  } | null>(null);
+
   const notify = useCallback((text: string, isError = false) => {
     setToastMsg({ text, isError });
     if (toastTimerRef.current !== null) {
@@ -430,6 +459,19 @@ export const ContestDetailView: React.FC = () => {
       }
       setLoadError(null);
       setContest(json.data);
+      if (json.data) {
+        setSysTestPassedOnly(Boolean(json.data.system_test_pretest_passed_only ?? true));
+        const stStatus = String(json.data.system_test_status || 'idle');
+        const stTotal = Number(json.data.system_test_total ?? 0);
+        const stComp = Number(json.data.system_test_completed ?? 0);
+        const pct = stTotal > 0 ? Math.min(100, Math.round((stComp / stTotal) * 100)) : stStatus === 'completed' ? 100 : 0;
+        setSysTestLive({
+          status: stStatus,
+          total: stTotal,
+          completed: stComp,
+          progress_percent: pct,
+        });
+      }
     } catch {
       setLoadError(t('contest.load_network_err'));
     }
@@ -574,17 +616,59 @@ export const ContestDetailView: React.FC = () => {
     refetchIntervalInBackground: false,
   });
 
+  const loadSystemTestStatus = useCallback(async () => {
+    if (!key) return;
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    try {
+      const res = await fetch(`/api/v2/contest/${key}/system-test/status`, { headers });
+      if (!res.ok) return;
+      const json = await res.json();
+      const st = String(json?.system_test_status || json?.data?.system_test_status || 'idle');
+      const total = Number(json?.total ?? json?.data?.total ?? 0);
+      const completed = Number(json?.completed ?? json?.data?.completed ?? 0);
+      const pct = Number(json?.progress_percent ?? json?.data?.progress_percent ?? 0);
+      setSysTestLive({ status: st, total, completed, progress_percent: pct });
+      if (st !== 'running') {
+        void loadContest();
+        void loadScoreboard();
+      }
+    } catch {
+      // ignore transient status poll error
+    }
+  }, [key, token, loadContest, loadScoreboard]);
+
+  useEffect(() => {
+    if (sysTestLive?.status !== 'running') return;
+    const timer = window.setInterval(() => {
+      void loadSystemTestStatus();
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [sysTestLive?.status, loadSystemTestStatus]);
+
   useSocketRoom(
-    key ? `contest_${key}` : null,
+    key ? `contest:${key}` : null,
     token,
     {
       contest_update: () => {
-        loadContest();
-        loadClarifications();
-        if (activeTab === 'rankings') loadScoreboard();
+        void loadContest();
+        void loadClarifications();
+        if (activeTab === 'rankings') void loadScoreboard();
       },
       scoreboard_update: () => {
-        if (activeTab === 'rankings') loadScoreboard();
+        if (activeTab === 'rankings') void loadScoreboard();
+      },
+      system_test_update: (rawPayload: unknown) => {
+        const payload = (rawPayload && typeof rawPayload === 'object' ? rawPayload : {}) as Record<string, unknown>;
+        const st = String(payload?.system_test_status || payload?.status || 'running');
+        const total = Number(payload?.total ?? payload?.system_test_total ?? 0);
+        const completed = Number(payload?.completed ?? payload?.system_test_completed ?? 0);
+        const pct = Number(payload?.progress_percent ?? 0);
+        setSysTestLive({ status: st, total, completed, progress_percent: pct });
+        if (st !== 'running') {
+          void loadContest();
+          void loadScoreboard();
+        }
       },
     },
     [['contest-detail-sync', key, activeTab]]
@@ -776,6 +860,44 @@ export const ContestDetailView: React.FC = () => {
     } else {
       const d = await res.json();
       notify(d.error || t('contest.clar_answer_err'), true);
+    }
+  };
+
+  const handleRunSystemTest = async () => {
+    if (!key || !token) return;
+    setSysTestSubmitting(true);
+    try {
+      const res = await fetch(`/api/v2/contest/${key}/system-test`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ pretest_passed_only: sysTestPassedOnly }),
+      });
+      const d = await res.json();
+      if (res.ok) {
+        setSysTestModalOpen(false);
+        const queued = Number(d.queued_count ?? 0);
+        const nextStatus = String(d.system_test_status || (queued > 0 ? 'running' : 'completed'));
+        setSysTestLive({
+          status: nextStatus,
+          total: queued,
+          completed: nextStatus === 'completed' ? queued : 0,
+          progress_percent: nextStatus === 'completed' ? 100 : 0,
+        });
+        notify(t('contest.system_test_started_toast', { count: queued }));
+        void loadContest();
+        if (nextStatus === 'completed') {
+          void loadScoreboard();
+        }
+      } else {
+        notify(d.error || t('contest.system_test_err'), true);
+      }
+    } catch {
+      notify(t('contest.system_test_err'), true);
+    } finally {
+      setSysTestSubmitting(false);
     }
   };
 
@@ -1037,6 +1159,21 @@ export const ContestDetailView: React.FC = () => {
                 {t('contest.btn_rate')}
               </button>
             )}
+            {Boolean(token && user && contest.can_edit) && (
+              <button
+                data-testid="contest-run-system-test-btn"
+                onClick={() => setSysTestModalOpen(true)}
+                disabled={sysTestLive?.status === 'running'}
+                className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg border border-cyan-500/35 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 text-xs font-bold cursor-pointer hover:bg-cyan-500/20 disabled:opacity-50 transition"
+              >
+                {sysTestLive?.status === 'running' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5" />
+                )}
+                {t('contest.system_test_btn')}
+              </button>
+            )}
             {Boolean(token && user && canAccessAdminPanel(user) && contest.can_edit) && (
               <Link
                 to={`/admin?tab=contests&edit_contest=${contest.key}`}
@@ -1086,6 +1223,88 @@ export const ContestDetailView: React.FC = () => {
             <span>{t('contests.freeze_notice')}</span>
           </div>
         )}
+
+        {(() => {
+          const stStatus = sysTestLive?.status ?? contest.system_test_status ?? 'idle';
+          const stTotal = sysTestLive?.total ?? contest.system_test_total ?? 0;
+          const stCompleted = sysTestLive?.completed ?? contest.system_test_completed ?? 0;
+          const stPct =
+            stTotal > 0
+              ? Math.min(100, Math.round((stCompleted / stTotal) * 100))
+              : stStatus === 'completed'
+                ? 100
+                : 0;
+
+          if (stStatus === 'running') {
+            return (
+              <div
+                data-testid="contest-system-test-banner"
+                data-status="running"
+                className="px-4 py-3 rounded-xl bg-cyan-500/12 border border-cyan-500/30 text-xs text-cyan-800 dark:text-cyan-200 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 font-semibold">
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-cyan-500 shrink-0" />
+                    <span>
+                      {t('contest.system_test_running_banner', {
+                        completed: stCompleted,
+                        total: stTotal,
+                      })}
+                    </span>
+                  </div>
+                  <span className="font-mono font-bold tabular-nums-meta">{stPct}%</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-cyan-950/15 dark:bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-sky-500 transition-all duration-300"
+                    style={{ width: `${Math.max(stPct, 6)}%` }}
+                  />
+                </div>
+              </div>
+            );
+          }
+
+          if (stStatus === 'completed' && (contest.enable_pretests || stTotal > 0)) {
+            return (
+              <div
+                data-testid="contest-system-test-banner"
+                data-status="completed"
+                className="px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2 font-semibold"
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{t('contest.system_test_completed_banner', { total: stTotal })}</span>
+              </div>
+            );
+          }
+
+          if (stStatus === 'failed') {
+            return (
+              <div
+                data-testid="contest-system-test-banner"
+                data-status="failed"
+                className="px-4 py-2.5 rounded-xl bg-rose-500/12 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2 font-semibold"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{t('contest.system_test_failed_banner')}</span>
+              </div>
+            );
+          }
+
+          if (contest.enable_pretests) {
+            return (
+              <div
+                data-testid="contest-system-test-banner"
+                data-status={stStatus}
+                className="px-4 py-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-xs text-cyan-800 dark:text-cyan-200 flex items-center gap-2 font-medium"
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('contest.system_test_pending_banner')}</span>
+              </div>
+            );
+          }
+
+          return null;
+        })()}
       </div>
 
       {/* Sub-Tabs */}
@@ -1235,6 +1454,11 @@ export const ContestDetailView: React.FC = () => {
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-bold tabular-nums-meta">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               AC ({p.my_best_score})
+                            </span>
+                          ) : p.is_pretest_passed ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/12 border border-cyan-500/25 text-cyan-700 dark:text-cyan-300 font-bold tabular-nums-meta">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              {t('verdict.pretest_passed')} ({p.my_best_score})
                             </span>
                           ) : p.my_attempts > 0 ? (
                             <span className="px-2 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 font-mono tabular-nums-meta">
@@ -1513,20 +1737,32 @@ export const ContestDetailView: React.FC = () => {
                               </td>
                             );
                           }
+                          const isPretestPassCell =
+                            !cell.frozen &&
+                            !cell.solved &&
+                            cell.grading_phase === 'pretest' &&
+                            (Boolean(cell.pretest_passed) || cell.verdict === 'AC');
                           return (
                             <td key={p.code} className="py-3 px-3 text-center whitespace-nowrap">
                               <span
+                                title={isPretestPassCell ? t('verdict.pretest_passed') : undefined}
                                 className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
                                   cell.frozen
                                     ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
                                     : cell.solved
                                       ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                                      : cell.points > 0
-                                        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                                        : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                                      : isPretestPassCell
+                                        ? 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30'
+                                        : cell.points > 0
+                                          ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                                          : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
                                 }`}
                               >
-                                {cell.frozen ? '?' : cell.points}
+                                {cell.frozen
+                                  ? '?'
+                                  : isPretestPassCell
+                                    ? `${cell.points} · ${t('verdict.pretest_short')}`
+                                    : cell.points}
                               </span>
                             </td>
                           );
@@ -1687,7 +1923,21 @@ export const ContestDetailView: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">{s.language}</td>
                     <td className="py-3 px-4 text-center whitespace-nowrap">
-                      <VerdictBadge verdict={s.verdict} variant="table" />
+                      <div className="inline-flex items-center gap-1.5 justify-center">
+                        <VerdictBadge
+                          verdict={s.verdict}
+                          gradingPhase={s.grading_phase}
+                          pretestPassed={s.pretest_passed}
+                          includePretestPoints={s.include_pretest_points}
+                          showPretestScorePolicy
+                          variant="table"
+                        />
+                        {s.is_virtual && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                            {t('verdict.virtual_badge')}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-right font-bold whitespace-nowrap">
                       {s.max_points && s.max_points > 0
@@ -2154,6 +2404,66 @@ export const ContestDetailView: React.FC = () => {
           }}
         />
       )}
+
+      {/* Run Full System Test Confirmation Modal */}
+      <ModalShell
+        isOpen={sysTestModalOpen}
+        onClose={() => !sysTestSubmitting && setSysTestModalOpen(false)}
+        icon={<RefreshCw className="w-4 h-4 text-cyan-500" />}
+        title={t('contest.system_test_modal_title')}
+        maxWidthClass="max-w-md"
+      >
+        <div className="p-6 space-y-4 text-xs">
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+            {t('contest.system_test_modal_desc')}
+          </p>
+          <div className="space-y-2">
+            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] cursor-pointer">
+              <input
+                type="radio"
+                name="sys_test_scope"
+                checked={sysTestPassedOnly}
+                onChange={() => setSysTestPassedOnly(true)}
+                className="accent-cyan-600"
+              />
+              <span className="font-semibold text-slate-900 dark:text-white">
+                {t('contest.system_test_mode_passed_only')}
+              </span>
+            </label>
+            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-slate-900/[0.03] dark:bg-white/[0.03] cursor-pointer">
+              <input
+                type="radio"
+                name="sys_test_scope"
+                checked={!sysTestPassedOnly}
+                onChange={() => setSysTestPassedOnly(false)}
+                className="accent-cyan-600"
+              />
+              <span className="font-semibold text-slate-900 dark:text-white">
+                {t('contest.system_test_mode_all')}
+              </span>
+            </label>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={sysTestSubmitting}
+              onClick={() => setSysTestModalOpen(false)}
+              className="tyyoj-btn-secondary px-4 min-h-[38px] rounded-lg font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={sysTestSubmitting}
+              onClick={handleRunSystemTest}
+              className="inline-flex items-center gap-1.5 px-5 min-h-[38px] rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold cursor-pointer disabled:opacity-50 transition"
+            >
+              {sysTestSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{t('contest.system_test_btn')}</span>
+            </button>
+          </div>
+        </div>
+      </ModalShell>
     </div>
   );
 };

@@ -44,6 +44,9 @@ interface RecentSubmission {
   problem_code: string;
   problem_title: string;
   verdict: string;
+  grading_phase?: string | null;
+  pretest_passed?: boolean | null;
+  include_pretest_points?: boolean | null;
   score: number;
   time_ms: number;
   memory_kb: number;
@@ -646,7 +649,13 @@ export const ProfileView: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{sub.language}</td>
                     <td className="py-2.5 px-3">
-                      <VerdictBadge verdict={sub.verdict} variant="compact" />
+                      <VerdictBadge
+                        verdict={sub.verdict}
+                        gradingPhase={sub.grading_phase}
+                        pretestPassed={sub.pretest_passed}
+                        includePretestPoints={sub.include_pretest_points}
+                        variant="compact"
+                      />
                     </td>
                     <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100">
                       {sub.score}

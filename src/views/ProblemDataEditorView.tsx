@@ -574,6 +574,61 @@ export const ProblemDataEditorView: React.FC = () => {
     setRows((prev) => prev.map((r) => ({ ...r, _deleted: checked })));
   };
 
+  const [pretestSelectCount, setPretestSelectCount] = useState<string>('2');
+  const activeNormalRows = rows.filter((r) => !r._deleted && r.case_type === 'normal');
+  const activePretestCount = activeNormalRows.filter((r) => r.is_pretest).length;
+
+  const markFirstNPretests = () => {
+    const n = Math.max(0, Math.floor(Number(pretestSelectCount) || 0));
+    setRows((prev) => {
+      let seenNormal = 0;
+      const markedBatches = new Set<number>();
+      const next = prev.map((r) => {
+        if (r._deleted) return r;
+        if (r.case_type === 'normal') {
+          seenNormal += 1;
+          const isPt = seenNormal <= n;
+          if (isPt && r.batch_number > 0) markedBatches.add(r.batch_number);
+          return { ...r, is_pretest: isPt };
+        }
+        return r;
+      });
+      return next.map((r) =>
+        !r._deleted && r.case_type === 'batch_start' && r.batch_number > 0
+          ? { ...r, is_pretest: markedBatches.has(r.batch_number) }
+          : r,
+      );
+    });
+  };
+
+  const clearAllPretests = () => {
+    setRows((prev) => prev.map((r) => ({ ...r, is_pretest: false })));
+  };
+
+  const toggleRowPretest = (rowUid: string, checked: boolean) => {
+    setRows((prev) => {
+      const idx = prev.findIndex((r) => r._uid === rowUid);
+      if (idx < 0) return prev;
+      const target = prev[idx];
+      if (target.case_type !== 'batch_start') {
+        return prev.map((r) => (r._uid === rowUid ? { ...r, is_pretest: checked } : r));
+      }
+      // Propagate batch_start pretest toggle down through its matching batch_end block
+      const next = [...prev];
+      next[idx] = { ...target, is_pretest: checked };
+      let depth = 1;
+      for (let i = idx + 1; i < next.length && depth > 0; i++) {
+        if (next[i].case_type === 'batch_start') {
+          depth += 1;
+        } else if (next[i].case_type === 'batch_end') {
+          depth -= 1;
+        }
+        next[i] = { ...next[i], is_pretest: checked };
+      }
+      return next;
+    });
+  };
+
   const rowDepths = useMemo(() => {
     const out: number[] = [];
     let activeBatch = false;
@@ -1129,10 +1184,47 @@ export const ProblemDataEditorView: React.FC = () => {
 
         {/* Interactive Testcases Table */}
         <div className="rounded-2xl tyyoj-glass overflow-visible">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/10 dark:border-white/10">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-              {t('data.testcases_section')} ({rows.filter((r) => !r._deleted).length})
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-900/10 dark:border-white/10">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+                {t('data.testcases_section')} ({activeNormalRows.length})
+              </h2>
+              <span
+                data-testid="problem-pretest-counter"
+                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-cyan-500/30 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 tabular-nums-meta"
+              >
+                {t('data.pretest_counter', {
+                  pretest: activePretestCount,
+                  total: activeNormalRows.length,
+                })}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="number"
+                min={0}
+                max={Math.max(1, activeNormalRows.length)}
+                value={pretestSelectCount}
+                onChange={(e) => setPretestSelectCount(e.target.value)}
+                aria-label={t('data.pretest_first_n_placeholder')}
+                className="w-20 tyyoj-input h-[32px] text-xs font-mono"
+              />
+              <button
+                type="button"
+                onClick={markFirstNPretests}
+                className="px-2.5 py-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/12 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-xs font-semibold transition cursor-pointer"
+              >
+                {t('data.pretest_select_first_n')}
+              </button>
+              <button
+                type="button"
+                onClick={clearAllPretests}
+                disabled={activePretestCount === 0}
+                className="tyyoj-btn-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              >
+                {t('data.pretest_clear_all')}
+              </button>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -1293,10 +1385,9 @@ export const ProblemDataEditorView: React.FC = () => {
                             type="checkbox"
                             disabled={row.case_type === 'batch_end'}
                             checked={row.is_pretest}
-                            onChange={(e) =>
-                              updateRow(row._uid, { is_pretest: e.target.checked })
-                            }
-                            className="rounded border-slate-300 dark:border-slate-700 text-pink-600 focus:ring-pink-500"
+                            title={row.case_type === 'batch_start' ? t('data.pretest_toggle_batch') : undefined}
+                            onChange={(e) => toggleRowPretest(row._uid, e.target.checked)}
+                            className="rounded border-slate-300 dark:border-slate-700 text-cyan-600 focus:ring-cyan-500"
                           />
                         </td>
 
