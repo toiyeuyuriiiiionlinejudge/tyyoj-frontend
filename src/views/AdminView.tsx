@@ -39,6 +39,9 @@ import {
   FileWarning,
   PanelLeftClose,
   PanelLeftOpen,
+  Play,
+  ArrowRight,
+  AlertOctagon,
   type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
@@ -58,6 +61,7 @@ import { AdminUsersPanel } from '../components/AdminUsersPanel';
 const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { formatDateTime } from '../utils/format';
 import {
   canSeeAdminTab,
   getAccessibleAdminTabs,
@@ -144,6 +148,17 @@ interface AdminSubmissionItem {
   memory_taken?: number | null;
 }
 
+interface JudgeRuntimeInfo {
+  reachable: boolean;
+  exists: boolean;
+  container_name: string;
+  status?: string | null;
+  running?: boolean | null;
+  exit_code?: number | null;
+  oom_killed?: boolean;
+  health?: string | null;
+}
+
 interface AdminJudgeItem {
   id?: number;
   name: string;
@@ -155,6 +170,15 @@ interface AdminJudgeItem {
   description?: string;
   languages?: string[];
   key_prefix?: string;
+  auto_start?: boolean;
+  container_name?: string;
+  effective_container_name?: string;
+  auto_start_disabled_by_crash?: boolean;
+  last_auto_start_at?: string | null;
+  last_crash_at?: string | null;
+  last_crash_reason?: string;
+  last_crash_error_id?: string;
+  container_runtime?: JudgeRuntimeInfo;
 }
 
 const JUDGE_LANGUAGE_OPTIONS = ['CPP14', 'C11', 'PAS', 'PP', 'PY3', 'JAVA'] as const;
@@ -306,10 +330,16 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     grading_slots: 2,
     start_enabled: true,
     auto_start_container: true,
+    auto_start: false,
+    container_name: '',
     supported_languages: [...JUDGE_LANGUAGE_OPTIONS] as string[],
   });
   const [judgeSubmitting, setJudgeSubmitting] = useState(false);
   const [retryingJudgeProvision, setRetryingJudgeProvision] = useState(false);
+  const [containerDrafts, setContainerDrafts] = useState<Record<number, string>>({});
+  const [savingAutoStartId, setSavingAutoStartId] = useState<number | null>(null);
+  const [startingJudgeId, setStartingJudgeId] = useState<number | null>(null);
+  const [copiedCrashErrorId, setCopiedCrashErrorId] = useState<string | null>(null);
   const [judgeCredsModal, setJudgeCredsModal] = useState<{
     id?: number;
     name: string;
@@ -458,8 +488,9 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     fetch('/api/v2/admin/logs?resolved=open&limit=1', { headers: getHeaders() })
       .then((r) => r.json())
       .then((d) => {
-        if (active && typeof d?.data?.summary?.total_open === 'number') {
-          setOpenErrorCount(d.data.summary.total_open);
+        const count = d?.summary?.total_open ?? d?.data?.summary?.total_open;
+        if (active && typeof count === 'number') {
+          setOpenErrorCount(count);
         }
       })
       .catch(() => {});
@@ -590,6 +621,8 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       grading_slots: 2,
       start_enabled: true,
       auto_start_container: true,
+      auto_start: false,
+      container_name: '',
       supported_languages: [...JUDGE_LANGUAGE_OPTIONS],
     });
     setIsJudgeModalOpen(true);
@@ -603,6 +636,8 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       grading_slots: j.grading_slots ?? 2,
       start_enabled: !j.is_blocked,
       auto_start_container: false,
+      auto_start: Boolean(j.auto_start),
+      container_name: j.container_name || '',
       supported_languages: normalizeUiJudgeLangs(j.languages),
     });
     setIsJudgeModalOpen(true);
@@ -634,12 +669,16 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             is_blocked: !judgeForm.start_enabled,
             supported_languages: judgeForm.supported_languages,
             grading_slots: judgeForm.grading_slots,
+            auto_start: judgeForm.auto_start,
+            container_name: judgeForm.container_name.trim(),
           }
         : {
             name: judgeForm.name.trim(),
             description: judgeForm.description,
             is_blocked: !judgeForm.start_enabled,
             auto_start_container: judgeForm.auto_start_container,
+            auto_start: judgeForm.auto_start,
+            container_name: judgeForm.container_name.trim(),
             supported_languages: judgeForm.supported_languages,
             grading_slots: judgeForm.grading_slots,
           };
@@ -751,6 +790,87 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     } finally {
       setRetryingJudgeProvision(false);
     }
+  };
+
+  const handleUpdateJudgeAutoStart = async (
+    j: AdminJudgeItem,
+    nextAutoStart: boolean,
+    containerNameOverride?: string,
+  ) => {
+    if (!j.id) return;
+    setSavingAutoStartId(j.id);
+    try {
+      const draftContainer =
+        containerNameOverride !== undefined
+          ? containerNameOverride
+          : (containerDrafts[j.id] ?? j.container_name ?? '');
+      const res = await fetch(`/api/v2/admin/judges/${j.id}/auto-start`, {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          auto_start: nextAutoStart,
+          container_name: draftContainer.trim(),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        showToast(d.error || t('admin.judge_autostart_err'), true);
+        return;
+      }
+      if (d.judge?.id) {
+        setContainerDrafts((prev) => {
+          const next = { ...prev };
+          delete next[d.judge.id];
+          return next;
+        });
+      }
+      showToast(d.message || t('admin.judge_autostart_ok'));
+      loadDataForTab('judges');
+    } catch {
+      showToast(t('admin.judge_network_err'), true);
+    } finally {
+      setSavingAutoStartId(null);
+    }
+  };
+
+  const handleStartJudgeNow = async (j: AdminJudgeItem) => {
+    if (!j.id) return;
+    setStartingJudgeId(j.id);
+    try {
+      const res = await fetch(`/api/v2/admin/judges/${j.id}/start`, {
+        method: 'POST',
+        headers: getHeaders(),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        const msg = d.error_id
+          ? `${d.error || t('admin.judge_start_crash')} (${d.error_id})`
+          : d.error || t('admin.judge_start_crash');
+        showToast(msg, true);
+      } else {
+        showToast(d.message || t('admin.judge_start_ok'));
+      }
+      loadDataForTab('judges');
+    } catch {
+      showToast(t('admin.judge_network_err'), true);
+    } finally {
+      setStartingJudgeId(null);
+    }
+  };
+
+  const handleCopyCrashErrorId = async (errorId: string) => {
+    try {
+      await navigator.clipboard.writeText(errorId);
+      setCopiedCrashErrorId(errorId);
+      setTimeout(() => setCopiedCrashErrorId(null), 2000);
+    } catch {
+      showToast(t('admin.clipboard_err'), true);
+    }
+  };
+
+  const handleInspectCrashErrorLog = (errorId: string) => {
+    setSelectedTab('logs');
+    navigate(`/admin?tab=logs&q=${encodeURIComponent(errorId)}`);
   };
 
   const handleDeleteJudge = async (j: AdminJudgeItem) => {
@@ -1781,119 +1901,339 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               </button>
             </div>
 
-            <div className="tyyoj-glass rounded-2xl overflow-hidden">
-              <div className="w-full overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_name')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_status')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_langs')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_load')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_ping')}</th>
-                    <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_slots')}</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">{t('admin.col_actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
-                  {judges.map((j) => (
-                    <tr key={j.id || j.name} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-mono font-bold text-slate-900 dark:text-white">{j.name}</div>
-                        {j.description && (
-                          <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate max-w-[220px]">
-                            {j.description}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${j.online ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300'}`}>
-                            {j.online ? t('admin.online') : t('admin.offline')}
-                          </span>
-                          {j.is_blocked && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/12 text-rose-600 dark:text-rose-400">
-                              {t('admin.blocked_badge')}
-                            </span>
-                          )}
+            <div className="space-y-4">
+              {judges.map((j) => {
+                const jid = j.id;
+                const containerDraft = jid !== undefined
+                  ? (containerDrafts[jid] ?? (j.container_name || ''))
+                  : (j.container_name || '');
+                const effectiveContainer = j.effective_container_name || j.container_name || j.name;
+                const showCrashBanner = Boolean(
+                  j.auto_start_disabled_by_crash || (j.last_crash_error_id && j.last_crash_error_id.trim()),
+                );
+                const isBusyAutoStart = jid !== undefined && savingAutoStartId === jid;
+                const isBusyStartNow = jid !== undefined && startingJudgeId === jid;
+
+                return (
+                  <div
+                    key={jid || j.name}
+                    className="tyyoj-glass rounded-2xl p-5 space-y-4 transition hover:border-pink-400/30"
+                  >
+                    {/* Header Row: Identity, Live Status & Actions */}
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 ${
+                            j.online
+                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 border-emerald-500/25'
+                              : 'bg-rose-500/12 text-rose-600 dark:text-rose-300 border-rose-500/25'
+                          }`}
+                        >
+                          <Server className="w-5 h-5" />
                         </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-wrap gap-1 max-w-[220px]">
-                          {(j.languages || []).map((lang) => (
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
+                              {j.name}
+                            </span>
                             <span
-                              key={lang}
-                              className="px-1.5 py-0.5 rounded tyyoj-glass-subtle font-mono text-[10px] font-semibold"
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                j.online
+                                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                              }`}
                             >
-                              {lang}
+                              {j.online ? t('admin.online') : t('admin.offline')}
                             </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">{j.load}</td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">{j.ping_ms}ms</td>
-                      <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">{j.grading_slots}</td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          {j.id && (
-                            <button
-                              type="button"
-                              onClick={() => openEditJudgeModal(j)}
-                              title={t('admin.judge_edit_btn')}
-                              className="tyyoj-btn-secondary p-1.5 rounded transition cursor-pointer"
+                            {j.is_blocked && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/12 text-rose-600 dark:text-rose-400">
+                                {t('admin.blocked_badge')}
+                              </span>
+                            )}
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                j.auto_start
+                                  ? 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-300'
+                                  : 'bg-slate-500/12 text-slate-600 dark:text-slate-300'
+                              }`}
                             >
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
+                              {j.auto_start
+                                ? t('admin.judge_autostart_enabled')
+                                : t('admin.judge_autostart_disabled')}
+                            </span>
+                            {j.container_runtime && (
+                              <span
+                                title={t('admin.judge_runtime_status_label')}
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                                  !j.container_runtime.reachable
+                                    ? 'bg-slate-500/12 text-slate-500 dark:text-slate-400'
+                                    : !j.container_runtime.exists
+                                      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                                      : j.container_runtime.running
+                                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                        : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                                }`}
+                              >
+                                {effectiveContainer}:{' '}
+                                {!j.container_runtime.reachable
+                                  ? t('admin.judge_runtime_unavailable')
+                                  : !j.container_runtime.exists
+                                    ? t('admin.judge_runtime_missing')
+                                    : (j.container_runtime.status || 'unknown')}
+                              </span>
+                            )}
+                          </div>
+                          {j.description && (
+                            <div className="text-xs text-slate-600 dark:text-slate-300">
+                              {j.description}
+                            </div>
                           )}
+                          <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums-meta text-slate-500 dark:text-slate-400">
+                            <span>{t('admin.col_load')}: {j.load ?? 0}</span>
+                            <span>{t('admin.col_ping')}: {j.ping_ms ?? 0}ms</span>
+                            <span>{t('admin.col_slots')}: {j.grading_slots ?? 2}</span>
+                            {j.last_auto_start_at && (
+                              <span>
+                                {t('admin.judge_last_autostart_label')}:{' '}
+                                {formatDateTime(j.last_auto_start_at)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {jid && !j.online && !j.is_blocked && (
                           <button
                             type="button"
-                            onClick={() => handleToggleBlockJudge(j.name)}
-                            className={`px-2 py-1 rounded text-[11px] font-semibold transition cursor-pointer ${
-                              j.is_blocked ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                            onClick={() => void handleStartJudgeNow(j)}
+                            disabled={isBusyStartNow}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50 transition cursor-pointer"
+                          >
+                            <Play className={`w-3 h-3 ${isBusyStartNow ? 'animate-pulse' : ''}`} />
+                            <span>
+                              {isBusyStartNow
+                                ? t('admin.judge_starting_now')
+                                : t('admin.judge_start_now')}
+                            </span>
+                          </button>
+                        )}
+                        {jid && (
+                          <button
+                            type="button"
+                            onClick={() => openEditJudgeModal(j)}
+                            title={t('admin.judge_edit_btn')}
+                            className="tyyoj-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                            <span>{t('admin.judge_edit_btn')}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleBlockJudge(j.name)}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                            j.is_blocked
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {j.is_blocked ? t('admin.unblock_judge') : t('admin.block_judge')}
+                        </button>
+                        {jid && (
+                          <button
+                            type="button"
+                            onClick={() => handleProvisionJudgeContainer(jid, j.name)}
+                            disabled={retryingJudgeProvision}
+                            title={t('admin.judge_provision_btn')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/12 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20 disabled:opacity-50 transition cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>{t('admin.judge_provision_btn')}</span>
+                          </button>
+                        )}
+                        {jid && (
+                          <button
+                            type="button"
+                            onClick={() => handleRegenerateJudgeKey(j)}
+                            title={t('admin.judge_regen_key')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 transition cursor-pointer"
+                          >
+                            <KeyRound className="w-3 h-3" />
+                            <span>{t('admin.judge_regen_key')}</span>
+                          </button>
+                        )}
+                        {jid && !j.online && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteJudge(j)}
+                            title={t('admin.judge_delete_record')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-500/12 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{t('admin.judge_delete_record')}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Supported Languages Strip */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(j.languages || []).map((lang) => (
+                        <span
+                          key={lang}
+                          className="px-2 py-0.5 rounded-md tyyoj-glass-subtle font-mono text-[10px] font-semibold text-slate-700 dark:text-slate-200"
+                        >
+                          {lang}
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* Container Name & Auto-Start Watchdog Controls */}
+                    {jid && (
+                      <div className="tyyoj-glass-subtle rounded-xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                          <label
+                            htmlFor={`judge-container-${jid}`}
+                            className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                          >
+                            {t('admin.judge_container_name_label')}:
+                          </label>
+                          <input
+                            id={`judge-container-${jid}`}
+                            type="text"
+                            value={containerDraft}
+                            onChange={(e) =>
+                              setContainerDrafts((prev) => ({
+                                ...prev,
+                                [jid]: e.target.value,
+                              }))
+                            }
+                            placeholder={j.name}
+                            className="tyyoj-input min-h-[34px] rounded-lg px-2.5 text-xs font-mono flex-1 min-w-[180px] max-w-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={isBusyAutoStart}
+                            onClick={() =>
+                              void handleUpdateJudgeAutoStart(
+                                j,
+                                Boolean(j.auto_start),
+                                containerDraft,
+                              )
+                            }
+                            className="tyyoj-btn-secondary px-2.5 min-h-[34px] rounded-lg text-[11px] font-semibold disabled:opacity-50 transition cursor-pointer"
+                          >
+                            {t('admin.judge_container_save')}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            {t('admin.judge_autostart_toggle')}
+                          </span>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={Boolean(j.auto_start)}
+                            aria-label={t('admin.judge_autostart_toggle')}
+                            disabled={isBusyAutoStart}
+                            onClick={() =>
+                              void handleUpdateJudgeAutoStart(
+                                j,
+                                !j.auto_start,
+                                containerDraft,
+                              )
+                            }
+                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-50 ${
+                              j.auto_start
+                                ? 'bg-emerald-500 border-emerald-400'
+                                : 'bg-slate-300 dark:bg-slate-700 border-slate-400/50 dark:border-white/15'
                             }`}
                           >
-                            {j.is_blocked ? t('admin.unblock_judge') : t('admin.block_judge')}
+                            <span
+                              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                j.auto_start ? 'translate-x-6' : 'translate-x-1'
+                              }`}
+                            />
                           </button>
-                          {j.id && (
-                            <button
-                              type="button"
-                              onClick={() => handleProvisionJudgeContainer(j.id, j.name)}
-                              disabled={retryingJudgeProvision}
-                              title={t('admin.judge_provision_btn')}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 transition cursor-pointer"
-                            >
-                              <RotateCcw className="w-3 h-3" />
-                              <span className="hidden xl:inline">{t('admin.judge_provision_btn')}</span>
-                            </button>
-                          )}
-                          {j.id && (
-                            <button
-                              type="button"
-                              onClick={() => handleRegenerateJudgeKey(j)}
-                              title={t('admin.judge_regen_key')}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 transition cursor-pointer"
-                            >
-                              <KeyRound className="w-3 h-3" />
-                              <span className="hidden xl:inline">{t('admin.judge_regen_key')}</span>
-                            </button>
-                          )}
-                          {j.id && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteJudge(j)}
-                              title={t('admin.judge_delete')}
-                              className="p-1.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Crash Alert & Auto-Disabled Circuit Breaker Banner */}
+                    {showCrashBanner && (
+                      <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 dark:bg-rose-500/15 p-4 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-rose-700 dark:text-rose-200 font-bold text-xs sm:text-sm">
+                            <AlertOctagon className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                            <span>{t('admin.judge_crash_banner_title')}</span>
+                          </div>
+                          {j.last_crash_at && (
+                            <span className="text-[11px] font-mono tabular-nums-meta text-rose-700/80 dark:text-rose-200/80">
+                              {t('admin.judge_crash_time_label')}:{' '}
+                              {formatDateTime(j.last_crash_at)}
+                            </span>
                           )}
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
+
+                        {j.last_crash_reason && (
+                          <div className="text-xs text-rose-900 dark:text-rose-100 font-medium break-words">
+                            <span className="font-semibold">
+                              {t('admin.judge_crash_reason_label')}:
+                            </span>{' '}
+                            <span className="font-mono">{j.last_crash_reason}</span>
+                          </div>
+                        )}
+
+                        {j.last_crash_error_id && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <div className="inline-flex items-center gap-1.5">
+                              <span className="text-[11px] font-semibold text-rose-800 dark:text-rose-200">
+                                {t('admin.judge_error_code_label')}:
+                              </span>
+                              <code className="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 font-mono text-[11px] font-bold text-rose-800 dark:text-rose-100">
+                                {j.last_crash_error_id}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCopyCrashErrorId(j.last_crash_error_id || '')
+                                }
+                                title={t('admin.judge_copy')}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-white/70 dark:bg-slate-900/60 border border-rose-500/25 text-rose-800 dark:text-rose-200 hover:bg-white dark:hover:bg-slate-900 transition cursor-pointer"
+                              >
+                                {copiedCrashErrorId === j.last_crash_error_id ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-emerald-500" />
+                                    <span>{t('admin.judge_copied')}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    <span>{t('admin.judge_copy')}</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleInspectCrashErrorLog(j.last_crash_error_id || '')
+                              }
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition cursor-pointer"
+                            >
+                              <span>{t('admin.judge_view_error_details')}</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {/* Languages Table */}
@@ -2090,7 +2430,12 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
 
         {/* TAB 11: SYSTEM ERROR LOGS (OWNER & SUPER ADMIN ONLY) */}
         {activeTab === 'logs' && isAdminGlobal && (
-          <AdminSystemLogsPanel token={token || ''} onToast={showToast} />
+          <AdminSystemLogsPanel
+            key={searchParams.get('q') || 'default'}
+            token={token || ''}
+            initialQuery={searchParams.get('q') || ''}
+            onToast={showToast}
+          />
         )}
           </div>
         </div>
@@ -2193,6 +2538,33 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                   <span>{t('admin.judge_start_enabled')}</span>
                 </label>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                {t('admin.judge_container_name_label')}
+              </label>
+              <input
+                type="text"
+                value={judgeForm.container_name}
+                onChange={(e) => setJudgeForm({ ...judgeForm, container_name: e.target.value })}
+                placeholder={judgeForm.name.trim() || t('admin.judge_container_placeholder')}
+                className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+              />
+            </div>
+
+            <div className="tyyoj-glass-subtle rounded-xl px-3.5 py-2.5">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={judgeForm.auto_start}
+                  onChange={(e) =>
+                    setJudgeForm({ ...judgeForm, auto_start: e.target.checked })
+                  }
+                  className="rounded accent-emerald-600"
+                />
+                <span>{t('admin.judge_autostart_toggle')}</span>
+              </label>
             </div>
 
             {!editingJudge && (

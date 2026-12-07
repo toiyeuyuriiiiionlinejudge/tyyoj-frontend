@@ -3,15 +3,26 @@
  */
 
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Server, Activity, Cpu, HardDrive, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  Server,
+  Activity,
+  Cpu,
+  HardDrive,
+  CheckCircle2,
+  XCircle,
+  AlertOctagon,
+  ArrowRight,
+} from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
 import { formatDateTime } from '../utils/format';
-import { canViewJudgeTelemetry } from '../utils/permissions';
+import { canManageJudgeContainers, canViewJudgeTelemetry } from '../utils/permissions';
 
 interface JudgeInfo {
+  id?: number;
   name: string;
   online: boolean;
   languages: string[];
@@ -22,6 +33,14 @@ interface JudgeInfo {
   description?: string;
   storage_roots?: string;
   grading_slots?: number;
+  auto_start?: boolean;
+  container_name?: string;
+  effective_container_name?: string;
+  auto_start_disabled_by_crash?: boolean;
+  last_auto_start_at?: string | null;
+  last_crash_at?: string | null;
+  last_crash_reason?: string;
+  last_crash_error_id?: string;
 }
 
 export const JudgeStatusView: React.FC = () => {
@@ -30,6 +49,7 @@ export const JudgeStatusView: React.FC = () => {
   const qc = useQueryClient();
 
   const isAdmin = canViewJudgeTelemetry(token, user);
+  const canControlContainers = canManageJudgeContainers(user);
   const queryKey = ['judge-status', isAdmin, token || 'guest'] as const;
 
   const {
@@ -150,6 +170,19 @@ export const JudgeStatusView: React.FC = () => {
                           {j.is_blocked ? t('status.is_blocked') : t('status.not_blocked')}
                         </span>
                       )}
+                      {canControlContainers && j.auto_start !== undefined && (
+                        <span
+                          className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
+                            j.auto_start
+                              ? 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-300'
+                              : 'tyyoj-glass-subtle text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {j.auto_start
+                            ? t('admin.judge_autostart_enabled')
+                            : t('admin.judge_autostart_disabled')}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -218,6 +251,42 @@ export const JudgeStatusView: React.FC = () => {
                   </div>
                 </div>
               )}
+
+              {canControlContainers &&
+                (j.auto_start_disabled_by_crash || Boolean(j.last_crash_error_id)) && (
+                  <div className="mt-4 rounded-xl border border-rose-500/35 bg-rose-500/10 dark:bg-rose-500/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-200">
+                        <AlertOctagon className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                        <span>{t('admin.judge_crash_banner_title')}</span>
+                        {j.last_crash_at && (
+                          <span className="font-mono font-normal opacity-80">
+                            ({formatDateTime(j.last_crash_at)})
+                          </span>
+                        )}
+                      </div>
+                      {j.last_crash_reason && (
+                        <div className="text-xs font-mono text-rose-900 dark:text-rose-100 break-words">
+                          {j.last_crash_reason}
+                        </div>
+                      )}
+                      {j.last_crash_error_id && (
+                        <div className="text-[11px] font-mono text-rose-800 dark:text-rose-200">
+                          {t('admin.judge_error_code_label')}: {j.last_crash_error_id}
+                        </div>
+                      )}
+                    </div>
+                    {j.last_crash_error_id && (
+                      <Link
+                        to={`/admin?tab=logs&q=${encodeURIComponent(j.last_crash_error_id)}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shrink-0 transition"
+                      >
+                        <span>{t('admin.judge_view_error_details')}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
+                  </div>
+                )}
             </div>
           ))}
         </div>

@@ -176,7 +176,7 @@ export function canSeeAdminTab(
     case 'users':
       return hasAnyEffectivePermission(user, USER_ADMIN_PERMS);
     case 'judges':
-      return hasAnyEffectivePermission(user, JUDGE_ADMIN_PERMS);
+      return isGlobalAdmin(user);
     case 'media':
       return (
         isGlobalAdmin(user) ||
@@ -227,6 +227,11 @@ export function canViewJudgeTelemetry(
   return Boolean(
     isAuthenticated(token, user) && hasAnyEffectivePermission(user, JUDGE_ADMIN_PERMS)
   );
+}
+
+/** Returns `true` when `user` may manage judge containers, auto-start, and crash logs. */
+export function canManageJudgeContainers(user: UserInfo | null | undefined): boolean {
+  return isGlobalAdmin(user);
 }
 
 /** Returns `true` when `user` may create site-wide problems. */

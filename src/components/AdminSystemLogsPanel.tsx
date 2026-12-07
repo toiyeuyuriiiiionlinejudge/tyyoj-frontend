@@ -55,6 +55,7 @@ interface LogsSummary {
 interface AdminSystemLogsPanelProps {
   token: string;
   onToast: (msg: string, isError?: boolean) => void;
+  initialQuery?: string;
 }
 
 const SUBSYSTEM_OPTIONS = [
@@ -76,6 +77,7 @@ const SUBSYSTEM_OPTIONS = [
 export const AdminSystemLogsPanel: React.FC<AdminSystemLogsPanelProps> = ({
   token,
   onToast,
+  initialQuery = '',
 }) => {
   const { t, lang } = useI18n();
   const { copiedKey, copy } = useCopyToClipboard(2000);
@@ -89,10 +91,12 @@ export const AdminSystemLogsPanel: React.FC<AdminSystemLogsPanelProps> = ({
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState<ParsedApiError | null>(null);
 
-  const [searchQ, setSearchQ] = useState('');
+  const [searchQ, setSearchQ] = useState(initialQuery);
   const [subsystem, setSubsystem] = useState<string>('all');
   const [severity, setSeverity] = useState<string>('all');
-  const [resolvedFilter, setResolvedFilter] = useState<'open' | 'resolved' | 'all'>('open');
+  const [resolvedFilter, setResolvedFilter] = useState<'open' | 'resolved' | 'all'>(
+    initialQuery.trim() ? 'all' : 'open',
+  );
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -121,7 +125,11 @@ export const AdminSystemLogsPanel: React.FC<AdminSystemLogsPanelProps> = ({
           setApiError(parseApiError(data, t('logs.load_failed'), res.status));
           return;
         }
-        setLogs((data.data || []) as SystemErrorLogItem[]);
+        const nextLogs = (data.data || []) as SystemErrorLogItem[];
+        setLogs(nextLogs);
+        if (nextLogs.length === 1 && searchQ.trim() && nextLogs[0].error_id === searchQ.trim()) {
+          setExpandedId(nextLogs[0].id);
+        }
         if (data.summary) setSummary(data.summary as LogsSummary);
         if (data.pagination) {
           setTotalPages(Math.max(1, Number(data.pagination.total_pages) || 1));
