@@ -18,6 +18,8 @@ import {
   AlertCircle,
   Shield,
   Tag,
+  Globe,
+  Lock,
 } from 'lucide-react';
 import { DifficultyRatingBadge } from './DifficultyRatingBadge';
 import { ProblemRatingSlider } from './ProblemRatingSlider';
@@ -27,6 +29,11 @@ import { SearchableUserMultiSelect, LookupUser } from './SearchableUserMultiSele
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { canUploadMedia as canUploadMediaPerm } from '../utils/permissions';
+import {
+  classifyProblemVisibility,
+  formatLocalDateTimeParts,
+  localDateTimePartsToOffsetIso,
+} from '../utils/publishDate';
 
 interface OrganizationItem {
   id: number;
@@ -107,16 +114,6 @@ interface WpAdminProblemEditorProps {
   onSaved: (message: string, savedCode?: string) => void;
 }
 
-function getTodayParts() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return { date: `${y}-${m}-${d}`, time: `${hh}:${mm}` };
-}
-
 export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
   editCode = null,
   token,
@@ -128,7 +125,7 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
   const { user } = useAuth();
   const canUploadMedia = canUploadMediaPerm(token, user);
   const isEditing = Boolean(editCode);
-  const initialDate = getTodayParts();
+  const initialDate = formatLocalDateTimeParts();
 
   const [form, setForm] = useState<WpProblemFormState>({
     code: '',
@@ -172,6 +169,24 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
   const [saving, setSaving] = useState(false);
   const [showPdfPicker, setShowPdfPicker] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [publishNowAnchorIso, setPublishNowAnchorIso] = useState<string | null>(() =>
+    isEditing ? null : new Date(Date.now() - 1000).toISOString(),
+  );
+
+  const rawLiveVisibility = classifyProblemVisibility(form);
+  const liveVisibility =
+    publishNowAnchorIso && rawLiveVisibility === 'scheduled' ? 'public' : rawLiveVisibility;
+
+  const handleSetPublishNow = () => {
+    const now = new Date();
+    const parts = formatLocalDateTimeParts(now);
+    setPublishNowAnchorIso(new Date(now.getTime() - 1000).toISOString());
+    setForm((prev) => ({
+      ...prev,
+      publish_date_part: parts.date,
+      publish_time_part: parts.time,
+    }));
+  };
 
   useEffect(() => {
     const headers = { Authorization: `Bearer ${token}` };
@@ -203,9 +218,8 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
         .then((res) => {
           if (res.data) {
             const p = res.data;
-            const pd = p.publish_date ? new Date(p.publish_date) : new Date();
-            const dPart = pd.toISOString().slice(0, 10);
-            const tPart = pd.toISOString().slice(11, 16);
+            const loadedParts = formatLocalDateTimeParts(p.publish_date);
+            setPublishNowAnchorIso(null);
             setForm({
               code: p.code || editCode,
               name: p.name || '',
@@ -218,8 +232,8 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               is_manually_managed: p.is_manually_managed ?? false,
               allow_view_feedback: p.allow_view_feedback ?? true,
               allow_full_markdown: p.allow_full_markdown ?? false,
-              publish_date_part: dPart,
-              publish_time_part: tPart,
+              publish_date_part: loadedParts.date,
+              publish_time_part: loadedParts.time,
               authors: p.authors || [],
               curators: p.curators || [],
               testers: p.testers || [],
@@ -316,9 +330,8 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
     setSaving(true);
     try {
       const isoPublishDate =
-        form.publish_date_part && form.publish_time_part
-          ? `${form.publish_date_part}T${form.publish_time_part}:00Z`
-          : undefined;
+        publishNowAnchorIso ??
+        localDateTimePartsToOffsetIso(form.publish_date_part, form.publish_time_part);
 
       const difficultyRating =
         form.difficulty_rating !== null &&
@@ -447,9 +460,35 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
 
       {/* 1. General & Publishing */}
       <section className="p-6 rounded-2xl tyyoj-glass space-y-5 shadow-xs">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 border-b border-slate-900/10 dark:border-white/10 pb-2">
-          1. {t('wpadmin.general_publishing')}
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/10 dark:border-white/10 pb-2">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+            1. {t('wpadmin.general_publishing')}
+          </h3>
+          {liveVisibility === 'public' && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+              <Globe className="w-3.5 h-3.5" />
+              <span>{t('wpadmin.vis_live_public')}</span>
+            </span>
+          )}
+          {liveVisibility === 'scheduled' && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-200">
+              <Clock className="w-3.5 h-3.5" />
+              <span>{t('wpadmin.vis_live_scheduled')}</span>
+            </span>
+          )}
+          {liveVisibility === 'org_private' && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border border-sky-500/30 bg-sky-500/12 text-sky-700 dark:text-sky-300">
+              <Shield className="w-3.5 h-3.5" />
+              <span>{t('wpadmin.vis_live_org_private')}</span>
+            </span>
+          )}
+          {liveVisibility === 'private' && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-300">
+              <Lock className="w-3.5 h-3.5" />
+              <span>{t('wpadmin.vis_live_private')}</span>
+            </span>
+          )}
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -503,6 +542,29 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
                 className="rounded accent-pink-600 w-4 h-4"
               />
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{chk.label}</span>
+              {chk.key === 'is_public' && (
+                <span
+                  className={`ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                    liveVisibility === 'public'
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : liveVisibility === 'scheduled'
+                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                        : liveVisibility === 'org_private'
+                          ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                          : 'bg-slate-500/12 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {t(
+                    liveVisibility === 'public'
+                      ? 'admin.status_public'
+                      : liveVisibility === 'scheduled'
+                        ? 'admin.status_scheduled'
+                        : liveVisibility === 'org_private'
+                          ? 'admin.status_org_private'
+                          : 'admin.status_private',
+                  )}
+                </span>
+              )}
             </label>
           ))}
         </div>
@@ -518,7 +580,10 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               <input
                 type="date"
                 value={form.publish_date_part}
-                onChange={(e) => setForm({ ...form, publish_date_part: e.target.value })}
+                onChange={(e) => {
+                  setPublishNowAnchorIso(null);
+                  setForm({ ...form, publish_date_part: e.target.value });
+                }}
                 className="bg-transparent text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
@@ -527,28 +592,43 @@ export const WpAdminProblemEditor: React.FC<WpAdminProblemEditorProps> = ({
               <input
                 type="time"
                 value={form.publish_time_part}
-                onChange={(e) => setForm({ ...form, publish_time_part: e.target.value })}
+                onChange={(e) => {
+                  setPublishNowAnchorIso(null);
+                  setForm({ ...form, publish_time_part: e.target.value });
+                }}
                 className="bg-transparent text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
             <button
               type="button"
-              onClick={() => setForm({ ...form, publish_date_part: getTodayParts().date })}
+              onClick={() => {
+                setPublishNowAnchorIso(null);
+                setForm({ ...form, publish_date_part: formatLocalDateTimeParts().date });
+              }}
               className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               {t('wpadmin.today')}
             </button>
             <button
               type="button"
-              onClick={() => {
-                const p = getTodayParts();
-                setForm({ ...form, publish_date_part: p.date, publish_time_part: p.time });
-              }}
+              onClick={handleSetPublishNow}
               className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
             >
               {t('wpadmin.now')}
             </button>
+            {liveVisibility === 'scheduled' && (
+              <button
+                type="button"
+                onClick={handleSetPublishNow}
+                className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-xs font-bold text-amber-800 dark:text-amber-200 cursor-pointer transition"
+              >
+                {t('wpadmin.publish_now_action')}
+              </button>
+            )}
           </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+            {t('wpadmin.publish_tz_local_hint')}
+          </p>
         </div>
       </section>
 

@@ -100,6 +100,8 @@ interface AdminProblemItem {
   time_limit?: number;
   memory_limit?: number;
   is_public?: boolean;
+  visibility_status?: 'public' | 'scheduled' | 'org_private' | 'private';
+  publish_date?: string;
   problem_group?: string;
 }
 
@@ -1339,9 +1341,30 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                             </td>
                             <td className="py-3 px-4 font-mono whitespace-nowrap tabular-nums-meta">{p.points}</td>
                             <td className="py-3 px-4 whitespace-nowrap">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.is_public ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'}`}>
-                                {p.is_public ? t('admin.status_public') : t('admin.status_private')}
-                              </span>
+                              {(() => {
+                                const vis = p.visibility_status || (p.is_public ? 'public' : 'private');
+                                const badgeClass =
+                                  vis === 'public'
+                                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                    : vis === 'scheduled'
+                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                      : vis === 'org_private'
+                                        ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                                        : 'bg-slate-500/12 text-slate-700 dark:text-slate-300';
+                                const labelKey =
+                                  vis === 'public'
+                                    ? 'admin.status_public'
+                                    : vis === 'scheduled'
+                                      ? 'admin.status_scheduled'
+                                      : vis === 'org_private'
+                                        ? 'admin.status_org_private'
+                                        : 'admin.status_private';
+                                return (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}`}>
+                                    {t(labelKey)}
+                                  </span>
+                                );
+                              })()}
                             </td>
                           <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                             <Link
