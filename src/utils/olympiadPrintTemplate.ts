@@ -55,9 +55,19 @@ export type PrintStatementBlock =
   | { kind: 'callout'; calloutKind: 'note' | 'warning' | 'tip'; title?: string; body: string }
   | { kind: 'spoiler'; title?: string; body: string };
 
+export const CMU_SERIF_FONT_STACK =
+  '"CMU Serif", "Computer Modern", "Latin Modern Roman", "Times New Roman", serif';
+export const CMU_TYPEWRITER_FONT_STACK =
+  '"CMU Typewriter Text", "Latin Modern Mono", "Courier New", monospace';
+
+/** 14mm expressed in CSS px (at 96dpi) for heading minimum bottom clearance. */
+export const MIN_HEADING_BOTTOM_CLEARANCE_PX = Math.round((14 * 96) / 25.4);
+
 /**
- * Exact A4 vector print CSS enforcing zero external CDNs, self-hosted Noto Serif +
- * JetBrains Mono fonts, black-bordered Olympiad sample tables, and running headers/footers.
+ * Exact A4 vector print CSS enforcing zero external CDNs, self-hosted Computer Modern
+ * (`CMU Serif` + `CMU Typewriter Text`) typography, crisp `0.7pt solid #000000` Olympiad
+ * tables, borderless vertical `.olymp-meta-table`, transparent inline code, and explicit
+ * list bullets isolated from Tailwind preflight.
  */
 export const OLYMPIAD_PRINT_CSS = `
 @page {
@@ -70,13 +80,14 @@ export const OLYMPIAD_PRINT_CSS = `
   box-sizing: border-box;
 }
 html, body {
-  margin: 0;
-  padding: 0;
+  margin: 0 !important;
+  padding: 0 !important;
   background: #ffffff !important;
   color: #000000 !important;
-  font-family: "Noto Serif", "Times New Roman", Georgia, serif;
-  font-size: 11pt;
-  line-height: 1.48;
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-size: 11pt !important;
+  font-weight: 400 !important;
+  line-height: 1.38 !important;
 }
 .olymp-page,
 .olymp-staging-page {
@@ -87,6 +98,9 @@ html, body {
   flex-direction: column;
   background: #ffffff !important;
   color: #000000 !important;
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-size: 11pt !important;
+  line-height: 1.38 !important;
   page-break-after: always;
   break-after: page;
   overflow: hidden;
@@ -96,258 +110,340 @@ html, body {
   page-break-after: auto;
   break-after: auto;
 }
+.olymp-mono {
+  font-family: ${CMU_TYPEWRITER_FONT_STACK} !important;
+}
 .olymp-page-header {
   flex: 0 0 auto;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 6mm;
-  border-bottom: 0.75pt solid #334155;
+  border-bottom: 0.6pt solid #000000 !important;
   padding-bottom: 2mm;
   margin-bottom: 4mm;
-  font-size: 9pt;
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-size: 9.5pt !important;
   font-style: italic;
-  color: #1e293b;
+  color: #000000 !important;
 }
 .olymp-page-header-title {
-  font-weight: 700;
-  font-style: normal;
+  font-weight: 700 !important;
+  font-style: normal !important;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .olymp-page-header-date {
   flex-shrink: 0;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 8.5pt;
-  font-style: normal;
+  font-family: ${CMU_TYPEWRITER_FONT_STACK} !important;
+  font-size: 9pt !important;
+  font-style: normal !important;
 }
 .olymp-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-size: 11pt !important;
+  line-height: 1.38 !important;
+  color: #000000 !important;
 }
 .olymp-page-footer {
   flex: 0 0 auto;
   margin-top: auto;
-  border-top: 0.65pt solid #94a3b8;
+  border-top: 0.6pt solid #000000 !important;
   padding-top: 1.8mm;
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  font-size: 9pt;
-  color: #334155;
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-size: 9.5pt !important;
+  color: #000000 !important;
 }
 .olymp-header {
-  margin: 0 0 3.5mm;
-  padding-bottom: 1.5mm;
+  margin: 0 0 6pt 0 !important;
+  padding: 0 !important;
 }
-.olymp-problem-title-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4mm;
-  margin-bottom: 2mm;
-}
-.olymp-problem-title {
-  margin: 0;
-  font-size: 14pt;
-  font-weight: 700;
-  line-height: 1.25;
-  color: #000000;
-}
-.olymp-problem-points {
-  flex-shrink: 0;
-  font-size: 10pt;
-  font-weight: 700;
-  font-style: italic;
-  color: #1e293b;
+.olymp-header .olymp-problem-title {
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-size: 18.5pt !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  color: #000000 !important;
+  text-align: left !important;
+  margin: 0 0 5pt 0 !important;
+  padding: 0 !important;
 }
 .olymp-meta-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 9.5pt;
-  margin-bottom: 1.5mm;
+  margin: 0 0 0 15pt !important;
+  border-collapse: collapse !important;
+  border: none !important;
+  background: transparent !important;
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-size: 11pt !important;
+  line-height: 1.28 !important;
+  color: #000000 !important;
+  width: auto !important;
 }
+.olymp-meta-table tr,
+.olymp-meta-table th,
 .olymp-meta-table td {
-  border: 0.75pt solid #334155;
-  padding: 1.3mm 2.4mm;
-  vertical-align: middle;
+  border: none !important;
+  padding: 0.5pt 0 !important;
+  background: transparent !important;
+  color: #000000 !important;
+  vertical-align: baseline !important;
+  text-align: left !important;
 }
-.olymp-meta-label {
-  font-weight: 700;
-  background: #f8fafc;
-  width: 24%;
+.olymp-meta-table .olymp-meta-key {
+  width: 120pt !important;
+  padding-right: 8pt !important;
+  white-space: nowrap !important;
+  font-weight: 400 !important;
 }
-.olymp-meta-val {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9pt;
-  width: 26%;
+.olymp-meta-table .olymp-meta-val {
+  font-weight: 400 !important;
 }
-.olymp-body h1,
+.olymp-body .section-title,
+.olymp-body h1:not(.olymp-problem-title),
 .olymp-body h2,
-.olymp-body h3,
-.olymp-body h4 {
-  font-family: "Noto Serif", "Times New Roman", Georgia, serif;
-  font-weight: 700;
-  color: #000000;
-  line-height: 1.28;
-  margin: 3.8mm 0 1.6mm;
+.olymp-body h3 {
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-size: 14.5pt !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  margin: 10pt 0 4pt 0 !important;
+  text-align: left !important;
+  color: #000000 !important;
 }
-.olymp-body h1 { font-size: 12.5pt; }
-.olymp-body h2 { font-size: 11.5pt; }
-.olymp-body h3 { font-size: 11pt; }
-.olymp-body h4 { font-size: 10.5pt; font-style: italic; }
+.olymp-body h4,
+.olymp-body .olymp-sample-title {
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-size: 12pt !important;
+  font-weight: 700 !important;
+  font-style: normal !important;
+  line-height: 1.25 !important;
+  margin: 7pt 0 3pt 0 !important;
+  text-align: left !important;
+  color: #000000 !important;
+}
 .olymp-body p {
-  margin: 0 0 2.4mm;
-  text-align: justify;
-  color: #000000;
+  margin: 0 0 4.5pt 0 !important;
+  text-align: justify !important;
+  text-align-last: left !important;
+  color: #000000 !important;
+  font-size: 11pt !important;
+  line-height: 1.38 !important;
 }
-.olymp-body ul,
+.olymp-body ul {
+  list-style-type: disc !important;
+  list-style-position: outside !important;
+  margin: 2pt 0 5pt 0 !important;
+  padding-left: 18pt !important;
+  color: #000000 !important;
+}
+.olymp-body ul ul {
+  list-style-type: circle !important;
+  margin: 1.5pt 0 !important;
+}
 .olymp-body ol {
-  margin: 0 0 2.6mm;
-  padding-left: 6.5mm;
-  color: #000000;
+  list-style-type: decimal !important;
+  list-style-position: outside !important;
+  margin: 2pt 0 5pt 0 !important;
+  padding-left: 18pt !important;
+  color: #000000 !important;
 }
 .olymp-body li {
-  margin-bottom: 1mm;
+  display: list-item !important;
+  margin-bottom: 1.5pt !important;
+  line-height: 1.36 !important;
+  text-align: justify !important;
+  text-align-last: left !important;
+  color: #000000 !important;
+}
+.olymp-body li p {
+  margin: 0 0 2pt 0 !important;
+}
+.olymp-body li > p:last-child {
+  margin-bottom: 0 !important;
 }
 .olymp-body blockquote {
-  margin: 2.5mm 0;
-  padding: 1.5mm 3.5mm;
-  border-left: 2pt solid #334155;
-  background: #f8fafc;
-  font-style: italic;
+  margin: 4pt 0 5pt 0 !important;
+  padding: 2pt 0 2pt 8pt !important;
+  border-left: 1.5pt solid #000000 !important;
+  background: transparent !important;
+  font-style: italic !important;
+  color: #000000 !important;
 }
-.olymp-body code {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5pt;
-  background: #f1f5f9;
-  padding: 0.2mm 1mm;
-  border-radius: 1.5pt;
+.olymp-body code,
+.olymp-body tt {
+  font-family: ${CMU_TYPEWRITER_FONT_STACK} !important;
+  font-size: 10.5pt !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  color: #000000 !important;
 }
 .olymp-body pre {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.2pt;
-  line-height: 1.38;
-  background: #f8fafc;
-  border: 0.75pt solid #cbd5e1;
-  padding: 2mm 2.8mm;
-  margin: 2.5mm 0;
-  white-space: pre-wrap;
-  word-break: break-word;
+  font-family: ${CMU_TYPEWRITER_FONT_STACK} !important;
+  font-size: 10pt !important;
+  line-height: 1.35 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  border: 0.7pt solid #000000 !important;
+  border-radius: 0 !important;
+  padding: 4pt 6pt !important;
+  margin: 4pt 0 5pt 0 !important;
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
 }
 .olymp-body pre code {
-  background: transparent;
-  padding: 0;
+  font-family: ${CMU_TYPEWRITER_FONT_STACK} !important;
+  font-size: inherit !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+.olymp-body strong,
+.olymp-body b {
+  font-weight: 700 !important;
+}
+.olymp-body em,
+.olymp-body i {
+  font-style: italic !important;
+}
+.katex {
+  font-size: 1.05em !important;
+  color: #000000 !important;
+}
+.katex-display {
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
+  margin: 5pt auto !important;
+  overflow: visible !important;
 }
 .olymp-math-center {
-  display: flex;
-  justify-content: center;
-  margin: 2.5mm 0 3mm;
-  width: 100%;
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
+  margin: 5pt auto !important;
 }
 .olymp-math-center .katex-display {
-  margin: 0;
+  margin: 0 auto !important;
 }
 .olymp-figure {
-  display: flex;
+  display: flex !important;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: 3mm 0 3.5mm;
-  text-align: center;
+  margin: 5pt 0 6pt 0 !important;
+  text-align: center !important;
 }
 .olymp-figure img,
 .olymp-figure svg,
 .olymp-body img {
-  max-width: 100%;
-  max-height: 195mm;
-  height: auto;
+  max-width: 100% !important;
+  max-height: 195mm !important;
+  height: auto !important;
   display: block;
   margin: 0 auto;
 }
-.olymp-sample-title {
-  font-weight: 700;
-  font-size: 10.5pt;
-  margin: 3mm 0 1mm;
-}
 .olymp-sample-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1.2mm 0 3.5mm;
-  table-layout: fixed;
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 2pt 0 6pt 0 !important;
+  table-layout: fixed !important;
+  background: #ffffff !important;
+  border: 0.7pt solid #000000 !important;
+}
+.olymp-sample-table th,
+.olymp-sample-table td {
+  border: 0.7pt solid #000000 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  width: 50% !important;
+  text-align: left !important;
+  vertical-align: top !important;
 }
 .olymp-sample-table th {
-  border: 1pt solid #000000;
-  background: #f8fafc;
-  padding: 1.5mm 2.5mm;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5pt;
-  font-weight: 700;
-  text-align: left;
-  width: 50%;
+  padding: 2.5pt 5pt !important;
+  font-family: ${CMU_TYPEWRITER_FONT_STACK} !important;
+  font-size: 10.5pt !important;
+  font-weight: 700 !important;
 }
 .olymp-sample-table td {
-  border: 1pt solid #000000;
-  padding: 2mm 2.5mm;
-  vertical-align: top;
-  width: 50%;
+  padding: 3.5pt 5pt !important;
 }
 .olymp-sample-table td pre {
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.2pt;
-  line-height: 1.36;
-  white-space: pre-wrap;
-  word-break: break-word;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: #000000 !important;
+  font-family: ${CMU_TYPEWRITER_FONT_STACK} !important;
+  font-size: 10.5pt !important;
+  line-height: 1.32 !important;
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
 }
 .olymp-body table:not(.olymp-meta-table):not(.olymp-sample-table):not(.exam-banner-table):not(.exam-overview-table) {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 2.5mm 0 3.5mm;
-  font-size: 10pt;
+  width: 100% !important;
+  border-collapse: collapse !important;
+  border: 0.7pt solid #000000 !important;
+  margin: 4pt 0 6pt 0 !important;
+  font-size: 10.5pt !important;
+  background: #ffffff !important;
+  color: #000000 !important;
 }
 .olymp-body table:not(.olymp-meta-table):not(.olymp-sample-table):not(.exam-banner-table):not(.exam-overview-table) th,
 .olymp-body table:not(.olymp-meta-table):not(.olymp-sample-table):not(.exam-banner-table):not(.exam-overview-table) td {
-  border: 0.75pt solid #334155;
-  padding: 1.5mm 2.4mm;
-  vertical-align: top;
+  border: 0.7pt solid #000000 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  padding: 2.5pt 5pt !important;
+  vertical-align: top !important;
 }
 .olymp-body table:not(.olymp-meta-table):not(.olymp-sample-table):not(.exam-banner-table):not(.exam-overview-table) th {
-  background: #f8fafc;
-  font-weight: 700;
+  font-weight: 700 !important;
 }
 .olymp-callout {
-  border-left: 2.5pt solid #334155;
-  background: #f8fafc;
-  padding: 2mm 3.2mm;
-  margin: 2.8mm 0;
+  border-left: 1.8pt solid #000000 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  padding: 2.5pt 0 2.5pt 8pt !important;
+  margin: 5pt 0 !important;
 }
 .olymp-callout-title {
-  font-weight: 700;
-  font-size: 10.5pt;
-  margin-bottom: 1mm;
+  font-family: ${CMU_SERIF_FONT_STACK} !important;
+  font-weight: 700 !important;
+  font-size: 11pt !important;
+  margin-bottom: 2pt !important;
+  color: #000000 !important;
 }
 .exam-cover-block {
-  margin-bottom: 5mm;
+  margin-bottom: 6pt !important;
+  color: #000000 !important;
 }
 .exam-banner-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: 4mm;
+  width: 100% !important;
+  border-collapse: collapse !important;
+  border: none !important;
+  margin-bottom: 5pt !important;
 }
 .exam-banner-table td {
   width: 50%;
+  border: none !important;
+  background: transparent !important;
+  color: #000000 !important;
   vertical-align: top;
-  padding: 1.5mm 3mm;
+  padding: 2pt 6pt;
   text-align: center;
 }
 .exam-banner-org {
-  font-size: 10.5pt;
+  font-size: 11pt;
   font-weight: 700;
   text-transform: uppercase;
   line-height: 1.3;
@@ -355,8 +451,8 @@ html, body {
 .exam-banner-rule {
   width: 42%;
   border: none;
-  border-top: 0.75pt solid #000000;
-  margin: 1.8mm auto;
+  border-top: 0.7pt solid #000000;
+  margin: 3pt auto;
 }
 .exam-banner-official {
   font-size: 10.5pt;
@@ -364,62 +460,256 @@ html, body {
   letter-spacing: 0.4pt;
 }
 .exam-banner-title {
-  font-size: 12pt;
+  font-size: 12.5pt;
   font-weight: 700;
   text-transform: uppercase;
-  margin-bottom: 1.5mm;
+  margin-bottom: 2.5pt;
 }
 .exam-banner-meta {
-  font-size: 9.5pt;
-  line-height: 1.4;
+  font-size: 10pt;
+  line-height: 1.38;
 }
 .exam-overview-heading {
   text-align: center;
   font-size: 11.5pt;
   font-weight: 700;
   text-transform: uppercase;
-  margin: 3mm 0 2mm;
+  margin: 5pt 0 3pt;
 }
 .exam-overview-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 0 0 3.5mm;
-  font-size: 9.2pt;
+  width: 100% !important;
+  border-collapse: collapse !important;
+  border: 0.7pt solid #000000 !important;
+  margin: 0 0 6pt !important;
+  font-size: 10pt !important;
+  background: #ffffff !important;
+  color: #000000 !important;
 }
 .exam-overview-table th,
 .exam-overview-table td {
-  border: 0.75pt solid #000000;
-  padding: 1.4mm 2mm;
+  border: 0.7pt solid #000000 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  padding: 2.5pt 4pt !important;
   text-align: left;
   vertical-align: middle;
 }
 .exam-overview-table th {
-  background: #f1f5f9;
-  font-weight: 700;
-  text-align: center;
+  font-weight: 700 !important;
+  text-align: center !important;
 }
 .exam-overview-mono {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 8.8pt;
+  font-family: ${CMU_TYPEWRITER_FONT_STACK} !important;
+  font-size: 9.5pt !important;
 }
 .exam-rules-block {
-  border: 0.75pt solid #334155;
-  padding: 2.2mm 3.2mm;
-  margin: 0 0 3mm;
-  font-size: 9.8pt;
+  border: 0.7pt solid #000000 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  padding: 4pt 7pt !important;
+  margin: 0 0 5pt !important;
+  font-size: 10.5pt !important;
 }
 .exam-rules-title {
-  font-weight: 700;
-  margin-bottom: 1mm;
+  font-weight: 700 !important;
+  margin-bottom: 2pt !important;
 }
 .exam-leadin {
   font-style: italic;
   font-weight: 700;
-  margin: 2mm 0 3mm;
-  border-bottom: 1pt solid #000000;
-  padding-bottom: 1.8mm;
+  margin: 4pt 0 6pt !important;
+  border-bottom: 0.7pt solid #000000 !important;
+  padding-bottom: 3pt !important;
 }
 `;
+
+export interface PaginationFlowItem<T> {
+  node: T;
+  forcePageBreakBefore?: boolean;
+  keepWithNext?: boolean;
+}
+
+export interface PaginationAdapter<T, P> {
+  createPage(): P;
+  appendNode(page: P, node: T): void;
+  removeNode(page: P, node: T): void;
+  createProbe(node: T): T;
+  overflows(page: P): boolean;
+  getRemainingAfterLastPx?(page: P): number;
+  splitNode?(
+    node: T,
+    page: P,
+  ): { fitted: boolean; fittedNode?: T; remainder: T | null };
+}
+
+/**
+ * Pure lookahead + trailing-run pagination engine guaranteeing consecutive
+ * headings (`H1-H4`, `.section-title`, `.olymp-sample-title`) carry forward
+ * onto the next page together with their companion block/table/list whenever
+ * the companion probe overflows or insufficient bottom clearance (`minClearancePx`)
+ * remains on the current page.
+ */
+export function paginateMeasuredFlow<T, P>(
+  flowItems: PaginationFlowItem<T>[],
+  adapter: PaginationAdapter<T, P>,
+  minHeadingClearancePx = MIN_HEADING_BOTTOM_CLEARANCE_PX,
+): P[] {
+  const pages: Array<{ page: P; placed: PaginationFlowItem<T>[] }> = [];
+  const createFreshShell = () => {
+    const shell = { page: adapter.createPage(), placed: [] as PaginationFlowItem<T>[] };
+    pages.push(shell);
+    return shell;
+  };
+
+  let cur = createFreshShell();
+  const queue = [...flowItems];
+
+  const extractTrailingKeepWithRun = (shell: {
+    page: P;
+    placed: PaginationFlowItem<T>[];
+  }): PaginationFlowItem<T>[] => {
+    const firstTrailingHeadingIdx = (() => {
+      let idx = shell.placed.length;
+      while (idx > 0 && shell.placed[idx - 1].keepWithNext) {
+        idx -= 1;
+      }
+      return idx;
+    })();
+    if (firstTrailingHeadingIdx <= 0 || firstTrailingHeadingIdx >= shell.placed.length) {
+      return [];
+    }
+    const pulled = shell.placed.splice(firstTrailingHeadingIdx);
+    for (let i = pulled.length - 1; i >= 0; i -= 1) {
+      adapter.removeNode(shell.page, pulled[i].node);
+    }
+    return pulled;
+  };
+
+  const advanceWithTrailingHeadings = () => {
+    const pulled = extractTrailingKeepWithRun(cur);
+    cur = createFreshShell();
+    for (const h of pulled) {
+      adapter.appendNode(cur.page, h.node);
+      cur.placed.push(h);
+    }
+  };
+
+  while (queue.length > 0) {
+    const item = queue.shift()!;
+    if (item.forcePageBreakBefore && cur.placed.length > 0) {
+      cur = createFreshShell();
+    }
+
+    adapter.appendNode(cur.page, item.node);
+    cur.placed.push(item);
+
+    if (!adapter.overflows(cur.page)) {
+      const hasAnchorBefore = cur.placed.some((p) => !p.keepWithNext);
+      if (item.keepWithNext && hasAnchorBefore) {
+        // Gather contiguous subsequent keepWithNext headings + first real companion block
+        const tempAdded: Array<{ node: T; isProbe: boolean }> = [];
+        let k = 0;
+        while (k < queue.length && queue[k].keepWithNext && !queue[k].forcePageBreakBefore) {
+          tempAdded.push({ node: queue[k].node, isProbe: false });
+          k += 1;
+        }
+        const companion =
+          k < queue.length && !queue[k].forcePageBreakBefore ? queue[k] : null;
+
+        let overflowedDuringLookahead = false;
+        const attachedLookahead: T[] = [];
+        for (const extra of tempAdded) {
+          adapter.appendNode(cur.page, extra.node);
+          attachedLookahead.push(extra.node);
+          if (adapter.overflows(cur.page)) {
+            overflowedDuringLookahead = true;
+            break;
+          }
+        }
+
+        const remainingBelowHeads =
+          !overflowedDuringLookahead && adapter.getRemainingAfterLastPx
+            ? adapter.getRemainingAfterLastPx(cur.page)
+            : Number.POSITIVE_INFINITY;
+
+        if (!overflowedDuringLookahead && companion) {
+          const probeNode = adapter.createProbe(companion.node);
+          attachedLookahead.push(probeNode);
+          adapter.appendNode(cur.page, probeNode);
+          if (adapter.overflows(cur.page)) {
+            overflowedDuringLookahead = true;
+          }
+        }
+
+        for (let i = attachedLookahead.length - 1; i >= 0; i -= 1) {
+          adapter.removeNode(cur.page, attachedLookahead[i]);
+        }
+
+        const insufficientClearance = remainingBelowHeads < minHeadingClearancePx;
+        if (overflowedDuringLookahead || insufficientClearance) {
+          advanceWithTrailingHeadings();
+        }
+      }
+      continue;
+    }
+
+    // Current candidate overflowed `cur.page` -> pop candidate and attempt split or advance
+    cur.placed.pop();
+    adapter.removeNode(cur.page, item.node);
+
+    if (adapter.splitNode) {
+      const res = adapter.splitNode(item.node, cur.page);
+      if (res.fitted) {
+        cur.placed.push({ node: res.fittedNode ?? item.node, keepWithNext: false });
+        if (res.remainder) {
+          cur = createFreshShell();
+          queue.unshift({ node: res.remainder });
+        }
+        continue;
+      }
+    }
+
+    if (cur.placed.length > 0 && !cur.placed.every((p) => p.keepWithNext)) {
+      advanceWithTrailingHeadings();
+      adapter.appendNode(cur.page, item.node);
+      if (!adapter.overflows(cur.page)) {
+        cur.placed.push(item);
+      } else {
+        adapter.removeNode(cur.page, item.node);
+        if (adapter.splitNode) {
+          const res = adapter.splitNode(item.node, cur.page);
+          if (res.fitted) {
+            cur.placed.push({ node: res.fittedNode ?? item.node, keepWithNext: false });
+            if (res.remainder) {
+              cur = createFreshShell();
+              queue.unshift({ node: res.remainder });
+            }
+            continue;
+          }
+        }
+        adapter.appendNode(cur.page, item.node);
+        cur.placed.push(item);
+      }
+    } else {
+      // Fresh page or only headings exist on this page so far -> try split, else keep together
+      if (adapter.splitNode) {
+        const res = adapter.splitNode(item.node, cur.page);
+        if (res.fitted) {
+          cur.placed.push({ node: res.fittedNode ?? item.node, keepWithNext: false });
+          if (res.remainder) {
+            cur = createFreshShell();
+            queue.unshift({ node: res.remainder });
+          }
+          continue;
+        }
+      }
+      adapter.appendNode(cur.page, item.node);
+      cur.placed.push(item);
+    }
+  }
+
+  return pages.map((p) => p.page);
+}
 
 /**
  * Escapes HTML special characters for safe interpolated print markup.
@@ -458,6 +748,33 @@ export function sanitizePdfFilename(code: string, title?: string): string {
  */
 export function formatMemoryMb(memoryKb: number): number {
   return Math.max(1, Math.round((memoryKb || 65536) / 1024));
+}
+
+/**
+ * Formats time limit in localized natural units (`2 giây` / `2 seconds`).
+ */
+export function formatTimeLimitLabel(seconds: number, lang: ExportLanguage): string {
+  const val = Number.isFinite(seconds) && seconds > 0 ? seconds : 1;
+  const cleanNum = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(2)));
+  if (lang === 'vi') {
+    return `${cleanNum} giây`;
+  }
+  return val === 1 ? '1 second' : `${cleanNum} seconds`;
+}
+
+/**
+ * Formats inline problem points label (e.g. `6 điểm` or `4,5 điểm` / `6 points`).
+ */
+export function formatPointsLabel(points: number, lang: ExportLanguage): string {
+  const cleanNum = Number.isInteger(points)
+    ? String(points)
+    : lang === 'vi'
+      ? Number(points.toFixed(2)).toString().replace('.', ',')
+      : Number(points.toFixed(2)).toString();
+  if (lang === 'vi') {
+    return `${cleanNum} điểm`;
+  }
+  return points === 1 ? '1 point' : `${cleanNum} points`;
 }
 
 /**
@@ -611,15 +928,20 @@ export function resolveStatementPrintBlocks(opts: {
 
 /**
  * Renders an Olympiad black-bordered 2-column sample table using real I/O column headers.
+ * When `sample.title` is a standalone section title (`Ví dụ` / `Sample`), promotes it
+ * to `.section-title` (`14.5pt`) unless numbered as a subsection (`Ví dụ 1`).
  */
 export function buildSampleTableHtml(
   sample: { input: string; output: string; title?: string },
   inputHeader: string,
   outputHeader: string,
 ): string {
-  const titleHtml = sample.title
-    ? `<div class="olymp-sample-title">${escapeHtml(sample.title)}</div>`
-    : '';
+  let titleHtml = '';
+  if (sample.title) {
+    const isTopLevelSampleHeading = /^(?:ví dụ|example|samples?)$/i.test(sample.title.trim());
+    const cls = isTopLevelSampleHeading ? 'section-title' : 'olymp-sample-title';
+    titleHtml = `<div class="${cls}">${escapeHtml(sample.title)}</div>`;
+  }
   return `${titleHtml}<table class="olymp-sample-table">
   <thead>
     <tr>
@@ -637,7 +959,8 @@ export function buildSampleTableHtml(
 }
 
 /**
- * Builds the `.olymp-header` HTML block for an individual problem or contest problem.
+ * Builds the `.olymp-header` HTML block with a single bold left-aligned `.olymp-problem-title`
+ * (including inline points when present) and borderless 2-column vertical `.olymp-meta-table`.
  */
 export function buildSingleProblemHeaderHtml(
   prob: ExportableProblemInput,
@@ -651,33 +974,32 @@ export function buildSingleProblemHeaderHtml(
   const headingPrefix = contestLabel
     ? `${lang === 'vi' ? 'Câu' : 'Problem'} ${contestLabel}. `
     : '';
-  const pointsText =
-    pointsVal !== null
-      ? `(${pointsVal} ${lang === 'vi' ? 'điểm' : pointsVal === 1 ? 'point' : 'points'})`
-      : '';
+  const pointsSuffix =
+    pointsVal !== null ? ` (${formatPointsLabel(pointsVal, lang)})` : '';
 
-  const lblIn = lang === 'vi' ? 'Tệp dữ liệu vào' : 'Input file';
-  const lblOut = lang === 'vi' ? 'Tệp kết quả' : 'Output file';
-  const lblTime = lang === 'vi' ? 'Giới hạn thời gian' : 'Time limit';
-  const lblMem = lang === 'vi' ? 'Giới hạn bộ nhớ' : 'Memory limit';
+  const lblIn = lang === 'vi' ? 'Tệp dữ liệu vào:' : 'Input file:';
+  const lblOut = lang === 'vi' ? 'Tệp kết quả:' : 'Output file:';
+  const lblTime = lang === 'vi' ? 'Giới hạn thời gian:' : 'Time limit:';
+  const lblMem = lang === 'vi' ? 'Giới hạn bộ nhớ:' : 'Memory limit:';
 
   return `<div class="olymp-header">
-  <div class="olymp-problem-title-row">
-    <h1 class="olymp-problem-title">${escapeHtml(headingPrefix)}${escapeHtml(prob.name)}</h1>
-    ${pointsText ? `<span class="olymp-problem-points">${escapeHtml(pointsText)}</span>` : ''}
-  </div>
+  <h1 class="olymp-problem-title">${escapeHtml(headingPrefix)}${escapeHtml(prob.name)}${escapeHtml(pointsSuffix)}</h1>
   <table class="olymp-meta-table">
     <tbody>
       <tr>
-        <td class="olymp-meta-label">${escapeHtml(lblIn)}</td>
-        <td class="olymp-meta-val">${escapeHtml(io.input)}</td>
-        <td class="olymp-meta-label">${escapeHtml(lblTime)}</td>
-        <td class="olymp-meta-val">${escapeHtml(String(prob.time_limit))}s</td>
+        <td class="olymp-meta-key">${escapeHtml(lblIn)}</td>
+        <td class="olymp-meta-val"><span class="olymp-mono">${escapeHtml(io.input)}</span></td>
       </tr>
       <tr>
-        <td class="olymp-meta-label">${escapeHtml(lblOut)}</td>
-        <td class="olymp-meta-val">${escapeHtml(io.output)}</td>
-        <td class="olymp-meta-label">${escapeHtml(lblMem)}</td>
+        <td class="olymp-meta-key">${escapeHtml(lblOut)}</td>
+        <td class="olymp-meta-val"><span class="olymp-mono">${escapeHtml(io.output)}</span></td>
+      </tr>
+      <tr>
+        <td class="olymp-meta-key">${escapeHtml(lblTime)}</td>
+        <td class="olymp-meta-val">${escapeHtml(formatTimeLimitLabel(prob.time_limit, lang))}</td>
+      </tr>
+      <tr>
+        <td class="olymp-meta-key">${escapeHtml(lblMem)}</td>
         <td class="olymp-meta-val">${escapeHtml(String(memMb))} MB</td>
       </tr>
     </tbody>
@@ -741,7 +1063,7 @@ export function buildContestCoverHtml(
         <td class="exam-overview-mono" style="text-align:center">${escapeHtml(p.code)}</td>
         <td class="exam-overview-mono">${escapeHtml(io.input)}</td>
         <td class="exam-overview-mono">${escapeHtml(io.output)}</td>
-        <td class="exam-overview-mono" style="text-align:center">${escapeHtml(String(p.time_limit))}s</td>
+        <td class="exam-overview-mono" style="text-align:center">${escapeHtml(formatTimeLimitLabel(p.time_limit, lang))}</td>
         <td class="exam-overview-mono" style="text-align:center">${escapeHtml(String(memMb))} MB</td>
         ${hasPoints ? `<td class="exam-overview-mono" style="text-align:right">${escapeHtml(String(p.points ?? 0))}</td>` : ''}
       </tr>`;

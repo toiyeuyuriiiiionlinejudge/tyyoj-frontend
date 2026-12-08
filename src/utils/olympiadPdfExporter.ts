@@ -2,19 +2,21 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { PureProseSegment } from '../components/MathMarkdown';
+import { buildCmuFontFaceCss, collectIsolatedPrintAssets } from './olympiadFonts';
 import {
   type ContestExportPacket,
   type ExportLanguage,
   type ExportableProblemInput,
   OLYMPIAD_PRINT_CSS,
+  type PaginationFlowItem,
   buildContestCoverHtml,
   buildPrintIframeHtml,
   buildSampleTableHtml,
   buildSingleProblemHeaderHtml,
-  escapeHtml,
   formatExamDate,
   formatPageFooter,
   isKeepWithNextTag,
+  paginateMeasuredFlow,
   resolveProblemIoPair,
   resolveStatementPrintBlocks,
   sanitizePdfFilename,
@@ -29,13 +31,16 @@ interface FlowItem {
   keepWithNext?: boolean;
 }
 
+interface PageShell {
+  page: HTMLElement;
+  body: HTMLElement;
+  footer: HTMLElement;
+}
+
 function getScopedStagingCss(): string {
-  // Rewrite html/body selector so staging measurements inherit exact Noto Serif typography
+  // Rewrite html/body selector so staging measurements inherit exact CMU Serif typography
   // without mutating the live parent document body styles.
-  return OLYMPIAD_PRINT_CSS.replace(
-    /html,\s*body\s*\{/,
-    '.olymp-staging-root {',
-  );
+  return OLYMPIAD_PRINT_CSS.replace(/html,\s*body\s*\{/, '.olymp-staging-root {');
 }
 
 function createElementFromHtml(html: string): HTMLElement {
@@ -53,10 +58,12 @@ function createElementFromHtml(html: string): HTMLElement {
 async function waitForPrintFonts(doc: Document): Promise<void> {
   try {
     await Promise.all([
-      doc.fonts.load('400 11pt "Noto Serif"'),
-      doc.fonts.load('700 11pt "Noto Serif"'),
-      doc.fonts.load('italic 400 11pt "Noto Serif"'),
-      doc.fonts.load('400 9.5pt "JetBrains Mono"'),
+      doc.fonts.load('400 11pt "CMU Serif"'),
+      doc.fonts.load('700 11pt "CMU Serif"'),
+      doc.fonts.load('italic 400 11pt "CMU Serif"'),
+      doc.fonts.load('italic 700 11pt "CMU Serif"'),
+      doc.fonts.load('400 10.5pt "CMU Typewriter Text"'),
+      doc.fonts.load('700 10.5pt "CMU Typewriter Text"'),
     ]);
     await doc.fonts.ready;
   } catch {
@@ -152,6 +159,14 @@ function normalizeRenderedBlock(el: HTMLElement): HTMLElement {
   return el;
 }
 
+function isElementHeadingLike(el: HTMLElement): boolean {
+  return (
+    isKeepWithNextTag(el.tagName) ||
+    el.classList.contains('section-title') ||
+    el.classList.contains('olymp-sample-title')
+  );
+}
+
 function buildProblemFlowItems(
   prob: ExportableProblemInput,
   lang: ExportLanguage,
@@ -186,7 +201,7 @@ function buildProblemFlowItems(
       for (const node of renderMarkdownChunkNodes(blk.content)) {
         items.push({
           el: node,
-          keepWithNext: isKeepWithNextTag(node.tagName),
+          keepWithNext: isElementHeadingLike(node),
         });
       }
       continue;
@@ -203,7 +218,7 @@ function buildProblemFlowItems(
         if (!(child instanceof HTMLElement)) continue;
         items.push({
           el: child,
-          keepWithNext: child.classList.contains('olymp-sample-title'),
+          keepWithNext: isElementHeadingLike(child),
         });
       }
       if (blk.explain) {
@@ -214,7 +229,7 @@ function buildProblemFlowItems(
         for (const node of renderMarkdownChunkNodes(blk.explain)) {
           items.push({
             el: node,
-            keepWithNext: isKeepWithNextTag(node.tagName),
+            keepWithNext: isElementHeadingLike(node),
           });
         }
       }
@@ -259,7 +274,7 @@ function doesBodyOverflow(pageBody: HTMLElement): boolean {
 function splitListElement(
   listEl: HTMLUListElement | HTMLOListElement,
   pageBody: HTMLElement,
-): { fitted: boolean; remainder: HTMLUListElement | HTMLOListElement | null } {
+): { fitted: boolean; fittedNode?: HTMLElement; remainder: HTMLUListElement | HTMLOListElement | null } {
   const children = Array.from(listEl.children).filter(
     (c): c is HTMLLIElement => c.tagName === 'LI',
   );
@@ -291,7 +306,7 @@ function splitListElement(
   }
 
   if (taken === children.length) {
-    return { fitted: true, remainder: null };
+    return { fitted: true, fittedNode: firstHalf, remainder: null };
   }
 
   const secondHalf = listEl.cloneNode(false) as HTMLUListElement | HTMLOListElement;
@@ -301,13 +316,13 @@ function splitListElement(
   for (let i = taken; i < children.length; i += 1) {
     secondHalf.appendChild(children[i]);
   }
-  return { fitted: true, remainder: secondHalf };
+  return { fitted: true, fittedNode: firstHalf, remainder: secondHalf };
 }
 
 function splitTableElement(
   tableEl: HTMLTableElement,
   pageBody: HTMLElement,
-): { fitted: boolean; remainder: HTMLTableElement | null } {
+): { fitted: boolean; fittedNode?: HTMLElement; remainder: HTMLTableElement | null } {
   const thead = tableEl.querySelector('thead');
   const tbody = tableEl.querySelector('tbody');
   const rows = Array.from(tbody ? tbody.children : tableEl.querySelectorAll('tr')).filter(
@@ -340,7 +355,7 @@ function splitTableElement(
   }
 
   if (taken === rows.length) {
-    return { fitted: true, remainder: null };
+    return { fitted: true, fittedNode: firstHalf, remainder: null };
   }
 
   const secondHalf = tableEl.cloneNode(false) as HTMLTableElement;
@@ -350,13 +365,13 @@ function splitTableElement(
     secondBody.appendChild(rows[i]);
   }
   secondHalf.appendChild(secondBody);
-  return { fitted: true, remainder: secondHalf };
+  return { fitted: true, fittedNode: firstHalf, remainder: secondHalf };
 }
 
 function buildPageShell(
   mode: 'single' | 'contest',
   contestHeaderMeta?: { title: string; date: string },
-): { page: HTMLElement; body: HTMLElement; footer: HTMLElement } {
+): PageShell {
   const page = document.createElement('div');
   page.className = 'olymp-page';
 
@@ -382,108 +397,70 @@ function buildPageShell(
   return { page, body, footer };
 }
 
-function paginateFlowItems(
+function createDomProbe(el: HTMLElement): HTMLElement {
+  const probeEl = el.cloneNode(true) as HTMLElement;
+  if (probeEl.tagName === 'UL' || probeEl.tagName === 'OL') {
+    while (probeEl.children.length > 1) probeEl.lastElementChild?.remove();
+  } else if (probeEl.tagName === 'TABLE') {
+    const tb = probeEl.querySelector('tbody');
+    if (tb) {
+      while (tb.children.length > 1) tb.lastElementChild?.remove();
+    }
+  }
+  return probeEl;
+}
+
+/**
+ * Exposed cleanly so browser-side layout audits can verify exact DOM pagination
+ * directly against rendered print staging without invoking native print modal dialogs.
+ */
+export function paginateFlowItems(
   stagingRoot: HTMLElement,
   flowItems: FlowItem[],
   mode: 'single' | 'contest',
   lang: ExportLanguage,
   contestHeaderMeta?: { title: string; date: string },
 ): HTMLElement[] {
-  const pages: Array<{ page: HTMLElement; body: HTMLElement; footer: HTMLElement }> = [];
-  const startNewPage = () => {
-    const shell = buildPageShell(mode, contestHeaderMeta);
-    stagingRoot.appendChild(shell.page);
-    pages.push(shell);
-    return shell;
-  };
+  const measuredItems: PaginationFlowItem<HTMLElement>[] = flowItems.map((it) => ({
+    node: it.el,
+    forcePageBreakBefore: it.forcePageBreakBefore,
+    keepWithNext: it.keepWithNext,
+  }));
 
-  let cur = startNewPage();
-  const queue = [...flowItems];
-
-  while (queue.length > 0) {
-    const item = queue.shift()!;
-    if (item.forcePageBreakBefore && cur.body.children.length > 0) {
-      cur = startNewPage();
-    }
-
-    cur.body.appendChild(item.el);
-    if (!doesBodyOverflow(cur.body)) {
-      const next = queue[0];
-      if (item.keepWithNext && next && !next.forcePageBreakBefore && cur.body.children.length > 1) {
-        // Probe companion node (or minimal first row of table/list) so heading never orphans
-        const probeEl = next.el.cloneNode(true) as HTMLElement;
-        if (probeEl.tagName === 'UL' || probeEl.tagName === 'OL') {
-          while (probeEl.children.length > 1) probeEl.lastElementChild?.remove();
-        } else if (probeEl.tagName === 'TABLE') {
-          const tb = probeEl.querySelector('tbody');
-          if (tb) {
-            while (tb.children.length > 1) tb.lastElementChild?.remove();
-          }
-        }
-        cur.body.appendChild(probeEl);
-        const headingPlusNextOverflows = doesBodyOverflow(cur.body);
-        cur.body.removeChild(probeEl);
-        if (headingPlusNextOverflows) {
-          cur.body.removeChild(item.el);
-          cur = startNewPage();
-          cur.body.appendChild(item.el);
-        }
+  const pages = paginateMeasuredFlow<HTMLElement, PageShell>(measuredItems, {
+    createPage: () => {
+      const shell = buildPageShell(mode, contestHeaderMeta);
+      stagingRoot.appendChild(shell.page);
+      return shell;
+    },
+    appendNode: (shell, node) => {
+      shell.body.appendChild(node);
+    },
+    removeNode: (shell, node) => {
+      if (node.parentElement === shell.body) {
+        shell.body.removeChild(node);
       }
-      continue;
-    }
-
-    // Overflowed current page: remove whole candidate and attempt smart split or page advance
-    cur.body.removeChild(item.el);
-
-    if (item.el.tagName === 'UL' || item.el.tagName === 'OL') {
-      const res = splitListElement(item.el as HTMLUListElement | HTMLOListElement, cur.body);
-      if (res.fitted) {
-        if (res.remainder) {
-          cur = startNewPage();
-          queue.unshift({ el: res.remainder });
-        }
-        continue;
+    },
+    createProbe: createDomProbe,
+    overflows: (shell) => doesBodyOverflow(shell.body),
+    getRemainingAfterLastPx: (shell) => {
+      const last = shell.body.lastElementChild;
+      if (!last) return shell.body.clientHeight;
+      const bodyRect = shell.body.getBoundingClientRect();
+      const lastRect = last.getBoundingClientRect();
+      if (bodyRect.height <= 0) return shell.body.clientHeight;
+      return bodyRect.bottom - lastRect.bottom;
+    },
+    splitNode: (node, shell) => {
+      if (node.tagName === 'UL' || node.tagName === 'OL') {
+        return splitListElement(node as HTMLUListElement | HTMLOListElement, shell.body);
       }
-    } else if (item.el.tagName === 'TABLE') {
-      const res = splitTableElement(item.el as HTMLTableElement, cur.body);
-      if (res.fitted) {
-        if (res.remainder) {
-          cur = startNewPage();
-          queue.unshift({ el: res.remainder });
-        }
-        continue;
+      if (node.tagName === 'TABLE') {
+        return splitTableElement(node as HTMLTableElement, shell.body);
       }
-    }
-
-    if (cur.body.children.length > 0) {
-      cur = startNewPage();
-      cur.body.appendChild(item.el);
-      if (doesBodyOverflow(cur.body)) {
-        // Single block exceeds an entire fresh page: split table/list if possible, else keep once to avoid infinite loop
-        if (item.el.tagName === 'UL' || item.el.tagName === 'OL') {
-          cur.body.removeChild(item.el);
-          const res = splitListElement(item.el as HTMLUListElement | HTMLOListElement, cur.body);
-          if (res.fitted && res.remainder) {
-            cur = startNewPage();
-            queue.unshift({ el: res.remainder });
-          } else {
-            cur.body.appendChild(item.el);
-          }
-        } else if (item.el.tagName === 'TABLE') {
-          cur.body.removeChild(item.el);
-          const res = splitTableElement(item.el as HTMLTableElement, cur.body);
-          if (res.fitted && res.remainder) {
-            cur = startNewPage();
-            queue.unshift({ el: res.remainder });
-          } else {
-            cur.body.appendChild(item.el);
-          }
-        }
-      }
-    } else {
-      cur.body.appendChild(item.el);
-    }
-  }
+      return { fitted: false, remainder: null };
+    },
+  });
 
   const totalPages = pages.length;
   const pageCountSlot = stagingRoot.querySelector('#total-pages-slot');
@@ -498,41 +475,13 @@ function paginateFlowItems(
   return pages.map((p) => p.page);
 }
 
-function collectLocalStylesheetsForPrint(): { stylesheetLinks: string[]; fontFaceCss: string } {
-  const origin = window.location.origin;
-  const stylesheetLinks: string[] = [];
-  for (const link of Array.from(document.querySelectorAll('link[rel="stylesheet"]'))) {
-    const href = (link as HTMLLinkElement).href || '';
-    if (href.startsWith(origin)) {
-      stylesheetLinks.push(`<link rel="stylesheet" href="${escapeHtml(href)}">`);
-    }
-  }
-
-  // Also preserve Vite dev-injected <style> rules (fonts + KaTeX) when no built <link> exists
-  const devStyleChunks: string[] = [];
-  for (const styleEl of Array.from(document.head.querySelectorAll('style'))) {
-    if (styleEl.hasAttribute('data-tyyoj-print-staging')) continue;
-    const text = styleEl.textContent || '';
-    if (
-      text.includes('@font-face') ||
-      text.includes('.katex') ||
-      text.includes('Noto Serif') ||
-      text.includes('JetBrains Mono')
-    ) {
-      devStyleChunks.push(text);
-    }
-  }
-
-  return { stylesheetLinks, fontFaceCss: devStyleChunks.join('\n') };
-}
-
 async function printPagesInHiddenIframe(opts: {
   mode: 'single' | 'contest';
   filenameTitle: string;
   lang: ExportLanguage;
   pages: HTMLElement[];
 }): Promise<void> {
-  const { stylesheetLinks, fontFaceCss } = collectLocalStylesheetsForPrint();
+  const { stylesheetLinks, fontFaceCss } = collectIsolatedPrintAssets();
   const htmlDoc = buildPrintIframeHtml({
     mode: opts.mode,
     title: opts.filenameTitle,
@@ -611,7 +560,7 @@ async function runExportPipeline(opts: {
 }): Promise<void> {
   const stagingStyle = document.createElement('style');
   stagingStyle.setAttribute('data-tyyoj-print-staging', 'true');
-  stagingStyle.textContent = getScopedStagingCss();
+  stagingStyle.textContent = `${buildCmuFontFaceCss(window.location.origin)}\n${getScopedStagingCss()}`;
   document.head.appendChild(stagingStyle);
 
   const stagingRoot = document.createElement('div');
