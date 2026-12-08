@@ -26,13 +26,24 @@ import {
   RATING_PRESET_RANGES,
 } from '../components/DifficultyRatingBadge';
 import { ProblemRatingSlider } from '../components/ProblemRatingSlider';
+import { ProblemProgressCell } from '../components/ProblemProgressCell';
 import { PaginationBar } from '../components/PaginationBar';
 import { useDebounce } from '../hooks/useDebounce';
 import { OPEN_COMMAND_PALETTE_EVENT } from '../components/CommandPalette';
 import { canCreateProblem } from '../utils/permissions';
 import { ModalOverlay } from '../components/Portal';
+import {
+  matchesProblemProgressFilter,
+  type ProblemProgressFilter,
+} from '../utils/problemProgress';
 
 const PROBLEMS_PAGE_SIZE = 30;
+const PROGRESS_FILTER_OPTIONS: ReadonlyArray<{ id: ProblemProgressFilter; labelKey: string }> = [
+  { id: 'all', labelKey: 'problems.filter_all' },
+  { id: 'untried', labelKey: 'problems.filter_untried' },
+  { id: 'partial', labelKey: 'problems.filter_partial' },
+  { id: 'solved', labelKey: 'problems.filter_solved' },
+];
 
 interface Problem {
   code: string;
@@ -48,9 +59,13 @@ interface Problem {
   problem_types?: string[];
   problem_tags?: string[];
   authors?: string[];
+  user_best_score?: number | null;
+  user_is_solved?: boolean;
+  user_has_attempted?: boolean;
+  user_best_submission_id?: string | null;
 }
 
-type RatingSortMode = '' | 'rating_asc' | 'rating_desc';
+type TableSortMode = '' | 'rating_asc' | 'rating_desc' | 'progress_asc' | 'progress_desc';
 
 const COLLECTION_TRACKS = [
   {
@@ -114,7 +129,8 @@ function buildProblemsQuery(
   minRating: number | null,
   maxRating: number | null,
   unratedOnly: boolean,
-  sortMode: RatingSortMode,
+  sortMode: TableSortMode,
+  progressStatus: ProblemProgressFilter,
 ): URLSearchParams {
   const qs = new URLSearchParams({
     lang: targetLang,
@@ -129,6 +145,7 @@ function buildProblemsQuery(
     if (maxRating !== null) qs.set('max_rating', String(maxRating));
   }
   if (sortMode) qs.set('sort', sortMode);
+  if (progressStatus !== 'all') qs.set('progress_status', progressStatus);
   return qs;
 }
 
@@ -163,11 +180,16 @@ export const ProblemsView: React.FC = () => {
   const activeMinRating = parseRatingBound(minRatingInput);
   const activeMaxRating = parseRatingBound(maxRatingInput);
   const [unratedOnly, setUnratedOnly] = useState(false);
-  const [sortMode, setSortMode] = useState<RatingSortMode>('');
+  const [sortMode, setSortMode] = useState<TableSortMode>('');
+  const [progressStatus, setProgressStatus] = useState<ProblemProgressFilter>('all');
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
   const [showTips, setShowTips] = useState(false);
-  const requestKey = `${token ?? ''}:${lang}:${page}:${debouncedSearch}:${queryMinRating ?? ''}:${queryMaxRating ?? ''}:${unratedOnly}:${sortMode}`;
+  const isAuthenticated = Boolean(token && user);
+  const effectiveSortMode: TableSortMode =
+    !isAuthenticated && (sortMode === 'progress_asc' || sortMode === 'progress_desc') ? '' : sortMode;
+  const effectiveProgressStatus: ProblemProgressFilter = isAuthenticated ? progressStatus : 'all';
+  const requestKey = `${token ?? ''}:${lang}:${page}:${debouncedSearch}:${queryMinRating ?? ''}:${queryMaxRating ?? ''}:${unratedOnly}:${effectiveSortMode}:${effectiveProgressStatus}`;
   const [loadedKey, setLoadedKey] = useState('');
   const loading = loadedKey !== requestKey;
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -216,7 +238,8 @@ export const ProblemsView: React.FC = () => {
       queryMinRating,
       queryMaxRating,
       unratedOnly,
-      sortMode,
+      effectiveSortMode,
+      effectiveProgressStatus,
     );
 
     fetch(`/api/v2/problems?${qs.toString()}`, { headers })
@@ -247,7 +270,18 @@ export const ProblemsView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [token, lang, page, debouncedSearch, queryMinRating, queryMaxRating, unratedOnly, sortMode, requestKey]);
+  }, [
+    token,
+    lang,
+    page,
+    debouncedSearch,
+    queryMinRating,
+    queryMaxRating,
+    unratedOnly,
+    effectiveSortMode,
+    effectiveProgressStatus,
+    requestKey,
+  ]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -295,7 +329,23 @@ export const ProblemsView: React.FC = () => {
 
   const cycleSortMode = () => {
     setSortMode((prev) =>
-      prev === '' ? 'rating_asc' : prev === 'rating_asc' ? 'rating_desc' : '',
+      prev === '' || prev === 'progress_asc' || prev === 'progress_desc'
+        ? 'rating_asc'
+        : prev === 'rating_asc'
+          ? 'rating_desc'
+          : '',
+    );
+    setPage(1);
+  };
+
+  const cycleProgressSortMode = () => {
+    if (!isAuthenticated) return;
+    setSortMode((prev) =>
+      prev === 'progress_desc'
+        ? 'progress_asc'
+        : prev === 'progress_asc'
+          ? ''
+          : 'progress_desc',
     );
     setPage(1);
   };
@@ -322,7 +372,16 @@ export const ProblemsView: React.FC = () => {
     const matchesRating =
       (activeMinRating === null || ratingVal >= activeMinRating) &&
       (activeMaxRating === null || ratingVal <= activeMaxRating);
-    return matchesSearch && matchesRating;
+    if (!isAuthenticated) {
+      return matchesSearch && matchesRating;
+    }
+    const hasAttempted = Boolean(p.user_has_attempted);
+    const isSolved = Boolean(p.user_is_solved ?? solvedCodes.has(p.code));
+    return (
+      matchesSearch &&
+      matchesRating &&
+      matchesProblemProgressFilter(hasAttempted, isSolved, effectiveProgressStatus)
+    );
   });
 
   return (
@@ -525,6 +584,35 @@ export const ProblemsView: React.FC = () => {
             )}
           </div>
         </div>
+
+        {isAuthenticated && (
+          <div className="pt-2.5 border-t border-slate-900/10 dark:border-white/10 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 mr-1">
+              {t('problems.progress_filter_label')}:
+            </span>
+            {PROGRESS_FILTER_OPTIONS.map((opt) => {
+              const active = effectiveProgressStatus === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`problems-progress-filter-${opt.id}`}
+                  onClick={() => {
+                    setProgressStatus(opt.id);
+                    setPage(1);
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                    active
+                      ? 'bg-pink-600 dark:bg-[#f472b6] text-white dark:text-[#070b14] border-pink-600 dark:border-[#f472b6] shadow-xs'
+                      : 'bg-white/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-900/10 dark:border-white/10 hover:border-pink-400/50'
+                  }`}
+                >
+                  {t(opt.labelKey)}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Collapsible Quick Guide Strip */}
@@ -565,9 +653,9 @@ export const ProblemsView: React.FC = () => {
               <th
                 className="px-4 sm:px-6 py-3.5"
                 aria-sort={
-                  sortMode === 'rating_asc'
+                  effectiveSortMode === 'rating_asc'
                     ? 'ascending'
-                    : sortMode === 'rating_desc'
+                    : effectiveSortMode === 'rating_desc'
                       ? 'descending'
                       : 'none'
                 }
@@ -576,18 +664,18 @@ export const ProblemsView: React.FC = () => {
                   type="button"
                   onClick={cycleSortMode}
                   title={
-                    sortMode === 'rating_asc'
+                    effectiveSortMode === 'rating_asc'
                       ? t('problems.sort_rating_asc')
-                      : sortMode === 'rating_desc'
+                      : effectiveSortMode === 'rating_desc'
                         ? t('problems.sort_rating_desc')
                         : t('problems.sort_rating_none')
                   }
                   className="inline-flex items-center gap-1 font-semibold uppercase hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
                 >
                   <span>{t('problems.rating')}</span>
-                  {sortMode === 'rating_asc' ? (
+                  {effectiveSortMode === 'rating_asc' ? (
                     <ArrowUp className="w-3.5 h-3.5 text-pink-500" />
-                  ) : sortMode === 'rating_desc' ? (
+                  ) : effectiveSortMode === 'rating_desc' ? (
                     <ArrowDown className="w-3.5 h-3.5 text-pink-500" />
                   ) : (
                     <ArrowUpDown className="w-3.5 h-3.5 opacity-60" />
@@ -596,26 +684,61 @@ export const ProblemsView: React.FC = () => {
               </th>
               <th className="px-4 sm:px-6 py-3.5 text-center">{t('problems.points')}</th>
               <th className="px-4 sm:px-6 py-3.5 text-right">{t('problems.limits')}</th>
+              {isAuthenticated && (
+                <th
+                  className="px-4 sm:px-6 py-3.5 text-right whitespace-nowrap"
+                  aria-sort={
+                    effectiveSortMode === 'progress_asc'
+                      ? 'ascending'
+                      : effectiveSortMode === 'progress_desc'
+                        ? 'descending'
+                        : 'none'
+                  }
+                >
+                  <button
+                    type="button"
+                    data-testid="problems-progress-sort-btn"
+                    onClick={cycleProgressSortMode}
+                    title={
+                      effectiveSortMode === 'progress_asc'
+                        ? t('problems.sort_progress_asc')
+                        : effectiveSortMode === 'progress_desc'
+                          ? t('problems.sort_progress_desc')
+                          : t('problems.sort_progress_none')
+                    }
+                    className="inline-flex items-center justify-end gap-1 font-semibold uppercase hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
+                  >
+                    <span>{t('problems.progress')}</span>
+                    {effectiveSortMode === 'progress_asc' ? (
+                      <ArrowUp className="w-3.5 h-3.5 text-pink-500" />
+                    ) : effectiveSortMode === 'progress_desc' ? (
+                      <ArrowDown className="w-3.5 h-3.5 text-pink-500" />
+                    ) : (
+                      <ArrowUpDown className="w-3.5 h-3.5 opacity-60" />
+                    )}
+                  </button>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-900/8 dark:divide-white/8 font-medium">
             {loading ? (
               [0, 1, 2, 3, 4].map((idx) => (
                 <tr key={idx}>
-                  <td colSpan={5} className="px-4 sm:px-6 py-4">
+                  <td colSpan={isAuthenticated ? 6 : 5} className="px-4 sm:px-6 py-4">
                     <div className="h-5 rounded-lg bg-slate-200/70 dark:bg-white/10 animate-pulse" />
                   </td>
                 </tr>
               ))
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 sm:px-6 py-10 text-center text-slate-500 dark:text-slate-400">
+                <td colSpan={isAuthenticated ? 6 : 5} className="px-4 sm:px-6 py-10 text-center text-slate-500 dark:text-slate-400">
                   {t('problems.empty')}
                 </td>
               </tr>
             ) : (
               filtered.map((prob) => {
-                const isSolved = solvedCodes.has(prob.code);
+                const isSolved = Boolean(prob.user_is_solved ?? solvedCodes.has(prob.code));
                 return (
                   <tr key={prob.code} className="hover:bg-white/50 dark:hover:bg-white/5 transition">
                     <td className="px-4 sm:px-6 py-3.5 font-mono font-semibold text-pink-600 dark:text-pink-300 whitespace-nowrap">
@@ -671,6 +794,21 @@ export const ProblemsView: React.FC = () => {
                     <td className="px-4 sm:px-6 py-3.5 text-right text-xs font-mono tabular-nums-meta text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {prob.time_limit}s / {Math.round(prob.memory_limit / 1024)}MB
                     </td>
+                    {isAuthenticated && (
+                      <td className="px-4 sm:px-6 py-3.5 text-right whitespace-nowrap">
+                        <ProblemProgressCell
+                          problemCode={prob.code}
+                          bestScore={prob.user_best_score}
+                          maxScore={prob.points}
+                          isSolved={isSolved}
+                          hasAttempted={Boolean(prob.user_has_attempted)}
+                          bestSubmissionId={prob.user_best_submission_id}
+                          solvedAriaLabel={t('problems.filter_solved')}
+                          untriedAriaLabel={t('problems.untried_label')}
+                          linkTitle={t('problems.view_best_submission')}
+                        />
+                      </td>
+                    )}
                   </tr>
                 );
               })

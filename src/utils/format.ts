@@ -137,3 +137,16 @@ export async function computeSha256Hex(buffer: ArrayBuffer): Promise<string | un
   const bytes = new Uint8Array(hashBuffer);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+/**
+ * Formats a numeric problem or contest score compactly (`7 -> "7"`, `3.5 -> "3.5"`, `0 -> "0"`),
+ * stripping trailing fractional zeros and normalizing invalid or negative zero values to `"0"`.
+ */
+export function formatCompactScore(score: number | null | undefined): string {
+  if (score === null || score === undefined || !Number.isFinite(score)) {
+    return '0';
+  }
+  const rounded = Number(score.toFixed(3));
+  const clean = Math.abs(rounded) < 1e-9 ? 0 : Math.max(0, rounded);
+  return String(clean);
+}

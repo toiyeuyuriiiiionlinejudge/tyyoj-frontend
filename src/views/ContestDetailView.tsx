@@ -3,10 +3,13 @@
  * countdown, problem list, standings/scoreboard, clarifications, statistics, and admin bar.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Trophy,
   Clock,
   Users,
@@ -44,7 +47,14 @@ import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
 import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
+import { ProblemProgressCell } from '../components/ProblemProgressCell';
 import { parseApiError, type ParsedApiError } from '../utils/apiError';
+import {
+  compareProblemProgress,
+  matchesProblemProgressFilter,
+  resolveItemProgress,
+  type ProblemProgressFilter,
+} from '../utils/problemProgress';
 import { exportContestToPdf, type ContestExportPacket } from '../utils/olympiadPdfExporter';
 import { getSubmissionPath } from '../utils/submissionUrl';
 import { useAuth } from '../context/useAuth';
@@ -73,6 +83,10 @@ interface ContestProblemDetail {
   my_attempts: number;
   is_solved: boolean;
   is_pretest_passed?: boolean;
+  user_best_score?: number | null;
+  user_is_solved?: boolean;
+  user_has_attempted?: boolean;
+  user_best_submission_id?: string | null;
 }
 
 interface ContestAnnouncementItem {
@@ -409,6 +423,40 @@ export const ContestDetailView: React.FC = () => {
   } | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportPdfError, setExportPdfError] = useState<ParsedApiError | null>(null);
+  const [problemProgressFilter, setProblemProgressFilter] = useState<ProblemProgressFilter>('all');
+  const [problemProgressSort, setProblemProgressSort] = useState<'' | 'progress_desc' | 'progress_asc'>('');
+
+  const isAuthenticated = Boolean(token && user);
+  const displayedContestProblems = useMemo(() => {
+    const raw = contest?.problems ?? [];
+    if (!isAuthenticated) return raw;
+    const filtered = raw.filter((p) => {
+      const resolved = resolveItemProgress(p);
+      return matchesProblemProgressFilter(
+        resolved.hasAttempted,
+        resolved.isSolved,
+        problemProgressFilter,
+      );
+    });
+    if (problemProgressSort === 'progress_asc') {
+      return [...filtered].sort((a, b) => compareProblemProgress(a, b, 'asc'));
+    }
+    if (problemProgressSort === 'progress_desc') {
+      return [...filtered].sort((a, b) => compareProblemProgress(a, b, 'desc'));
+    }
+    return filtered;
+  }, [contest?.problems, isAuthenticated, problemProgressFilter, problemProgressSort]);
+
+  const cycleContestProgressSort = () => {
+    if (!isAuthenticated) return;
+    setProblemProgressSort((prev) =>
+      prev === 'progress_desc'
+        ? 'progress_asc'
+        : prev === 'progress_asc'
+          ? ''
+          : 'progress_desc',
+    );
+  };
 
   const notify = useCallback((text: string, isError = false) => {
     setToastMsg({ text, isError });
@@ -1488,6 +1536,39 @@ export const ContestDetailView: React.FC = () => {
                 </div>
               </div>
 
+              {isAuthenticated && contest.problems.length > 0 && (
+                <div className="px-5 py-2.5 border-b border-slate-900/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.015] flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 mr-1">
+                    {t('problems.progress_filter_label')}:
+                  </span>
+                  {(
+                    [
+                      { id: 'all', labelKey: 'problems.filter_all' },
+                      { id: 'untried', labelKey: 'problems.filter_untried' },
+                      { id: 'partial', labelKey: 'problems.filter_partial' },
+                      { id: 'solved', labelKey: 'problems.filter_solved' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = problemProgressFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`contest-progress-filter-${opt.id}`}
+                        onClick={() => setProblemProgressFilter(opt.id)}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                          active
+                            ? 'bg-pink-600 dark:bg-[#f472b6] text-white dark:text-[#070b14] border-pink-600 dark:border-[#f472b6] shadow-xs'
+                            : 'bg-white/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-900/10 dark:border-white/10 hover:border-pink-400/50'
+                        }`}
+                      >
+                        {t(opt.labelKey)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <div className="w-full overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-900/[0.025] dark:bg-white/[0.025] text-slate-600 dark:text-slate-300 uppercase border-b border-slate-900/10 dark:border-white/10">
@@ -1497,63 +1578,96 @@ export const ContestDetailView: React.FC = () => {
                       <th className="py-2.5 px-4 whitespace-nowrap text-right">
                         {t('contest.problem_col_points')}
                       </th>
-                      <th className="py-2.5 px-4 whitespace-nowrap text-right">
-                        {t('contest.problem_col_status')}
-                      </th>
+                      {isAuthenticated && (
+                        <th
+                          className="py-2.5 px-4 whitespace-nowrap text-right"
+                          aria-sort={
+                            problemProgressSort === 'progress_asc'
+                              ? 'ascending'
+                              : problemProgressSort === 'progress_desc'
+                                ? 'descending'
+                                : 'none'
+                          }
+                        >
+                          <button
+                            type="button"
+                            data-testid="contest-progress-sort-btn"
+                            onClick={cycleContestProgressSort}
+                            title={
+                              problemProgressSort === 'progress_asc'
+                                ? t('problems.sort_progress_asc')
+                                : problemProgressSort === 'progress_desc'
+                                  ? t('problems.sort_progress_desc')
+                                  : t('problems.sort_progress_none')
+                            }
+                            className="inline-flex items-center justify-end gap-1 font-semibold uppercase hover:text-pink-600 dark:hover:text-pink-300 transition cursor-pointer"
+                          >
+                            <span>{t('contest.problem_col_progress')}</span>
+                            {problemProgressSort === 'progress_asc' ? (
+                              <ArrowUp className="w-3.5 h-3.5 text-pink-500" />
+                            ) : problemProgressSort === 'progress_desc' ? (
+                              <ArrowDown className="w-3.5 h-3.5 text-pink-500" />
+                            ) : (
+                              <ArrowUpDown className="w-3.5 h-3.5 opacity-60" />
+                            )}
+                          </button>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
-                    {contest.problems.map((p) => (
-                      <tr key={p.code} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
-                        <td className="py-3 px-4 font-mono font-bold text-pink-600 dark:text-pink-400 whitespace-nowrap">
-                          {p.label || p.letter}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Link
-                              to={`/problem/${p.code}?contest=${contest.key}`}
-                              className="font-semibold text-slate-900 dark:text-white hover:text-pink-600 dark:hover:text-pink-400 hover:underline"
-                            >
-                              {p.name}
-                            </Link>
-                            {typeof p.difficulty_rating === 'number' && (
-                              <DifficultyRatingBadge rating={p.difficulty_rating} size="sm" />
-                            )}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums-meta">
-                            {p.time_limit}s / {Math.ceil(p.memory_limit / 1024)}MB
-                            {p.max_submissions !== null &&
-                              ` • ${t('contest.max_subs_prefix')} ${p.max_submissions} ${t('contest.max_subs_suffix')}`}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold whitespace-nowrap tabular-nums-meta">
-                          {p.points}
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          {p.is_solved ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-bold tabular-nums-meta">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              AC ({p.my_best_score})
-                            </span>
-                          ) : p.is_pretest_passed ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/12 border border-cyan-500/25 text-cyan-700 dark:text-cyan-300 font-bold tabular-nums-meta">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              {t('verdict.pretest_passed')} ({p.my_best_score})
-                            </span>
-                          ) : p.my_attempts > 0 ? (
-                            <span className="px-2 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 font-mono tabular-nums-meta">
-                              {p.my_best_score} ({p.my_attempts}x)
-                            </span>
-                          ) : (
-                            <span className="text-slate-400">—</span>
+                    {displayedContestProblems.map((p) => {
+                      const prog = resolveItemProgress(p);
+                      return (
+                        <tr key={p.code} className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]">
+                          <td className="py-3 px-4 font-mono font-bold text-pink-600 dark:text-pink-400 whitespace-nowrap">
+                            {p.label || p.letter}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                to={`/problem/${p.code}?contest=${contest.key}`}
+                                className="font-semibold text-slate-900 dark:text-white hover:text-pink-600 dark:hover:text-pink-400 hover:underline"
+                              >
+                                {p.name}
+                              </Link>
+                              {typeof p.difficulty_rating === 'number' && (
+                                <DifficultyRatingBadge rating={p.difficulty_rating} size="sm" />
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums-meta">
+                              {p.time_limit}s / {Math.ceil(p.memory_limit / 1024)}MB
+                              {p.max_submissions !== null &&
+                                ` • ${t('contest.max_subs_prefix')} ${p.max_submissions} ${t('contest.max_subs_suffix')}`}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono font-semibold whitespace-nowrap tabular-nums-meta">
+                            {p.points}
+                          </td>
+                          {isAuthenticated && (
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <ProblemProgressCell
+                                problemCode={p.code}
+                                bestScore={prog.bestScore}
+                                maxScore={p.points}
+                                isSolved={prog.isSolved}
+                                hasAttempted={prog.hasAttempted}
+                                bestSubmissionId={p.user_best_submission_id}
+                                isPretestPassed={Boolean(p.is_pretest_passed)}
+                                pretestLabel={t('verdict.pretest_passed')}
+                                solvedAriaLabel={t('problems.filter_solved')}
+                                untriedAriaLabel={t('problems.untried_label')}
+                                linkTitle={t('problems.view_best_submission')}
+                              />
+                            </td>
                           )}
-                        </td>
-                      </tr>
-                    ))}
-                    {contest.problems.length === 0 && (
+                        </tr>
+                      );
+                    })}
+                    {displayedContestProblems.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="py-6 text-center text-slate-500 dark:text-slate-400">
-                          {t('contest.empty_problems')}
+                        <td colSpan={isAuthenticated ? 4 : 3} className="py-6 text-center text-slate-500 dark:text-slate-400">
+                          {contest.problems.length === 0 ? t('contest.empty_problems') : t('problems.empty')}
                         </td>
                       </tr>
                     )}
