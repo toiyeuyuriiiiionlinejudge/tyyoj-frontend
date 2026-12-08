@@ -32,6 +32,7 @@ import {
   ListChecks,
   RotateCcw,
   Loader2,
+  Pencil,
 } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorView, keymap } from '@codemirror/view';
@@ -393,6 +394,7 @@ export const ProblemDetailView: React.FC = () => {
     };
   }, [code, token, globalLang, contestKey, t, applyProblemData, problemAuthKey]);
 
+  const canEditProblem = Boolean(token && user && problem?.can_edit === true);
   const canManageData = Boolean(token && user && (problem?.can_manage_data ?? problem?.can_edit));
   const canTranslate = Boolean(
     token &&
@@ -1579,6 +1581,16 @@ export const ProblemDetailView: React.FC = () => {
             )}
             <span>{exportingPdf ? t('problem.export_pdf_loading') : t('problem.export_pdf')}</span>
           </button>
+          {canEditProblem && problem && (
+            <Link
+              to={`/admin/problems/${encodeURIComponent(problem.code)}`}
+              data-testid="problem-edit-btn"
+              className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[32px] text-xs font-semibold border border-pink-500/30 dark:border-pink-400/30 text-pink-700 dark:text-pink-300 hover:border-pink-400/70 transition"
+            >
+              <Pencil className="w-3.5 h-3.5 text-pink-500 shrink-0" />
+              <span>{t('problem.edit_btn')}</span>
+            </Link>
+          )}
           {canManageData && problem && (
             <Link
               to={`/admin/problems/${problem.code}/data`}

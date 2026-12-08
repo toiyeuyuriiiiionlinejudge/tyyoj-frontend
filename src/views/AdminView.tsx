@@ -37,6 +37,7 @@ import {
   ExternalLink,
   Cloud,
   FileWarning,
+  History,
   PanelLeftClose,
   PanelLeftOpen,
   Play,
@@ -58,6 +59,7 @@ import { WpAdminOrganizationEditor } from '../components/WpAdminOrganizationEdit
 import { AdminMediaPanel } from '../components/AdminMediaPanel';
 import { AdminCloudflaredPanel } from '../components/AdminCloudflaredPanel';
 import { AdminSystemLogsPanel } from '../components/AdminSystemLogsPanel';
+import { AdminAuditLogsPanel } from '../components/AdminAuditLogsPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
@@ -254,7 +256,8 @@ type TabKey =
   | 'media'
   | 'tickets'
   | 'cloudflared'
-  | 'logs';
+  | 'logs'
+  | 'audit_logs';
 
 export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => {
   const { token, user } = useAuth();
@@ -267,7 +270,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     const tabParam = searchParams.get('tab') as TabKey | null;
     if (
       tabParam &&
-      ['overview', 'problems', 'contests', 'organizations', 'blogs', 'submissions', 'users', 'judges', 'media', 'tickets', 'cloudflared', 'logs'].includes(tabParam)
+      ['overview', 'problems', 'contests', 'organizations', 'blogs', 'submissions', 'users', 'judges', 'media', 'tickets', 'cloudflared', 'logs', 'audit_logs'].includes(tabParam)
     ) {
       return tabParam;
     }
@@ -1048,6 +1051,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     { key: 'tickets', label: t('admin.tickets_config'), icon: Settings },
     { key: 'cloudflared', label: 'Cloudflared', icon: Cloud },
     { key: 'logs', label: t('admin.logs_errors'), icon: FileWarning },
+    { key: 'audit_logs', label: t('admin.audit_logs'), icon: History },
   ];
   const tabs = allTabs.filter((tab) => canSeeAdminTab(user, tab.key));
 
@@ -2543,6 +2547,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             initialQuery={searchParams.get('q') || ''}
             onToast={showToast}
           />
+        )}
+
+        {/* TAB 12: ADMIN AUDIT LOGS & SAFE REVERT (OWNER & SUPER ADMIN ONLY) */}
+        {activeTab === 'audit_logs' && isAdminGlobal && (
+          <AdminAuditLogsPanel token={token || ''} onToast={showToast} />
         )}
           </div>
         </div>

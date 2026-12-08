@@ -196,6 +196,14 @@ const AppShell: React.FC = () => {
               }
             />
             <Route
+              path="/admin/audit-logs"
+              element={
+                <ProtectedRoute requireAdminAccess>
+                  <AdminView key="admin-audit-logs" initialTab="audit_logs" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/problems/:code"
               element={
                 <ProtectedRoute>
