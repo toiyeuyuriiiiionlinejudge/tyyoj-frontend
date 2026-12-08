@@ -31,6 +31,7 @@ import {
   Minimize2,
   ListChecks,
   RotateCcw,
+  Loader2,
 } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorView, keymap } from '@codemirror/view';
@@ -54,6 +55,7 @@ import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 import { hasAnyEffectivePermission, isGlobalAdmin } from '../utils/permissions';
 import { parseApiError, reportClientError, type ParsedApiError } from '../utils/apiError';
+import { exportProblemToPdf } from '../utils/olympiadPdfExporter';
 import { queryClient } from '../utils/realtime';
 import {
   CaseExecutionResult,
@@ -171,6 +173,7 @@ export const ProblemDetailView: React.FC = () => {
   const [consoleTab, setConsoleTab] = useState<'output' | 'diff' | 'stderr'>('output');
   const [ideRunningMode, setIdeRunningMode] = useState<'single' | 'all' | null>(null);
   const [ideError, setIdeError] = useState<string | null>(null);
+  const [exportingPdf, setExportingPdf] = useState<boolean>(false);
 
   const preferredLang = (user?.default_language || 'CPP14').toUpperCase();
   const problemAuthKey = `${code || ''}:${contestKey || ''}:${token ? user?.id ?? 'auth' : 'guest'}`;
@@ -805,6 +808,67 @@ export const ProblemDetailView: React.FC = () => {
   };
 
   const hasValidPdf = isValidPdfUrl(problem.pdf_url);
+
+  const handleExportProblemPdf = async () => {
+    if (exportingPdf) return;
+    const {
+      code,
+      name,
+      points,
+      time_limit,
+      memory_limit,
+      io_method,
+      io_input_file,
+      io_output_file,
+      description,
+      input_format,
+      output_format,
+      constraints,
+      notes,
+      samples,
+      pdf_url,
+    } = problem;
+    const hasStatementContent = Boolean(
+      description?.trim() ||
+        input_format?.trim() ||
+        output_format?.trim() ||
+        constraints?.trim() ||
+        notes?.trim() ||
+        (samples && samples.length > 0),
+    );
+    if (!hasStatementContent && hasValidPdf) {
+      window.open(pdf_url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    setExportingPdf(true);
+    try {
+      await exportProblemToPdf(
+        {
+          code,
+          name,
+          points,
+          time_limit,
+          memory_limit,
+          io_method,
+          io_input_file,
+          io_output_file,
+          statement: description,
+          input_format,
+          output_format,
+          constraints,
+          notes,
+          samples,
+          pdf_url,
+        },
+        globalLang === 'en' ? 'en' : 'vi',
+      );
+    } catch (err) {
+      setApiError(parseApiError({ message: err instanceof Error ? err.message : t('problem.export_pdf_err') }, t('problem.export_pdf_err')));
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   const ALL_LANGUAGE_OPTIONS = [
     { value: 'CPP14', label: 'C++14 (GCC 14)' },
@@ -1501,6 +1565,20 @@ export const ProblemDetailView: React.FC = () => {
         </nav>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="problem-export-pdf-btn"
+            onClick={() => void handleExportProblemPdf()}
+            disabled={exportingPdf}
+            className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[32px] text-xs font-semibold border border-pink-500/25 hover:border-pink-400/60 disabled:opacity-60 cursor-pointer"
+          >
+            {exportingPdf ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-500" />
+            ) : (
+              <FileText className="w-3.5 h-3.5 text-pink-500" />
+            )}
+            <span>{exportingPdf ? t('problem.export_pdf_loading') : t('problem.export_pdf')}</span>
+          </button>
           {canManageData && problem && (
             <Link
               to={`/admin/problems/${problem.code}/data`}

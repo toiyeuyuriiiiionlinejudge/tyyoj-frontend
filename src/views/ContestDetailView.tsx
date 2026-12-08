@@ -33,15 +33,19 @@ import {
   Plus,
   Loader2,
   RefreshCw,
+  FileText,
 } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { ModalShell } from '../components/ModalShell';
+import { ApiErrorAlert } from '../components/ApiErrorAlert';
 import { ToastPortal } from '../components/Portal';
 import { TranslationModal } from '../components/TranslationModal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
 import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
+import { parseApiError, type ParsedApiError } from '../utils/apiError';
+import { exportContestToPdf, type ContestExportPacket } from '../utils/olympiadPdfExporter';
 import { getSubmissionPath } from '../utils/submissionUrl';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
@@ -403,6 +407,8 @@ export const ContestDetailView: React.FC = () => {
     completed: number;
     progress_percent: number;
   } | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportPdfError, setExportPdfError] = useState<ParsedApiError | null>(null);
 
   const notify = useCallback((text: string, isError = false) => {
     setToastMsg({ text, isError });
@@ -796,6 +802,40 @@ export const ContestDetailView: React.FC = () => {
     }
   };
 
+  const handleExportContestPdf = async () => {
+    if (!key || exportingPdf) return;
+    setExportingPdf(true);
+    setExportPdfError(null);
+    const exportLang = globalLang === 'en' ? 'en' : 'vi';
+    try {
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(
+        `/api/v2/contest/${encodeURIComponent(key)}/export-statements?lang=${exportLang}`,
+        { headers },
+      );
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setExportPdfError(parseApiError(d, t('contest.export_pdf_err'), res.status));
+        return;
+      }
+      if (!d?.contest || !Array.isArray(d?.problems)) {
+        setExportPdfError(parseApiError(null, t('contest.export_pdf_err'), res.status));
+        return;
+      }
+      await exportContestToPdf(d as ContestExportPacket, exportLang);
+    } catch (err) {
+      setExportPdfError(
+        parseApiError(
+          { message: err instanceof Error ? err.message : t('contest.export_pdf_err') },
+          t('contest.export_pdf_err'),
+        ),
+      );
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   const handleAddAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!key || !token || !annTitle.trim()) return;
@@ -1124,6 +1164,22 @@ export const ContestDetailView: React.FC = () => {
               </>
             )}
 
+            {(contest.show_problems || contest.can_edit) && (
+              <button
+                type="button"
+                data-testid="contest-export-pdf-btn"
+                onClick={() => void handleExportContestPdf()}
+                disabled={exportingPdf}
+                className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold border border-pink-500/25 hover:border-pink-400/60 disabled:opacity-60 cursor-pointer"
+              >
+                {exportingPdf ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-500" />
+                ) : (
+                  <FileText className="w-3.5 h-3.5 text-pink-500" />
+                )}
+                <span>{exportingPdf ? t('contest.export_pdf_loading') : t('contest.export_pdf')}</span>
+              </button>
+            )}
             {Boolean(token && user && contest.can_edit) && (
               <>
                 <button
@@ -1225,6 +1281,10 @@ export const ContestDetailView: React.FC = () => {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{t('contests.freeze_notice')}</span>
           </div>
+        )}
+
+        {exportPdfError && (
+          <ApiErrorAlert error={exportPdfError} onDismiss={() => setExportPdfError(null)} />
         )}
 
         {(() => {
@@ -1382,33 +1442,50 @@ export const ContestDetailView: React.FC = () => {
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   {t('contest.problems_heading')}
                 </h2>
-                {Boolean(token && user && contest.can_edit) && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to="/problems"
-                      className="tyyoj-btn-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+                <div className="flex flex-wrap items-center gap-2">
+                  {(contest.show_problems || contest.can_edit) && (
+                    <button
+                      type="button"
+                      onClick={() => void handleExportContestPdf()}
+                      disabled={exportingPdf}
+                      className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-pink-500/25 hover:border-pink-400/60 disabled:opacity-60 cursor-pointer"
                     >
-                      {t('contest.btn_all_problems')}
-                    </Link>
-                    {(contest.can_download_data ?? contest.can_edit) && (
-                      <button
-                        onClick={handleDownloadData}
-                        className="tyyoj-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      {exportingPdf ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-500" />
+                      ) : (
+                        <FileText className="w-3.5 h-3.5 text-pink-500" />
+                      )}
+                      <span>{exportingPdf ? t('contest.export_pdf_loading') : t('contest.export_pdf')}</span>
+                    </button>
+                  )}
+                  {Boolean(token && user && contest.can_edit) && (
+                    <>
+                      <Link
+                        to="/problems"
+                        className="tyyoj-btn-secondary px-2.5 py-1.5 rounded-lg text-xs font-semibold"
                       >
-                        <Download className="w-3.5 h-3.5" />
-                        {t('contest.btn_download_data')}
-                      </button>
-                    )}
-                    {(contest.can_publish_problems ?? contest.can_edit) && (
-                      <button
-                        onClick={handleMakeProblemsPublic}
-                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
-                      >
-                        {t('contest.btn_make_public')}
-                      </button>
-                    )}
-                  </div>
-                )}
+                        {t('contest.btn_all_problems')}
+                      </Link>
+                      {(contest.can_download_data ?? contest.can_edit) && (
+                        <button
+                          onClick={handleDownloadData}
+                          className="tyyoj-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          {t('contest.btn_download_data')}
+                        </button>
+                      )}
+                      {(contest.can_publish_problems ?? contest.can_edit) && (
+                        <button
+                          onClick={handleMakeProblemsPublic}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          {t('contest.btn_make_public')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
 
               <div className="w-full overflow-x-auto">

@@ -202,6 +202,7 @@ function expandMathInMdast(
   mathEntries: MathEntry[],
   hiddenEntries: PreparedHiddenNode[],
   hiddenLabel?: string,
+  omitHidden = false,
 ) {
   if (!node.children || !Array.isArray(node.children)) return;
 
@@ -223,11 +224,13 @@ function expandMathInMdast(
       }
       const mHidden = trimmedVal.match(HIDDEN_TOKEN_EXACT_RE);
       if (mHidden) {
-        const hiddenEntry = hiddenEntries[Number(mHidden[1])];
-        if (hiddenEntry && hiddenEntry.block) {
-          nextChildren.push(makeHiddenMdastNode(hiddenEntry, hiddenLabel));
-          continue;
+        if (!omitHidden) {
+          const hiddenEntry = hiddenEntries[Number(mHidden[1])];
+          if (hiddenEntry && hiddenEntry.block) {
+            nextChildren.push(makeHiddenMdastNode(hiddenEntry, hiddenLabel));
+          }
         }
+        continue;
       }
     }
 
@@ -251,7 +254,7 @@ function expandMathInMdast(
           if (entry) {
             nextChildren.push(makeMathMdastNode(entry, false));
           }
-        } else if (kind === 'HIDDEN') {
+        } else if (kind === 'HIDDEN' && !omitHidden) {
           const hiddenEntry = hiddenEntries[idx];
           if (hiddenEntry) {
             nextChildren.push(makeHiddenMdastNode(hiddenEntry, hiddenLabel));
@@ -266,7 +269,7 @@ function expandMathInMdast(
       continue;
     }
 
-    expandMathInMdast(child, mathEntries, hiddenEntries, hiddenLabel);
+    expandMathInMdast(child, mathEntries, hiddenEntries, hiddenLabel, omitHidden);
     nextChildren.push(child);
   }
   node.children = nextChildren;
@@ -383,17 +386,27 @@ function prepareSanitizedMarkdown(raw: string): {
   return { sanitized: restored, mathEntries, preparedHidden };
 }
 
-const ProseSegment: React.FC<{
+/**
+ * Shared GFM + KaTeX + DOMPurify prose renderer usable both in interactive UI
+ * (`ProseSegment`) and clean vector A4 print/PDF pipelines without Router/I18n hooks.
+ */
+export const PureProseSegment: React.FC<{
   content: string;
   className?: string;
   showHiddenPreview?: boolean;
-}> = ({ content, className = '', showHiddenPreview = false }) => {
-  const { t } = useI18n();
+  hiddenLabel?: string;
+  printable?: boolean;
+}> = ({
+  content,
+  className = '',
+  showHiddenPreview = false,
+  hiddenLabel,
+  printable = false,
+}) => {
   const { sanitized, mathEntries, preparedHidden } = useMemo(
     () => prepareSanitizedMarkdown(content),
     [content],
   );
-  const hiddenLabel = showHiddenPreview ? t('markdown.hidden_preview_badge') : undefined;
 
   const remarkPlugins = useMemo(
     () => [
@@ -401,17 +414,21 @@ const ProseSegment: React.FC<{
       function remarkRestoreMath() {
         return (tree: MdastGenericNode) => {
           if (mathEntries.length > 0 || preparedHidden.length > 0) {
-            expandMathInMdast(tree, mathEntries, preparedHidden, hiddenLabel);
+            expandMathInMdast(tree, mathEntries, preparedHidden, hiddenLabel, printable);
           }
         };
       },
     ],
-    [mathEntries, preparedHidden, hiddenLabel],
+    [mathEntries, preparedHidden, hiddenLabel, printable],
   );
 
   return (
     <div
-      className={`tyyoj-markdown max-w-none ${showHiddenPreview ? 'tyyoj-markdown-preview' : ''} ${className}`}
+      className={
+        printable
+          ? className
+          : `tyyoj-markdown max-w-none ${showHiddenPreview ? 'tyyoj-markdown-preview' : ''} ${className}`
+      }
     >
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
@@ -428,16 +445,36 @@ const ProseSegment: React.FC<{
           [rehypeSanitize, customSanitizeSchema],
         ]}
         components={{
-          table: ({ children }) => (
-            <div className="overflow-x-auto my-3">
+          table: ({ children }) =>
+            printable ? (
               <table>{children}</table>
-            </div>
-          ),
+            ) : (
+              <div className="overflow-x-auto my-3">
+                <table>{children}</table>
+              </div>
+            ),
         }}
       >
         {sanitized}
       </ReactMarkdown>
     </div>
+  );
+};
+
+const ProseSegment: React.FC<{
+  content: string;
+  className?: string;
+  showHiddenPreview?: boolean;
+}> = ({ content, className = '', showHiddenPreview = false }) => {
+  const { t } = useI18n();
+  const hiddenLabel = showHiddenPreview ? t('markdown.hidden_preview_badge') : undefined;
+  return (
+    <PureProseSegment
+      content={content}
+      className={className}
+      showHiddenPreview={showHiddenPreview}
+      hiddenLabel={hiddenLabel}
+    />
   );
 };
 
