@@ -15,11 +15,13 @@ import {
   Megaphone,
   Pin,
   Sparkles,
+  Swords,
   Terminal,
   Trophy,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { DailyCheckInCard } from '../components/DailyCheckInCard';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { BlogPostItem } from '../types/blog';
 import { formatDate } from '../utils/format';
@@ -148,6 +150,9 @@ export const HomeView: React.FC = () => {
         </div>
       </section>
 
+      {/* Daily Check-In Streak Card (Authenticated & not claimed today) */}
+      <DailyCheckInCard />
+
       {/* Role-aware Quick Resume or 3-Step Guest Guide */}
       {user ? (
         <section className="rounded-2xl tyyoj-glass p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -170,6 +175,10 @@ export const HomeView: React.FC = () => {
             <Link to="/contests" className="tyyoj-btn-secondary px-3.5 py-2 text-xs min-h-[36px]">
               <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               {t('home.resume_contests')}
+            </Link>
+            <Link to="/pvp" className="tyyoj-btn-secondary px-3.5 py-2 text-xs min-h-[36px]">
+              <Swords className="w-3.5 h-3.5 text-pink-500 dark:text-pink-400" />
+              {t('nav.pvp')}
             </Link>
           </div>
         </section>

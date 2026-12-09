@@ -27,7 +27,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (res.ok) {
         const json = await res.json();
         setUser(json.data);
-      } else {
+      } else if (res.status === 401) {
         localStorage.removeItem('tyyoj_token');
         setToken(null);
         setUser(null);
@@ -52,7 +52,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (res.ok) {
           const json = await res.json();
           if (active) setUser(json.data);
-        } else {
+        } else if (res.status === 401) {
           localStorage.removeItem('tyyoj_token');
           if (active) {
             setToken(null);

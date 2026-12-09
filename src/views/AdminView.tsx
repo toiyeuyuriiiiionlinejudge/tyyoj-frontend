@@ -60,6 +60,7 @@ import { AdminMediaPanel } from '../components/AdminMediaPanel';
 import { AdminCloudflaredPanel } from '../components/AdminCloudflaredPanel';
 import { AdminSystemLogsPanel } from '../components/AdminSystemLogsPanel';
 import { AdminAuditLogsPanel } from '../components/AdminAuditLogsPanel';
+import { AdminPvpSettingsPanel } from '../components/AdminPvpSettingsPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
@@ -2528,6 +2529,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 </div>
               </form>
               </div>
+            )}
+
+            {isAdminGlobal && (
+              <AdminPvpSettingsPanel token={token || ''} onToast={showToast} />
             )}
           </div>
         )}

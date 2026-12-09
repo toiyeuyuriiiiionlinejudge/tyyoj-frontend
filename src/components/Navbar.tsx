@@ -27,6 +27,7 @@ import {
   Compass,
   Image as ImageIcon,
   Globe,
+  Swords,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
@@ -55,6 +56,7 @@ export const Navbar: React.FC = () => {
     { to: '/problems', label: t('nav.problems'), icon: Code2 },
     { to: '/submissions', label: t('nav.submissions'), icon: Clock },
     { to: '/contests', label: t('nav.contests'), icon: Trophy },
+    { to: '/pvp', label: t('nav.pvp'), icon: Swords },
     { to: '/rankings', label: t('nav.rankings'), icon: Users },
   ];
 

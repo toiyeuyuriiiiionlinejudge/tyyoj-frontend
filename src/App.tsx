@@ -19,6 +19,7 @@ import { CustomScriptExecutor } from './components/CustomScriptExecutor.tsx';
 import { HomeView } from './views/HomeView.tsx';
 import { ProblemsView } from './views/ProblemsView.tsx';
 import { ProtectedRoute } from './components/ProtectedRoute.tsx';
+import { ActivePvpFloatingCard } from './components/ActivePvpFloatingCard.tsx';
 
 const ProblemDetailView = lazy(() =>
   import('./views/ProblemDetailView.tsx').then((m) => ({ default: m.ProblemDetailView }))
@@ -82,6 +83,12 @@ const ProblemDataEditorView = lazy(() =>
 );
 const AdminProblemEditView = lazy(() =>
   import('./views/AdminProblemEditView.tsx').then((m) => ({ default: m.AdminProblemEditView }))
+);
+const PvpHubView = lazy(() =>
+  import('./views/PvpHubView.tsx').then((m) => ({ default: m.PvpHubView }))
+);
+const PvpMatchView = lazy(() =>
+  import('./views/PvpMatchView.tsx').then((m) => ({ default: m.PvpMatchView }))
 );
 
 const UserPreferencesSync: React.FC = () => {
@@ -180,6 +187,22 @@ const AppShell: React.FC = () => {
             <Route path="/about" element={<AboutView />} />
             <Route path="/liveide" element={<LiveIdeView />} />
             <Route
+              path="/pvp"
+              element={
+                <ProtectedRoute>
+                  <PvpHubView />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/pvp/match/:matchId"
+              element={
+                <ProtectedRoute>
+                  <PvpMatchView />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin"
               element={
                 <ProtectedRoute requireAdminAccess>
@@ -224,6 +247,7 @@ const AppShell: React.FC = () => {
         </Suspense>
       </main>
       <Footer />
+      <ActivePvpFloatingCard />
     </div>
   );
 };

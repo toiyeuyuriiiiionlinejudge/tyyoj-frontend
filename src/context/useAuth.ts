@@ -37,6 +37,11 @@ export interface UserInfo {
   custom_script?: string;
   custom_script_enabled?: boolean;
   current_organization_id?: number | null;
+  pvp_points?: number;
+  pvp_wins?: number;
+  pvp_losses?: number;
+  pvp_draws?: number;
+  checkin_streak?: number;
   permissions: string[];
 }
 
