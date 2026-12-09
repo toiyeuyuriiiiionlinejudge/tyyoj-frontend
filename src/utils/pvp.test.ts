@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  calcWinRatePct,
+  computeReadyCheckPenalty,
   computeRemainingSecs,
   filterAllowedLanguageOptions,
   formatDurationClock,
@@ -116,4 +118,25 @@ test('filterAllowedLanguageOptions and resolveSubmitLanguage respect problem lan
   assert.equal(resolveSubmitLanguage('PYTHON3', 'CPP14', ['PY3']), 'PY3');
   assert.equal(resolveSubmitLanguage('JAVA', 'PY3', ['CPP14', 'PY3']), 'PY3');
   assert.equal(resolveSubmitLanguage('CPP20', 'CPP14', ['CPP14']), 'CPP20');
+});
+
+test('computeReadyCheckPenalty scales linearly per day and caps at maxSecs', () => {
+  assert.deepEqual(computeReadyCheckPenalty(false, 4, 15, 86400), {
+    count: 1,
+    penaltySecs: 15,
+  });
+  assert.deepEqual(computeReadyCheckPenalty(true, 1, 15, 86400), {
+    count: 2,
+    penaltySecs: 30,
+  });
+  assert.deepEqual(computeReadyCheckPenalty(true, 2, 15, 86400), {
+    count: 3,
+    penaltySecs: 45,
+  });
+  assert.deepEqual(computeReadyCheckPenalty(true, 9999, 15, 86400), {
+    count: 10000,
+    penaltySecs: 86400,
+  });
+  assert.equal(calcWinRatePct(3, 1, 0), 75);
+  assert.equal(calcWinRatePct(0, 0, 0), 0);
 });

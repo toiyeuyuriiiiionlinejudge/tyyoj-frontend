@@ -18,10 +18,14 @@ import {
   Clock,
   Code2,
   ExternalLink,
+  Flame,
   Globe,
   Settings,
+  Swords,
+  Trophy,
 } from 'lucide-react';
-import { formatDate } from '../utils/format';
+import { formatCompactScore, formatDate } from '../utils/format';
+import type { ProfileCheckinStats, ProfilePvpStats } from '../utils/pvp';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import {
@@ -86,6 +90,8 @@ interface UserProfileData {
   solved_problems?: Array<string | SolvedProblemItem>;
   rating_brackets?: Record<string, number>;
   submissions?: RecentSubmission[];
+  pvp_stats?: ProfilePvpStats;
+  checkin_stats?: ProfileCheckinStats;
 }
 
 function normalizeSolvedProblem(item: string | SolvedProblemItem): SolvedProblemItem {
@@ -391,6 +397,144 @@ export const ProfileView: React.FC = () => {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* PvP Arena & Daily Check-In Summary Card */}
+      <div
+        data-testid="profile-pvp-checkin-card"
+        className="rounded-2xl tyyoj-glass p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-xl font-medium tracking-[-0.015em] text-slate-900 dark:text-white flex items-center gap-2">
+            <Swords className="w-4 h-4 text-pink-500 shrink-0" />
+            <span>{t('profile.pvp_checkin_title')}</span>
+          </h2>
+          <div className="flex items-center gap-2">
+            <Link to="/rankings?tab=pvp" className="tyyoj-btn-secondary px-3 py-1.5 text-xs">
+              <Trophy className="w-3.5 h-3.5 text-amber-500" />
+              <span>{t('users.tab_pvp')}</span>
+            </Link>
+            <Link to="/rankings?tab=streak" className="tyyoj-btn-secondary px-3 py-1.5 text-xs">
+              <Flame className="w-3.5 h-3.5 text-rose-500" />
+              <span>{t('users.tab_streak')}</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-3.5 rounded-xl tyyoj-glass-subtle">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {t('pvp.stat_points')}
+            </div>
+            <div className="text-xl font-black font-mono tabular-nums-meta text-pink-600 dark:text-pink-300 mt-0.5">
+              {profile.pvp_stats?.pvp_points ?? 0}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl tyyoj-glass-subtle">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {t('pvp.stat_record')} ({profile.pvp_stats?.win_rate ?? 0}%)
+            </div>
+            <div className="text-xl font-black font-mono tabular-nums-meta text-slate-900 dark:text-white mt-0.5">
+              {profile.pvp_stats?.pvp_wins ?? 0}/{profile.pvp_stats?.pvp_losses ?? 0}/
+              {profile.pvp_stats?.pvp_draws ?? 0}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl tyyoj-glass-subtle">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {t('checkin.streak_label')}
+            </div>
+            <div className="text-xl font-black font-mono tabular-nums-meta text-rose-600 dark:text-rose-300 mt-0.5 flex items-center gap-1.5">
+              <Flame className="w-4 h-4 shrink-0" />
+              <span>
+                {profile.checkin_stats?.current_streak ?? 0} {t('checkin.days_unit')}
+              </span>
+              {profile.checkin_stats?.checked_in_today && (
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+              )}
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl tyyoj-glass-subtle">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {t('checkin.best_streak_label')}
+            </div>
+            <div className="text-xl font-black font-mono tabular-nums-meta text-amber-600 dark:text-amber-300 mt-0.5">
+              {profile.checkin_stats?.best_streak ?? 0} {t('checkin.days_unit')}
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 ml-1.5">
+                ({profile.checkin_stats?.total_checkins ?? 0})
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {(profile.pvp_stats?.recent_matches?.length ?? 0) > 0 && (
+          <div className="space-y-2 pt-1">
+            <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              {t('profile.pvp_recent_matches')}
+            </div>
+            <div className="w-full overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <tbody className="divide-y divide-slate-900/8 dark:divide-white/8">
+                  {profile.pvp_stats?.recent_matches.map((m) => (
+                    <tr key={m.match_id}>
+                      <td className="py-2 pr-3 font-semibold">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            m.outcome === 'win'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                              : m.outcome === 'loss'
+                                ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                                : 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-500/30'
+                          }`}
+                        >
+                          {m.outcome === 'win'
+                            ? t('pvp.outcome_win_short')
+                            : m.outcome === 'loss'
+                              ? t('pvp.outcome_loss_short')
+                              : m.outcome === 'cancelled'
+                                ? t('pvp.outcome_cancelled')
+                                : t('pvp.outcome_draw_short')}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3">
+                        <Link
+                          to={`/problem/${encodeURIComponent(m.problem_code)}`}
+                          className="font-mono font-bold text-pink-600 dark:text-pink-300 hover:underline"
+                        >
+                          {m.problem_code}
+                        </Link>
+                      </td>
+                      <td className="py-2 px-3 text-slate-600 dark:text-slate-300">
+                        {t('pvp.vs_opponent')}{' '}
+                        <Link
+                          to={`/user/${encodeURIComponent(m.opponent_username)}`}
+                          className="font-semibold text-slate-900 dark:text-white hover:text-pink-500"
+                        >
+                          {m.opponent_username}
+                        </Link>
+                      </td>
+                      <td className="py-2 px-3 font-mono tabular-nums-meta">
+                        {formatCompactScore(m.my_score)} – {formatCompactScore(m.opponent_score)}
+                      </td>
+                      <td className="py-2 pl-3 text-right font-mono font-bold tabular-nums-meta">
+                        <span
+                          className={
+                            m.points_delta > 0
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : m.points_delta < 0
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-slate-500'
+                          }
+                        >
+                          {m.points_delta > 0 ? `+${m.points_delta}` : m.points_delta}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* About / Bio Section */}

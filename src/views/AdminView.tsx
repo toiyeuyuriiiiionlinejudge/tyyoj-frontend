@@ -43,6 +43,8 @@ import {
   Play,
   ArrowRight,
   AlertOctagon,
+  CalendarCheck2,
+  Swords,
   type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
@@ -60,7 +62,8 @@ import { AdminMediaPanel } from '../components/AdminMediaPanel';
 import { AdminCloudflaredPanel } from '../components/AdminCloudflaredPanel';
 import { AdminSystemLogsPanel } from '../components/AdminSystemLogsPanel';
 import { AdminAuditLogsPanel } from '../components/AdminAuditLogsPanel';
-import { AdminPvpSettingsPanel } from '../components/AdminPvpSettingsPanel';
+import { AdminCheckinPanel } from '../components/AdminCheckinPanel';
+import { AdminPvpPanel } from '../components/AdminPvpPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
@@ -68,6 +71,7 @@ import { useI18n } from '../context/useI18n';
 import { formatDateTime } from '../utils/format';
 import { getJudgeCrashBannerKind } from '../utils/judgeCrash';
 import {
+  type AdminPanelTabKey,
   canSeeAdminTab,
   getAccessibleAdminTabs,
   hasAnyEffectivePermission,
@@ -245,20 +249,7 @@ interface SiteConfigState {
   configured_base_url?: string;
 }
 
-type TabKey =
-  | 'overview'
-  | 'problems'
-  | 'contests'
-  | 'organizations'
-  | 'blogs'
-  | 'submissions'
-  | 'users'
-  | 'judges'
-  | 'media'
-  | 'tickets'
-  | 'cloudflared'
-  | 'logs'
-  | 'audit_logs';
+type TabKey = AdminPanelTabKey;
 
 export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => {
   const { token, user } = useAuth();
@@ -271,7 +262,23 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     const tabParam = searchParams.get('tab') as TabKey | null;
     if (
       tabParam &&
-      ['overview', 'problems', 'contests', 'organizations', 'blogs', 'submissions', 'users', 'judges', 'media', 'tickets', 'cloudflared', 'logs', 'audit_logs'].includes(tabParam)
+      [
+        'overview',
+        'problems',
+        'contests',
+        'organizations',
+        'blogs',
+        'submissions',
+        'users',
+        'checkin',
+        'pvp_system',
+        'judges',
+        'media',
+        'tickets',
+        'cloudflared',
+        'logs',
+        'audit_logs',
+      ].includes(tabParam)
     ) {
       return tabParam;
     }
@@ -1047,6 +1054,8 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     { key: 'blogs', label: t('admin.blogs'), icon: Newspaper },
     { key: 'submissions', label: t('admin.submissions'), icon: Clock },
     { key: 'users', label: t('admin.users_roles'), icon: Users },
+    { key: 'checkin', label: t('admin.checkin_tab'), icon: CalendarCheck2 },
+    { key: 'pvp_system', label: t('admin.pvp_tab'), icon: Swords },
     { key: 'judges', label: t('admin.judges_langs'), icon: Server },
     { key: 'media', label: t('admin.media'), icon: ImageIcon },
     { key: 'tickets', label: t('admin.tickets_config'), icon: Settings },
@@ -2530,11 +2539,17 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               </form>
               </div>
             )}
-
-            {isAdminGlobal && (
-              <AdminPvpSettingsPanel token={token || ''} onToast={showToast} />
-            )}
           </div>
+        )}
+
+        {/* CHECK-IN & STREAK CONSOLE (OWNER & SUPER ADMIN ONLY) */}
+        {activeTab === 'checkin' && isAdminGlobal && (
+          <AdminCheckinPanel token={token || ''} onToast={showToast} />
+        )}
+
+        {/* PVP ARENA SYSTEM CONSOLE (OWNER & SUPER ADMIN ONLY) */}
+        {activeTab === 'pvp_system' && isAdminGlobal && (
+          <AdminPvpPanel token={token || ''} onToast={showToast} />
         )}
 
         {/* TAB 9 COMPLETE */}

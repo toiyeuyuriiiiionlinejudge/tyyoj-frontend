@@ -9,6 +9,10 @@ import { CalendarCheck2, Check, Flame, Gift, Loader2, Sparkles, Swords } from 'l
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { ToastPortal } from './Portal';
+import {
+  DAILY_CHECKIN_UPDATED_EVENT,
+  emitDailyCheckinUpdated,
+} from '../utils/checkinSync';
 import type { CheckinClaimResult, CheckinStatus } from '../utils/pvp';
 
 export const DailyCheckInCard: React.FC = () => {
@@ -44,6 +48,17 @@ export const DailyCheckInCard: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [claimToast]);
 
+  useEffect(() => {
+    const onUpdated = (ev: Event) => {
+      const custom = ev as CustomEvent<Partial<CheckinStatus>>;
+      if (custom.detail) {
+        setStatus((prev) => (prev ? { ...prev, ...custom.detail } : prev));
+      }
+    };
+    window.addEventListener(DAILY_CHECKIN_UPDATED_EVENT, onUpdated);
+    return () => window.removeEventListener(DAILY_CHECKIN_UPDATED_EVENT, onUpdated);
+  }, []);
+
   const handleClaim = async () => {
     if (!token || claiming || !status || status.checked_in_today) return;
     setClaiming(true);
@@ -71,21 +86,21 @@ export const DailyCheckInCard: React.FC = () => {
         return;
       }
       const data = json.data;
+      const patch: Partial<CheckinStatus> = {
+        checked_in_today: true,
+        current_streak: data.new_streak,
+        effective_display_streak: data.new_streak,
+        best_streak: data.new_best_streak,
+        pvp_points: data.new_pvp_points,
+      };
       updateUserLocal({
+        checked_in_today: true,
         pvp_points: data.new_pvp_points,
         checkin_streak: data.new_streak,
+        checkin_best_streak: data.new_best_streak,
       });
-      setStatus((prev) =>
-        prev
-          ? {
-              ...prev,
-              checked_in_today: true,
-              current_streak: data.new_streak,
-              best_streak: data.new_best_streak,
-              pvp_points: data.new_pvp_points,
-            }
-          : prev
-      );
+      setStatus((prev) => (prev ? { ...prev, ...patch } : prev));
+      emitDailyCheckinUpdated(patch);
       setClaimToast(
         t('checkin.claim_success').replace('{points}', String(data.points_awarded))
       );
@@ -96,7 +111,9 @@ export const DailyCheckInCard: React.FC = () => {
     }
   };
 
-  const showCard = Boolean(token && user && status && !status.checked_in_today);
+  const showCard = Boolean(
+    token && user && status && status.checkin_enabled !== false && !status.checked_in_today
+  );
 
   return (
     <>

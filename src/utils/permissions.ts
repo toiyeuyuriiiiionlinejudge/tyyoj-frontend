@@ -14,6 +14,8 @@ export type AdminPanelTabKey =
   | 'blogs'
   | 'submissions'
   | 'users'
+  | 'checkin'
+  | 'pvp_system'
   | 'judges'
   | 'media'
   | 'tickets'
@@ -176,6 +178,10 @@ export function canSeeAdminTab(
       return hasAnyEffectivePermission(user, SUBMISSION_MOD_PERMS);
     case 'users':
       return hasAnyEffectivePermission(user, USER_ADMIN_PERMS);
+    case 'checkin':
+      return isGlobalAdmin(user);
+    case 'pvp_system':
+      return isGlobalAdmin(user);
     case 'judges':
       return isGlobalAdmin(user);
     case 'media':
@@ -205,6 +211,8 @@ const ALL_ADMIN_TABS: readonly AdminPanelTabKey[] = [
   'blogs',
   'submissions',
   'users',
+  'checkin',
+  'pvp_system',
   'judges',
   'media',
   'tickets',

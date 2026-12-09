@@ -29,15 +29,20 @@ import { UserAvatar } from '../components/UserAvatar';
 import { ModalOverlay } from '../components/Portal';
 import { formatCompactScore, formatDateTime } from '../utils/format';
 import {
+  DAILY_CHECKIN_UPDATED_EVENT,
+  PVP_STATE_REFRESH_EVENT,
+  dispatchPvpReadyCheckSync,
+  openDailyCheckinModal,
+} from '../utils/checkinSync';
+import {
   computeRemainingSecs,
   formatDurationClock,
   formatSearchExpansionWindow,
   type PvpHistoryItem,
-  type PvpLeaderboardItem,
   type PvpOverview,
 } from '../utils/pvp';
 
-type HubTab = 'lobby' | 'history' | 'leaderboard';
+type HubTab = 'lobby' | 'history';
 
 function resolveReasonKey(reason: string | null | undefined): string {
   switch (reason) {
@@ -53,6 +58,8 @@ function resolveReasonKey(reason: string | null | undefined): string {
       return 'pvp.reason_draw_both_disconnect';
     case 'surrender':
       return 'pvp.reason_surrender';
+    case 'admin_cancelled':
+      return 'pvp.reason_admin_cancelled';
     default:
       return 'pvp.reason_ac';
   }
@@ -65,8 +72,7 @@ export const PvpHubView: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const rawTab = searchParams.get('tab');
-  const activeTab: HubTab =
-    rawTab === 'history' || rawTab === 'leaderboard' ? rawTab : 'lobby';
+  const activeTab: HubTab = rawTab === 'history' ? 'history' : 'lobby';
 
   const [overview, setOverview] = useState<PvpOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -77,12 +83,9 @@ export const PvpHubView: React.FC = () => {
 
   const [history, setHistory] = useState<PvpHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(rawTab === 'history');
-  const [leaderboard, setLeaderboard] = useState<PvpLeaderboardItem[]>([]);
-  const [leaderboardLoading, setLeaderboardLoading] = useState(rawTab === 'leaderboard');
 
   const setActiveTab = (tab: HubTab) => {
     if (tab === 'history') setHistoryLoading(true);
-    if (tab === 'leaderboard') setLeaderboardLoading(true);
     setSearchParams(tab === 'lobby' ? {} : { tab });
   };
 
@@ -97,6 +100,9 @@ export const PvpHubView: React.FC = () => {
       if (json?.data) {
         setOverview(json.data);
         setNowMs(Date.now());
+        if (json.data.pending_ready_check) {
+          dispatchPvpReadyCheckSync(json.data.pending_ready_check);
+        }
       }
     } catch {
       // Transient fetch error handled gracefully
@@ -114,8 +120,12 @@ export const PvpHubView: React.FC = () => {
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (!active || !json?.data) return;
-        setOverview(json.data as PvpOverview);
+        const ov = json.data as PvpOverview;
+        setOverview(ov);
         setNowMs(Date.now());
+        if (ov.pending_ready_check) {
+          dispatchPvpReadyCheckSync(ov.pending_ready_check);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -125,6 +135,19 @@ export const PvpHubView: React.FC = () => {
       active = false;
     };
   }, [token]);
+
+  useEffect(() => {
+    const onRefresh = () => {
+      void loadOverview();
+      void refreshUser();
+    };
+    window.addEventListener(DAILY_CHECKIN_UPDATED_EVENT, onRefresh);
+    window.addEventListener(PVP_STATE_REFRESH_EVENT, onRefresh);
+    return () => {
+      window.removeEventListener(DAILY_CHECKIN_UPDATED_EVENT, onRefresh);
+      window.removeEventListener(PVP_STATE_REFRESH_EVENT, onRefresh);
+    };
+  }, [loadOverview, refreshUser]);
 
   useSocketRoom(
     token && user ? `pvp:user:${user.id}` : null,
@@ -158,10 +181,11 @@ export const PvpHubView: React.FC = () => {
   }, [overview?.in_queue, overview?.active_match, loadOverview]);
 
   useEffect(() => {
-    if (!overview?.in_queue && !overview?.active_match) return undefined;
+    const hasBan = Boolean(overview?.queue_ban_until);
+    if (!overview?.in_queue && !overview?.active_match && !hasBan) return undefined;
     const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(tick);
-  }, [overview?.in_queue, overview?.active_match]);
+  }, [overview?.in_queue, overview?.active_match, overview?.queue_ban_until]);
 
   useEffect(() => {
     if (!token || activeTab !== 'history') return undefined;
@@ -183,26 +207,6 @@ export const PvpHubView: React.FC = () => {
     };
   }, [token, activeTab]);
 
-  useEffect(() => {
-    if (activeTab !== 'leaderboard') return undefined;
-    let active = true;
-    fetch('/api/v2/pvp/leaderboard?page=1&limit=50', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (!active) return;
-        if (Array.isArray(json?.data)) setLeaderboard(json.data as PvpLeaderboardItem[]);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLeaderboardLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [token, activeTab]);
-
   const handleJoinQueue = async () => {
     if (!token || actionLoading) return;
     setActionLoading(true);
@@ -217,7 +221,7 @@ export const PvpHubView: React.FC = () => {
         body: JSON.stringify({ mode: '1v1' }),
       });
       const json = (await res.json().catch(() => null)) as {
-        data?: { state?: string; match_id?: string };
+        data?: { state?: string; match_id?: string; ready_check?: unknown };
         error?: string;
       } | null;
       if (!res.ok) {
@@ -228,6 +232,9 @@ export const PvpHubView: React.FC = () => {
       if (json?.data?.state === 'matched' && json.data.match_id) {
         navigate(`/pvp/match/${encodeURIComponent(json.data.match_id)}`);
         return;
+      }
+      if (json?.data?.state === 'ready_check' && json.data.ready_check) {
+        dispatchPvpReadyCheckSync(json.data.ready_check);
       }
       await loadOverview();
     } catch {
@@ -293,6 +300,10 @@ export const PvpHubView: React.FC = () => {
   const hasInsufficientPoints = Boolean(
     stats && settings && stats.pvp_points < settings.stake_points
   );
+  const banRemainingSecs = overview?.queue_ban_until
+    ? computeRemainingSecs(overview.queue_ban_until, nowMs)
+    : 0;
+  const isQueueBanned = banRemainingSecs > 0;
 
   return (
     <div className="space-y-6 py-4">
@@ -392,7 +403,6 @@ export const PvpHubView: React.FC = () => {
           [
             { key: 'lobby', label: t('pvp.tab_lobby'), icon: Swords },
             { key: 'history', label: t('pvp.tab_history'), icon: History },
-            { key: 'leaderboard', label: t('pvp.tab_leaderboard'), icon: Trophy },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -413,6 +423,14 @@ export const PvpHubView: React.FC = () => {
             </button>
           );
         })}
+        <Link
+          to="/rankings?tab=pvp"
+          data-testid="pvp-leaderboard-link"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border tyyoj-glass text-slate-700 dark:text-slate-200 border-slate-900/10 dark:border-white/10 hover:border-pink-400/50 transition"
+        >
+          <Trophy className="w-3.5 h-3.5 text-amber-500" />
+          <span>{t('pvp.tab_leaderboard')}</span>
+        </Link>
       </div>
 
       {/* TAB 1: LOBBY */}
@@ -554,6 +572,30 @@ export const PvpHubView: React.FC = () => {
                           <span>{t('pvp.cancel_queue')}</span>
                         </button>
                       </div>
+                    ) : isQueueBanned ? (
+                      <div
+                        data-testid="pvp-queue-banned-box"
+                        className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <div className="text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+                            <ShieldAlert className="w-4 h-4 shrink-0" />
+                            <span>{t('pvp.queue_banned_title')}</span>
+                          </div>
+                          <p className="text-xs text-rose-600 dark:text-rose-200/90 tabular-nums-meta">
+                            {t('pvp.queue_banned_desc')
+                              .replace('{time}', formatDurationClock(banRemainingSecs))
+                              .replace('{count}', String(overview?.daily_ready_miss_count ?? 1))}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled
+                          className="tyyoj-btn-primary px-5 py-2 text-xs font-bold opacity-50 cursor-not-allowed shrink-0"
+                        >
+                          <span>{formatDurationClock(banRemainingSecs)}</span>
+                        </button>
+                      </div>
                     ) : hasInsufficientPoints && stats && settings ? (
                       <div
                         data-testid="pvp-insufficient-points-box"
@@ -569,13 +611,15 @@ export const PvpHubView: React.FC = () => {
                               .replace('{current}', String(stats.pvp_points))}
                           </p>
                         </div>
-                        <Link
-                          to="/"
+                        <button
+                          type="button"
+                          onClick={openDailyCheckinModal}
+                          data-testid="pvp-open-checkin-btn"
                           className="tyyoj-btn-primary px-4 py-2 text-xs font-bold shrink-0"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>{t('pvp.go_checkin_home')}</span>
-                        </Link>
+                          <span>{t('pvp.open_checkin_modal')}</span>
+                        </button>
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-3">
@@ -690,7 +734,9 @@ export const PvpHubView: React.FC = () => {
                         ? t('pvp.result_victory')
                         : item.outcome === 'loss'
                           ? t('pvp.result_defeat')
-                          : t('pvp.result_draw');
+                          : item.outcome === 'cancelled'
+                            ? t('pvp.outcome_cancelled')
+                            : t('pvp.result_draw');
                     return (
                       <tr
                         key={item.match_id}
@@ -753,83 +799,6 @@ export const PvpHubView: React.FC = () => {
                         </td>
                         <td className="py-3 px-4 text-right text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums-meta">
                           {formatDateTime(item.finished_at || item.started_at)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: LEADERBOARD */}
-      {activeTab === 'leaderboard' && (
-        <div className="tyyoj-glass rounded-2xl overflow-hidden">
-          {leaderboardLoading ? (
-            <div className="p-8 text-center text-xs text-slate-500">
-              <Loader2 className="w-4 h-4 animate-spin inline mr-2" />
-              {t('common.loading')}
-            </div>
-          ) : leaderboard.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-              {t('pvp.leaderboard_empty')}
-            </div>
-          ) : (
-            <div className="w-full overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-b border-slate-900/10 dark:border-white/10 uppercase tracking-wider font-semibold">
-                  <tr>
-                    <th className="py-3 px-4">{t('pvp.col_rank')}</th>
-                    <th className="py-3 px-4">{t('pvp.col_player')}</th>
-                    <th className="py-3 px-4">{t('pvp.stat_points')}</th>
-                    <th className="py-3 px-4">{t('pvp.stat_record')}</th>
-                    <th className="py-3 px-4">{t('pvp.col_win_rate')}</th>
-                    <th className="py-3 px-4 text-right">{t('pvp.col_streak')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
-                  {leaderboard.map((row) => {
-                    const winRate =
-                      row.matches_played > 0
-                        ? Math.round((row.pvp_wins / row.matches_played) * 100)
-                        : 0;
-                    return (
-                      <tr
-                        key={row.user_id}
-                        className="hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03]"
-                      >
-                        <td className="py-3 px-4 font-mono font-bold text-slate-600 dark:text-slate-300 tabular-nums-meta">
-                          #{row.rank}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
-                            <UserAvatar
-                              username={row.username}
-                              avatarUrl={row.avatar_url}
-                              size="xs"
-                            />
-                            <Link
-                              to={`/user/${encodeURIComponent(row.username)}`}
-                              className="font-semibold text-slate-900 dark:text-white hover:text-pink-600 dark:hover:text-pink-300"
-                            >
-                              {row.username}
-                            </Link>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 font-mono font-bold text-pink-600 dark:text-pink-300 tabular-nums-meta">
-                          {row.pvp_points}
-                        </td>
-                        <td className="py-3 px-4 font-mono tabular-nums-meta">
-                          {row.pvp_wins}/{row.pvp_losses}/{row.pvp_draws}
-                        </td>
-                        <td className="py-3 px-4 font-mono tabular-nums-meta">{winRate}%</td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums-meta">
-                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-300">
-                            <Flame className="w-3.5 h-3.5" />
-                            {row.checkin_streak}
-                          </span>
                         </td>
                       </tr>
                     );

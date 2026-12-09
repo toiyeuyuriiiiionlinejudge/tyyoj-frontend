@@ -28,6 +28,8 @@ import {
   Image as ImageIcon,
   Globe,
   Swords,
+  Gift,
+  Check,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
@@ -36,6 +38,11 @@ import { useI18n, Language } from '../context/useI18n';
 import { UserAvatar } from './UserAvatar';
 import { getAccountRatingStyle } from './DifficultyRatingBadge';
 import { OPEN_COMMAND_PALETTE_EVENT } from './CommandPalette';
+import { DailyCheckinModal } from './DailyCheckinModal';
+import {
+  DAILY_CHECKIN_OPEN_EVENT,
+  DAILY_CHECKIN_UPDATED_EVENT,
+} from '../utils/checkinSync';
 import { canAccessAdminPanel, isGlobalAdmin } from '../utils/permissions';
 import { FloatingPopover, Portal } from './Portal';
 
@@ -47,6 +54,8 @@ export const Navbar: React.FC = () => {
   const [communityOpen, setCommunityOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [checkinModalOpen, setCheckinModalOpen] = useState(false);
+  const [checkedInOverride, setCheckedInOverride] = useState<boolean | null>(null);
   const communityRef = useRef<HTMLDivElement | null>(null);
   const avatarRef = useRef<HTMLDivElement | null>(null);
 
@@ -90,11 +99,30 @@ export const Navbar: React.FC = () => {
     };
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('popstate', onPopState);
+    const onOpenCheckin = () => {
+      setCommunityOpen(false);
+      setAvatarOpen(false);
+      setMobileOpen(false);
+      setCheckinModalOpen(true);
+    };
+    const onCheckinUpdated = (ev: Event) => {
+      const custom = ev as CustomEvent<{ checked_in_today?: boolean }>;
+      if (typeof custom.detail?.checked_in_today === 'boolean') {
+        setCheckedInOverride(custom.detail.checked_in_today);
+      }
+    };
+    window.addEventListener(DAILY_CHECKIN_OPEN_EVENT, onOpenCheckin);
+    window.addEventListener(DAILY_CHECKIN_UPDATED_EVENT, onCheckinUpdated);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('popstate', onPopState);
+      window.removeEventListener(DAILY_CHECKIN_OPEN_EVENT, onOpenCheckin);
+      window.removeEventListener(DAILY_CHECKIN_UPDATED_EVENT, onCheckinUpdated);
     };
   }, []);
+
+  const isCheckinEnabled = user?.checkin_enabled !== false;
+  const isCheckedInToday = checkedInOverride ?? Boolean(user?.checked_in_today);
 
   const isCommunityActive = communityLinks.some((link) => location.pathname.startsWith(link.to));
 
@@ -114,7 +142,7 @@ export const Navbar: React.FC = () => {
         key={link.to}
         to={link.to}
         onClick={closeAll}
-        className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-medium whitespace-nowrap shrink-0 border transition ${
+        className={`flex items-center gap-1 xl:gap-1.5 px-1.5 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-medium whitespace-nowrap shrink-0 border transition ${
           active
             ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 border-pink-500/25 font-semibold'
             : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/8'
@@ -180,7 +208,7 @@ export const Navbar: React.FC = () => {
                 setAvatarOpen(false);
               }}
               aria-expanded={communityOpen}
-              className={`flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-medium whitespace-nowrap shrink-0 border transition cursor-pointer ${
+              className={`flex items-center gap-1 xl:gap-1.5 px-1.5 xl:px-2.5 py-1.5 rounded-lg text-xs xl:text-[13px] font-medium whitespace-nowrap shrink-0 border transition cursor-pointer ${
                 isCommunityActive || communityOpen
                   ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 border-pink-500/25 font-semibold'
                   : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/8'
@@ -238,6 +266,24 @@ export const Navbar: React.FC = () => {
             <Search className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden xl:inline text-[11px] font-mono opacity-80">Ctrl+K</span>
           </button>
+
+          {token && user && isCheckinEnabled && !isCheckedInToday && (
+            <button
+              type="button"
+              onClick={() => setCheckinModalOpen(true)}
+              data-testid="navbar-checkin-btn"
+              title={t('nav.checkin_btn')}
+              aria-label={t('nav.checkin_btn')}
+              className="relative inline-flex items-center justify-center gap-1.5 w-8 sm:w-auto sm:px-2.5 lg:w-8 lg:px-0 xl:w-auto xl:px-2.5 h-8 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500/20 to-pink-500/20 hover:from-amber-500/30 hover:to-pink-500/30 text-amber-700 dark:text-amber-300 border border-amber-500/40 shadow-xs whitespace-nowrap shrink-0 transition cursor-pointer"
+            >
+              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2 shrink-0 xl:static">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
+              </span>
+              <Gift className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline lg:hidden xl:inline">{t('nav.checkin_btn')}</span>
+            </button>
+          )}
 
           {token && user ? (
             <div ref={avatarRef} className="relative shrink-0">
@@ -306,6 +352,26 @@ export const Navbar: React.FC = () => {
                     <UserIcon className="w-4 h-4 shrink-0" />
                     <span>{t('nav.profile')}</span>
                   </Link>
+                  {isCheckinEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeAll();
+                        setCheckinModalOpen(true);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Gift className="w-4 h-4 shrink-0 text-amber-500" />
+                        <span>{t('nav.checkin_btn')}</span>
+                      </span>
+                      {isCheckedInToday ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      ) : (
+                        <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                      )}
+                    </button>
+                  )}
                   <Link
                     to="/settings"
                     onClick={closeAll}
@@ -454,6 +520,19 @@ export const Navbar: React.FC = () => {
               className="relative z-10 border-t border-slate-900/10 dark:border-white/10 tyyoj-glass-modal px-4 py-3 space-y-2 max-h-[calc(100dvh-3.5rem)] overflow-y-auto shadow-2xl"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {token && user && isCheckinEnabled && !isCheckedInToday && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeAll();
+                      setCheckinModalOpen(true);
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-bold text-amber-700 dark:text-amber-300 bg-amber-500/12 border border-amber-500/30 whitespace-nowrap transition cursor-pointer"
+                  >
+                    <Gift className="w-4 h-4 shrink-0" />
+                    <span>{t('nav.checkin_btn')}</span>
+                  </button>
+                )}
                 {allMobileLinks.map((link) => {
                   const Icon = link.icon;
                   const active = location.pathname.startsWith(link.to);
@@ -477,6 +556,14 @@ export const Navbar: React.FC = () => {
             </div>
           </div>
         </Portal>
+      )}
+
+      {token && user && (
+        <DailyCheckinModal
+          isOpen={checkinModalOpen}
+          onClose={() => setCheckinModalOpen(false)}
+          onClaimed={() => setCheckedInOverride(true)}
+        />
       )}
     </header>
   );

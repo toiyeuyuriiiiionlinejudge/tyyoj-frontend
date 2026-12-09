@@ -4,6 +4,7 @@
 
 export interface CheckinStatus {
   checked_in_today: boolean;
+  checkin_enabled?: boolean;
   current_streak: number;
   best_streak: number;
   effective_display_streak: number;
@@ -29,11 +30,15 @@ export interface CheckinClaimResult {
 
 export interface PvpSettings {
   enabled: boolean;
+  checkin_enabled?: boolean;
   stake_points: number;
   draw_penalty_points: number;
   duration_secs: number;
   disconnect_grace_secs: number;
   wrong_sub_penalty_secs: number;
+  ready_check_secs?: number;
+  ready_penalty_base_secs?: number;
+  ready_penalty_max_secs?: number;
   daily_checkin_rewards: number[];
 }
 
@@ -44,16 +49,35 @@ export interface PvpUserStats {
   pvp_wins: number;
   pvp_losses: number;
   pvp_draws: number;
+  win_rate?: number;
   checkin_streak: number;
   checkin_best_streak: number;
+  pvp_ready_miss_count?: number;
 }
 
 export interface PvpQueueEntrySummary {
-  user_id: number;
+  user_id?: number;
   mode: string;
   effective_rating: number;
   queued_at: string;
-  last_heartbeat_at: string;
+  last_heartbeat_at?: string;
+  priority_boost?: number;
+}
+
+export interface PvpReadyCheckSummary {
+  ready_check_id: string;
+  id?: string;
+  mode: string;
+  status: 'pending' | 'accepted' | 'cancelled' | string;
+  my_status: 'pending' | 'ready' | 'declined' | 'timeout' | string;
+  opponent_status: 'pending' | 'ready' | 'declined' | 'timeout' | string;
+  opponent_ready?: boolean;
+  ready_count: number;
+  total_players: number;
+  match_id?: string | null;
+  created_at: string;
+  expires_at: string;
+  remaining_secs?: number;
 }
 
 export interface PvpActiveMatchSummary {
@@ -80,6 +104,10 @@ export interface PvpOverview {
   queue_entry: PvpQueueEntrySummary | null;
   queue_size: number;
   active_match: PvpActiveMatchSummary | null;
+  pending_ready_check?: PvpReadyCheckSummary | null;
+  queue_ban_until?: string | null;
+  queue_ban_remaining_secs?: number;
+  daily_ready_miss_count?: number;
   settings: PvpSettings;
 }
 
@@ -201,7 +229,67 @@ export interface PvpLeaderboardItem {
   pvp_losses: number;
   pvp_draws: number;
   matches_played: number;
+  win_rate?: number;
   checkin_streak: number;
+  checkin_best_streak?: number;
+}
+
+export interface StreakLeaderboardItem {
+  rank: number;
+  user_id: number;
+  username: string;
+  avatar_url?: string | null;
+  rating?: number;
+  pvp_points: number;
+  checkin_streak: number;
+  checkin_best_streak: number;
+  last_checkin_date?: string | null;
+  checked_in_today?: boolean;
+}
+
+export interface ProfilePvpStats {
+  pvp_points: number;
+  pvp_wins: number;
+  pvp_losses: number;
+  pvp_draws: number;
+  matches_played: number;
+  win_rate: number;
+  recent_matches: PvpHistoryItem[];
+}
+
+export interface ProfileCheckinStats {
+  current_streak: number;
+  best_streak: number;
+  last_checkin_date: string | null;
+  checked_in_today: boolean;
+  total_checkins: number;
+}
+
+/**
+ * Computes PvP win rate percentage (`0..100`) rounded to 1 decimal place.
+ */
+export function calcWinRatePct(wins: number, losses: number, draws: number): number {
+  const total = Math.max(0, wins) + Math.max(0, losses) + Math.max(0, draws);
+  if (total <= 0) return 0;
+  return Math.round((Math.max(0, wins) / total) * 1000) / 10;
+}
+
+/**
+ * Computes linear daily ready-check dodge penalty capped at `maxSecs` (default 86,400s).
+ */
+export function computeReadyCheckPenalty(
+  sameDay: boolean,
+  prevMissCount: number,
+  baseSecs = 15,
+  maxSecs = 86400
+): { count: number; penaltySecs: number } {
+  const safeBase = Math.max(5, Math.floor(baseSecs));
+  const safeMax = Math.max(safeBase, Math.min(86400, Math.floor(maxSecs)));
+  const nextCount = sameDay ? Math.max(0, Math.floor(prevMissCount)) + 1 : 1;
+  return {
+    count: nextCount,
+    penaltySecs: Math.min(safeMax, safeBase * nextCount),
+  };
 }
 
 /**
@@ -272,6 +360,30 @@ export function validateAdminPvpSettings(settings: PvpSettings): string | null {
     return 'admin.pvp_err_timing';
   }
   if (!Number.isInteger(settings.wrong_sub_penalty_secs) || settings.wrong_sub_penalty_secs < 0) {
+    return 'admin.pvp_err_timing';
+  }
+  if (
+    settings.ready_check_secs !== undefined &&
+    (!Number.isInteger(settings.ready_check_secs) ||
+      settings.ready_check_secs < 5 ||
+      settings.ready_check_secs > 300)
+  ) {
+    return 'admin.pvp_err_timing';
+  }
+  if (
+    settings.ready_penalty_base_secs !== undefined &&
+    (!Number.isInteger(settings.ready_penalty_base_secs) ||
+      settings.ready_penalty_base_secs < 5 ||
+      settings.ready_penalty_base_secs > 86400)
+  ) {
+    return 'admin.pvp_err_timing';
+  }
+  if (
+    settings.ready_penalty_max_secs !== undefined &&
+    (!Number.isInteger(settings.ready_penalty_max_secs) ||
+      settings.ready_penalty_max_secs < (settings.ready_penalty_base_secs ?? 5) ||
+      settings.ready_penalty_max_secs > 86400)
+  ) {
     return 'admin.pvp_err_timing';
   }
   if (

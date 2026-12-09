@@ -20,6 +20,7 @@ import { HomeView } from './views/HomeView.tsx';
 import { ProblemsView } from './views/ProblemsView.tsx';
 import { ProtectedRoute } from './components/ProtectedRoute.tsx';
 import { ActivePvpFloatingCard } from './components/ActivePvpFloatingCard.tsx';
+import { PvpReadyCheckModal } from './components/PvpReadyCheckModal.tsx';
 
 const ProblemDetailView = lazy(() =>
   import('./views/ProblemDetailView.tsx').then((m) => ({ default: m.ProblemDetailView }))
@@ -151,6 +152,8 @@ const AppShell: React.FC = () => {
             />
             <Route path="/contest/:key" element={<ContestDetailView />} />
             <Route path="/rankings" element={<UsersView />} />
+            <Route path="/ranking" element={<UsersView />} />
+            <Route path="/leaderboard" element={<UsersView />} />
             <Route path="/users" element={<UsersView />} />
             <Route path="/user/:username" element={<ProfileView />} />
             <Route
@@ -248,6 +251,7 @@ const AppShell: React.FC = () => {
       </main>
       <Footer />
       <ActivePvpFloatingCard />
+      <PvpReadyCheckModal />
     </div>
   );
 };

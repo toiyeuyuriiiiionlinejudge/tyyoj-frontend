@@ -42,6 +42,10 @@ export interface UserInfo {
   pvp_losses?: number;
   pvp_draws?: number;
   checkin_streak?: number;
+  checkin_best_streak?: number;
+  checked_in_today?: boolean;
+  checkin_enabled?: boolean;
+  pvp_queue_ban_until?: string | null;
   permissions: string[];
 }
 
