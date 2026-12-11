@@ -48,6 +48,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
 import { SubmissionHashBadge } from '../components/SubmissionHashBadge';
 import { ProblemProgressCell } from '../components/ProblemProgressCell';
+import { ChatPanel } from '../components/ChatPanel';
 import { parseApiError, type ParsedApiError } from '../utils/apiError';
 import {
   compareProblemProgress,
@@ -117,6 +118,8 @@ interface ContestDetailData {
   frozen_last_minutes: number;
   points_precision: number;
   enable_pretests?: boolean;
+  lock_external_chat?: boolean;
+  contest_chat_mode?: string;
   auto_system_test?: boolean;
   system_test_pretest_passed_only?: boolean;
   count_pretest_points?: boolean;
@@ -303,7 +306,7 @@ interface AnticheatOverviewData {
   bans: AnticheatBanItem[];
 }
 
-type DetailTab = 'info' | 'rankings' | 'statistics' | 'submissions' | 'anticheat';
+type DetailTab = 'info' | 'rankings' | 'statistics' | 'submissions' | 'chat_qa' | 'anticheat';
 
 function normalizeAnticheatResponse(rawJson: unknown): AnticheatOverviewData {
   const root = (rawJson && typeof rawJson === 'object' ? rawJson : {}) as Record<string, unknown>;
@@ -425,6 +428,25 @@ export const ContestDetailView: React.FC = () => {
   const [exportPdfError, setExportPdfError] = useState<ParsedApiError | null>(null);
   const [problemProgressFilter, setProblemProgressFilter] = useState<ProblemProgressFilter>('all');
   const [problemProgressSort, setProblemProgressSort] = useState<'' | 'progress_desc' | 'progress_asc'>('');
+  const [contestChatChannelId, setContestChatChannelId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'chat_qa' || !key || !token) return;
+    let active = true;
+    fetch(`/api/v2/chat/contest/${encodeURIComponent(key)}/channel`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json) return;
+        const cid = json?.data?.id ?? json?.id;
+        if (typeof cid === 'string' && cid) setContestChatChannelId(cid);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeTab, key, token]);
 
   const isAuthenticated = Boolean(token && user);
   const displayedContestProblems = useMemo(() => {
@@ -1426,6 +1448,9 @@ export const ContestDetailView: React.FC = () => {
             { id: 'rankings', label: t('contest.tab_rankings'), icon: Award },
             { id: 'statistics', label: t('contest.tab_statistics'), icon: BarChart3 },
             { id: 'submissions', label: t('contest.tab_submissions'), icon: Clock },
+            ...(isAuthenticated
+              ? [{ id: 'chat_qa', label: t('contest.tab_chat_qa'), icon: MessageSquare } as const]
+              : []),
             ...(canManageAnticheat
               ? [{ id: 'anticheat', label: t('contest.tab_anticheat'), icon: ShieldAlert } as const]
               : []),
@@ -2495,6 +2520,29 @@ export const ContestDetailView: React.FC = () => {
               </table>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB: CONTEST CHAT & Q&A */}
+      {activeTab === 'chat_qa' && isAuthenticated && (
+        <div data-testid="contest-chat-qa-panel" className="space-y-4">
+          {contest.lock_external_chat && (
+            <div className="px-4 py-2.5 rounded-xl bg-amber-500/12 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2 font-medium">
+              <Lock className="w-4 h-4 shrink-0" />
+              <span>{t('chat.lock_contest_banner')}</span>
+            </div>
+          )}
+          {contestChatChannelId ? (
+            <ChatPanel
+              mode="embedded"
+              fixedChannelId={contestChatChannelId}
+              embeddedTitle={`${contest.name} — ${t('contest.tab_chat_qa')}`}
+            />
+          ) : (
+            <div className="tyyoj-glass rounded-2xl p-8 text-center text-xs text-slate-500">
+              {t('common.loading')}
+            </div>
+          )}
         </div>
       )}
 

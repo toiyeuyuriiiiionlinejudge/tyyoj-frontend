@@ -45,6 +45,8 @@ import {
   AlertOctagon,
   CalendarCheck2,
   Swords,
+  MessageSquare,
+  Mail,
   type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
@@ -64,6 +66,7 @@ import { AdminSystemLogsPanel } from '../components/AdminSystemLogsPanel';
 import { AdminAuditLogsPanel } from '../components/AdminAuditLogsPanel';
 import { AdminCheckinPanel } from '../components/AdminCheckinPanel';
 import { AdminPvpPanel } from '../components/AdminPvpPanel';
+import { AdminChatPanel } from '../components/AdminChatPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
@@ -272,6 +275,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         'users',
         'checkin',
         'pvp_system',
+        'chat',
         'judges',
         'media',
         'tickets',
@@ -1056,6 +1060,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     { key: 'users', label: t('admin.users_roles'), icon: Users },
     { key: 'checkin', label: t('admin.checkin_tab'), icon: CalendarCheck2 },
     { key: 'pvp_system', label: t('admin.pvp_tab'), icon: Swords },
+    { key: 'chat', label: t('admin.chat_tab'), icon: MessageSquare },
     { key: 'judges', label: t('admin.judges_langs'), icon: Server },
     { key: 'media', label: t('admin.media'), icon: ImageIcon },
     { key: 'tickets', label: t('admin.tickets_config'), icon: Settings },
@@ -2449,9 +2454,19 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
               </div>
             </div>
 
-            {/* Site Configuration (Global Admin only) */}
+            {/* Site Configuration & Email Scaffold (Global Admin only) */}
             {isAdminGlobal && (
               <div className="tyyoj-glass p-5 rounded-2xl space-y-4">
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Mail className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span className="font-bold text-slate-900 dark:text-white">{t('smtp_dev.card_title')}:</span>
+                  <span className="text-slate-700 dark:text-slate-300">{t('smtp_dev.admin_notice')}</span>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
+                  {t('smtp_dev.badge')}
+                </span>
+              </div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('admin.site_config')}</h3>
               <form onSubmit={handleSaveConfig} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -2550,6 +2565,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* PVP ARENA SYSTEM CONSOLE (OWNER & SUPER ADMIN ONLY) */}
         {activeTab === 'pvp_system' && isAdminGlobal && (
           <AdminPvpPanel token={token || ''} onToast={showToast} />
+        )}
+
+        {/* CHAT MODERATION & ANTI-SPAM CONSOLE (OWNER & SUPER ADMIN ONLY) */}
+        {activeTab === 'chat' && isAdminGlobal && (
+          <AdminChatPanel token={token || ''} onToast={showToast} />
         )}
 
         {/* TAB 9 COMPLETE */}

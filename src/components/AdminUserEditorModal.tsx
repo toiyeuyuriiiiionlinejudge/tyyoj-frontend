@@ -316,6 +316,7 @@ interface UserEditorFormState {
   ace_theme: string;
   math_engine: string;
   comment_mute: boolean;
+  is_verified: boolean;
   is_unlisted: boolean;
   allow_tagging: boolean;
   ban_reason: string;
@@ -361,6 +362,7 @@ const DEFAULT_FORM_STATE: UserEditorFormState = {
   ace_theme: 'github-light',
   math_engine: 'katex',
   comment_mute: false,
+  is_verified: false,
   is_unlisted: false,
   allow_tagging: true,
   ban_reason: '',
@@ -509,6 +511,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
             ace_theme: p.ace_theme || 'github-light',
             math_engine: p.math_engine || 'katex',
             comment_mute: Boolean(p.comment_mute || u.is_muted),
+            is_verified: Boolean(u.is_verified),
             is_unlisted: Boolean(p.is_unlisted),
             allow_tagging: p.allow_tagging !== false,
             ban_reason: p.ban_reason || '',
@@ -596,6 +599,7 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
         ace_theme: form.ace_theme,
         math_engine: form.math_engine,
         comment_mute: form.comment_mute,
+        is_verified: form.is_verified,
         is_unlisted: form.is_unlisted,
         allow_tagging: form.allow_tagging,
         ban_reason: form.ban_reason.trim(),
@@ -1003,6 +1007,15 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                       className="rounded accent-pink-600"
                     />
                     <span>{t('admin.status_banned')}</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-sky-700 dark:text-sky-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.is_verified}
+                      onChange={(e) => setForm({ ...form, is_verified: e.target.checked })}
+                      className="rounded accent-sky-600"
+                    />
+                    <span>{t('usersMgmt.verified_toggle')}</span>
                   </label>
                 </div>
 

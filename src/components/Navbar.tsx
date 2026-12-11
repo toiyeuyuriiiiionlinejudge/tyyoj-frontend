@@ -31,6 +31,8 @@ import {
   Gift,
   Check,
   X,
+  MessageSquare,
+  FolderOpen,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
@@ -45,6 +47,8 @@ import {
 } from '../utils/checkinSync';
 import { canAccessAdminPanel, isGlobalAdmin } from '../utils/permissions';
 import { FloatingPopover, Portal } from './Portal';
+import { VerifiedBadge } from './VerifiedBadge';
+import { CHAT_UNREAD_UPDATED_EVENT } from '../utils/chat';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
@@ -56,6 +60,7 @@ export const Navbar: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [checkinModalOpen, setCheckinModalOpen] = useState(false);
   const [checkedInOverride, setCheckedInOverride] = useState<boolean | null>(null);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
   const communityRef = useRef<HTMLDivElement | null>(null);
   const avatarRef = useRef<HTMLDivElement | null>(null);
 
@@ -79,6 +84,12 @@ export const Navbar: React.FC = () => {
   const allMobileLinks = [
     ...mainLinks,
     { to: '/liveide', label: t('nav.liveide'), icon: Terminal },
+    ...(token && user
+      ? [
+          { to: '/chat', label: t('nav.chat'), icon: MessageSquare },
+          { to: '/media', label: t('nav.media_vault'), icon: FolderOpen },
+        ]
+      : []),
     ...communityLinks,
     ...(token && user ? [{ to: '/settings', label: t('nav.settings'), icon: Settings }] : []),
     ...(isStaffUser ? [{ to: '/admin', label: t('nav.admin'), icon: Shield }] : []),
@@ -111,13 +122,21 @@ export const Navbar: React.FC = () => {
         setCheckedInOverride(custom.detail.checked_in_today);
       }
     };
+    const onUnreadUpdated = (ev: Event) => {
+      const custom = ev as CustomEvent<{ unread_total?: number }>;
+      if (typeof custom.detail?.unread_total === 'number') {
+        setUnreadChatCount(custom.detail.unread_total);
+      }
+    };
     window.addEventListener(DAILY_CHECKIN_OPEN_EVENT, onOpenCheckin);
     window.addEventListener(DAILY_CHECKIN_UPDATED_EVENT, onCheckinUpdated);
+    window.addEventListener(CHAT_UNREAD_UPDATED_EVENT, onUnreadUpdated);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener(DAILY_CHECKIN_OPEN_EVENT, onOpenCheckin);
       window.removeEventListener(DAILY_CHECKIN_UPDATED_EVENT, onCheckinUpdated);
+      window.removeEventListener(CHAT_UNREAD_UPDATED_EVENT, onUnreadUpdated);
     };
   }, []);
 
@@ -254,18 +273,41 @@ export const Navbar: React.FC = () => {
           {renderDesktopLink({ to: '/liveide', label: t('nav.liveide'), icon: Terminal })}
         </nav>
 
-        {/* Minimal Right Utility Controls: Ctrl+K Search + User Avatar Dropdown / Login */}
-        <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
+        {/* Minimal Right Utility Controls: Ctrl+K Search + Chat + Checkin + User Avatar Dropdown / Login */}
+        <div className="flex items-center gap-1.5 min-[1360px]:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT))}
             title={t('palette.shortcut')}
             aria-label={t('palette.shortcut')}
-            className="inline-flex items-center justify-center gap-1.5 w-8 xl:w-auto xl:px-2.5 h-8 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border border-slate-900/10 dark:border-white/10 whitespace-nowrap shrink-0 transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 w-8 min-[1360px]:w-auto min-[1360px]:px-2.5 h-8 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border border-slate-900/10 dark:border-white/10 whitespace-nowrap shrink-0 transition cursor-pointer"
           >
             <Search className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden xl:inline text-[11px] font-mono opacity-80">Ctrl+K</span>
+            <span className="hidden min-[1360px]:inline text-[11px] font-mono opacity-80">Ctrl+K</span>
           </button>
+
+          {token && user && (
+            <Link
+              to="/chat"
+              onClick={closeAll}
+              data-testid="navbar-chat-link"
+              title={t('nav.chat')}
+              aria-label={t('nav.chat')}
+              className={`relative inline-flex items-center justify-center gap-1.5 w-8 min-[1360px]:w-auto min-[1360px]:px-2.5 h-8 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition ${
+                location.pathname.startsWith('/chat')
+                  ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 border-pink-500/25 font-semibold'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border-slate-900/10 dark:border-white/10'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden min-[1360px]:inline">{t('nav.chat')}</span>
+              {unreadChatCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-[1360px]:static px-1.5 py-0.2 rounded-full bg-pink-600 text-white text-[10px] font-bold font-mono leading-none">
+                  {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                </span>
+              )}
+            </Link>
+          )}
 
           {token && user && isCheckinEnabled && !isCheckedInToday && (
             <button
@@ -274,14 +316,14 @@ export const Navbar: React.FC = () => {
               data-testid="navbar-checkin-btn"
               title={t('nav.checkin_btn')}
               aria-label={t('nav.checkin_btn')}
-              className="relative inline-flex items-center justify-center gap-1.5 w-8 sm:w-auto sm:px-2.5 lg:w-8 lg:px-0 xl:w-auto xl:px-2.5 h-8 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500/20 to-pink-500/20 hover:from-amber-500/30 hover:to-pink-500/30 text-amber-700 dark:text-amber-300 border border-amber-500/40 shadow-xs whitespace-nowrap shrink-0 transition cursor-pointer"
+              className="relative inline-flex items-center justify-center gap-1.5 w-8 sm:w-auto sm:px-2.5 lg:w-8 lg:px-0 min-[1360px]:w-auto min-[1360px]:px-2.5 h-8 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500/20 to-pink-500/20 hover:from-amber-500/30 hover:to-pink-500/30 text-amber-700 dark:text-amber-300 border border-amber-500/40 shadow-xs whitespace-nowrap shrink-0 transition cursor-pointer"
             >
-              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2 shrink-0 xl:static">
+              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2 shrink-0 min-[1360px]:static">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
               </span>
               <Gift className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline lg:hidden xl:inline">{t('nav.checkin_btn')}</span>
+              <span className="hidden sm:inline lg:hidden min-[1360px]:inline">{t('nav.checkin_btn')}</span>
             </button>
           )}
 
@@ -299,12 +341,13 @@ export const Navbar: React.FC = () => {
               >
                 <UserAvatar username={user.username} avatarUrl={user.avatar_url} size="xs" />
                 <span className="hidden md:inline lg:hidden xl:inline max-w-[96px] truncate">{user.username}</span>
+                <VerifiedBadge isVerified={Boolean(user.is_verified)} size="xs" />
                 {isGlobalAdmin(user) ? (
-                  <span className="hidden xl:inline-block px-1.5 py-0.5 rounded bg-pink-500/15 text-pink-700 dark:text-pink-300 text-[10px]">
+                  <span className="hidden min-[1360px]:inline-block px-1.5 py-0.5 rounded bg-pink-500/15 text-pink-700 dark:text-pink-300 text-[10px]">
                     Admin
                   </span>
                 ) : user.admin_tier && user.admin_tier !== 'none' ? (
-                  <span className="hidden xl:inline-block px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px]">
+                  <span className="hidden min-[1360px]:inline-block px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px]">
                     Staff
                   </span>
                 ) : null}
@@ -323,8 +366,9 @@ export const Navbar: React.FC = () => {
               >
                   <div className="px-3 py-2 border-b border-slate-200/70 dark:border-white/10 mb-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {user.username}
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-900 dark:text-white truncate">
+                        <span className="truncate">{user.username}</span>
+                        <VerifiedBadge isVerified={Boolean(user.is_verified)} size="xs" />
                       </span>
                       {(() => {
                         const rs = getAccountRatingStyle(user.rating ?? 0);
@@ -372,6 +416,15 @@ export const Navbar: React.FC = () => {
                       )}
                     </button>
                   )}
+                  <Link
+                    to="/media"
+                    onClick={closeAll}
+                    data-testid="avatar-media-vault-link"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/8 transition"
+                  >
+                    <FolderOpen className="w-4 h-4 shrink-0 text-sky-500" />
+                    <span>{t('nav.media_vault')}</span>
+                  </Link>
                   <Link
                     to="/settings"
                     onClick={closeAll}
@@ -520,7 +573,30 @@ export const Navbar: React.FC = () => {
               className="relative z-10 border-t border-slate-900/10 dark:border-white/10 tyyoj-glass-modal px-4 py-3 space-y-2 max-h-[calc(100dvh-3.5rem)] overflow-y-auto shadow-2xl"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {token && user && isCheckinEnabled && !isCheckedInToday && (
+                {token && user && (
+            <Link
+              to="/chat"
+              onClick={closeAll}
+              data-testid="navbar-chat-link"
+              title={t('nav.chat')}
+              aria-label={t('nav.chat')}
+              className={`relative inline-flex items-center justify-center gap-1.5 w-8 xl:w-auto xl:px-2.5 h-8 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition ${
+                location.pathname.startsWith('/chat')
+                  ? 'bg-pink-500/12 dark:bg-pink-400/15 text-pink-700 dark:text-pink-300 border-pink-500/25 font-semibold'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-300 bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border-slate-900/10 dark:border-white/10'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden xl:inline">{t('nav.chat')}</span>
+              {unreadChatCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-pink-600 text-white text-[10px] font-bold font-mono leading-none">
+                  {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                </span>
+              )}
+            </Link>
+          )}
+
+          {token && user && isCheckinEnabled && !isCheckedInToday && (
                   <button
                     type="button"
                     onClick={() => {

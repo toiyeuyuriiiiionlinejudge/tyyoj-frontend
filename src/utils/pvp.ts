@@ -223,6 +223,7 @@ export interface PvpLeaderboardItem {
   user_id: number;
   username: string;
   avatar_url?: string | null;
+  is_verified?: boolean;
   rating?: number;
   pvp_points: number;
   pvp_wins: number;
@@ -239,6 +240,7 @@ export interface StreakLeaderboardItem {
   user_id: number;
   username: string;
   avatar_url?: string | null;
+  is_verified?: boolean;
   rating?: number;
   pvp_points: number;
   checkin_streak: number;

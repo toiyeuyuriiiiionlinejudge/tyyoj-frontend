@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Ban,
+  BadgeCheck,
   CheckCircle2,
   Edit,
   EyeOff,
@@ -22,6 +23,7 @@ import { formatBytes, getTierBadgeClass } from '../utils/mediaHelpers';
 import { PaginationBar } from './PaginationBar';
 import { UserAvatar } from './UserAvatar';
 import { AdminUserEditorModal } from './AdminUserEditorModal';
+import { VerifiedBadge } from './VerifiedBadge';
 
 export interface AdminUsersDirectoryItem {
   id: number;
@@ -36,6 +38,7 @@ export interface AdminUsersDirectoryItem {
   is_superuser: boolean;
   is_banned: boolean;
   is_muted: boolean;
+  is_verified?: boolean;
   comment_mute?: boolean;
   is_unlisted?: boolean;
   totp_enabled?: boolean;
@@ -141,6 +144,32 @@ export const AdminUsersPanel: React.FC<AdminUsersPanelProps> = ({
       active = false;
     };
   }, [debouncedSearch, onToast, page, reloadTick, requestKey, statusFilter, t, tierFilter, token]);
+
+  const handleToggleVerified = async (target: AdminUsersDirectoryItem) => {
+    const nextVal = !target.is_verified;
+    try {
+      const res = await fetch(`/api/v2/admin/users/${target.id}/verified`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ is_verified: nextVal }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onToast(t('usersMgmt.verify_updated'));
+        setUsers((prev) =>
+          prev.map((row) => (row.id === target.id ? { ...row, is_verified: nextVal } : row))
+        );
+        setReloadTick((prev) => prev + 1);
+      } else {
+        onToast(d?.error || t('usersMgmt.save_failed'), true);
+      }
+    } catch {
+      onToast(t('usersMgmt.save_failed'), true);
+    }
+  };
 
   const handleDeleteUser = async (target: AdminUsersDirectoryItem) => {
     const confirmMsg = `${t('usersMgmt.confirm_delete')} "${target.username}"?`;
@@ -257,6 +286,7 @@ export const AdminUsersPanel: React.FC<AdminUsersPanelProps> = ({
                 <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_user')}</th>
                 <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_email')}</th>
                 <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_role_tier')}</th>
+                <th className="py-3 px-4 whitespace-nowrap">{t('usersMgmt.verified_col')}</th>
                 <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_media_quota')}</th>
                 <th className="py-3 px-4 whitespace-nowrap">{t('admin.col_status')}</th>
                 <th className="py-3 px-4 whitespace-nowrap">{t('usersMgmt.col_last_login')}</th>
@@ -266,13 +296,13 @@ export const AdminUsersPanel: React.FC<AdminUsersPanelProps> = ({
             <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
               {loading && users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan={8} className="py-8 text-center text-slate-500 dark:text-slate-400">
                     {t('common.loading')}
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan={8} className="py-8 text-center text-slate-500 dark:text-slate-400">
                     {t('usersMgmt.empty')}
                   </td>
                 </tr>
@@ -293,8 +323,9 @@ export const AdminUsersPanel: React.FC<AdminUsersPanelProps> = ({
                         <div className="flex items-center gap-2.5">
                           <UserAvatar username={u.username} avatarUrl={u.avatar_url} size="sm" />
                           <div className="min-w-0">
-                            <div className="font-bold text-slate-900 dark:text-white">
-                              {u.username}
+                            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
+                              <span>{u.username}</span>
+                              <VerifiedBadge isVerified={Boolean(u.is_verified)} size="xs" />
                             </div>
                             {displayName && (
                               <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
@@ -320,6 +351,29 @@ export const AdminUsersPanel: React.FC<AdminUsersPanelProps> = ({
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <button
+                          type="button"
+                          disabled={!canModifyTarget}
+                          onClick={() => void handleToggleVerified(u)}
+                          data-testid={`admin-toggle-verified-${u.id}`}
+                          title={
+                            u.is_verified
+                              ? t('usersMgmt.revoke_verify_action')
+                              : t('usersMgmt.verify_action')
+                          }
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer disabled:opacity-40 ${
+                            u.is_verified
+                              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/35 hover:bg-sky-500/25'
+                              : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-400/25 hover:border-sky-500/40 hover:text-sky-600'
+                          }`}
+                        >
+                          <BadgeCheck className="w-3 h-3" />
+                          <span>
+                            {u.is_verified ? t('verified.status_verified') : t('usersMgmt.verify_action')}
+                          </span>
+                        </button>
                       </td>
                       <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap">
                         {targetIsOwner ? (

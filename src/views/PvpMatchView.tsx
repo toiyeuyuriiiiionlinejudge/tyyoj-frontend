@@ -27,6 +27,7 @@ import {
   Trophy,
   Wifi,
   WifiOff,
+  MessageSquare,
 } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorView, keymap } from '@codemirror/view';
@@ -47,6 +48,7 @@ import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { UserAvatar } from '../components/UserAvatar';
 import { VerdictBadge } from '../components/VerdictBadge';
 import { ModalOverlay } from '../components/Portal';
+import { ChatPanel } from '../components/ChatPanel';
 import { ApiErrorAlert } from '../components/ApiErrorAlert';
 import { getCodeMirrorTheme } from '../utils/editorThemes';
 import { parseApiError, type ParsedApiError } from '../utils/apiError';
@@ -127,6 +129,26 @@ export const PvpMatchView: React.FC = () => {
   const [surrenderOpen, setSurrenderOpen] = useState(false);
   const [surrendering, setSurrendering] = useState(false);
   const [resultModalOpen, setResultModalOpen] = useState(false);
+  const [pvpChatOpen, setPvpChatOpen] = useState(false);
+  const [pvpChatChannelId, setPvpChatChannelId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!token || !matchId) return;
+    let active = true;
+    fetch(`/api/v2/chat/pvp/${encodeURIComponent(matchId)}/channel`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json) return;
+        const cid = json?.data?.id ?? json?.id;
+        if (typeof cid === 'string' && cid) setPvpChatChannelId(cid);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [matchId, token]);
 
   const prevStatusRef = useRef<string | null>(null);
   const isActiveMatchRef = useRef(false);
@@ -670,6 +692,18 @@ export const PvpMatchView: React.FC = () => {
             {!isFinished && (
               <button
                 type="button"
+                onClick={() => setPvpChatOpen((v) => !v)}
+                data-testid="pvp-toggle-chat-btn"
+                className="tyyoj-btn-secondary px-3.5 py-1.5 text-xs"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-pink-500" />
+                <span>{t('chat.match_chat_title')}</span>
+              </button>
+            )}
+
+            {!isFinished && (
+              <button
+                type="button"
                 onClick={() => setSurrenderOpen(true)}
                 data-testid="pvp-surrender-btn"
                 className="tyyoj-btn-secondary px-3.5 py-1.5 text-xs text-rose-600 dark:text-rose-400 border-rose-500/25 hover:bg-rose-500/10"
@@ -729,6 +763,20 @@ export const PvpMatchView: React.FC = () => {
           {renderParticipantCard(me, true)}
           {renderParticipantCard(opponent, false)}
         </div>
+
+        {pvpChatOpen && pvpChatChannelId && (
+          <div data-testid="pvp-embedded-chat" className="space-y-2 pt-2">
+            <div className="px-3.5 py-2 rounded-xl bg-amber-500/12 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2 font-medium">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('chat.lock_pvp_banner')}</span>
+            </div>
+            <ChatPanel
+              mode="embedded"
+              fixedChannelId={pvpChatChannelId}
+              embeddedTitle={t('chat.match_chat_title')}
+            />
+          </div>
+        )}
       </div>
 
       {/* Main Split Workspace: Statement (Left) + Editor & Submissions (Right) */}

@@ -21,6 +21,7 @@ import { ProblemsView } from './views/ProblemsView.tsx';
 import { ProtectedRoute } from './components/ProtectedRoute.tsx';
 import { ActivePvpFloatingCard } from './components/ActivePvpFloatingCard.tsx';
 import { PvpReadyCheckModal } from './components/PvpReadyCheckModal.tsx';
+import { FloatingChatWidget } from './components/FloatingChatWidget.tsx';
 
 const ProblemDetailView = lazy(() =>
   import('./views/ProblemDetailView.tsx').then((m) => ({ default: m.ProblemDetailView }))
@@ -90,6 +91,12 @@ const PvpHubView = lazy(() =>
 );
 const PvpMatchView = lazy(() =>
   import('./views/PvpMatchView.tsx').then((m) => ({ default: m.PvpMatchView }))
+);
+const ChatView = lazy(() =>
+  import('./views/ChatView.tsx').then((m) => ({ default: m.ChatView }))
+);
+const MediaVaultView = lazy(() =>
+  import('./views/MediaVaultView.tsx').then((m) => ({ default: m.MediaVaultView }))
 );
 
 const UserPreferencesSync: React.FC = () => {
@@ -206,6 +213,22 @@ const AppShell: React.FC = () => {
               }
             />
             <Route
+              path="/chat"
+              element={
+                <ProtectedRoute>
+                  <ChatView />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/media"
+              element={
+                <ProtectedRoute>
+                  <MediaVaultView />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin"
               element={
                 <ProtectedRoute requireAdminAccess>
@@ -250,6 +273,7 @@ const AppShell: React.FC = () => {
         </Suspense>
       </main>
       <Footer />
+      <FloatingChatWidget />
       <ActivePvpFloatingCard />
       <PvpReadyCheckModal />
     </div>

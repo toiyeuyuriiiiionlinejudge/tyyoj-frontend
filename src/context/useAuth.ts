@@ -19,10 +19,18 @@ export interface UserInfo {
   is_active: boolean;
   is_banned: boolean;
   is_muted: boolean;
+  is_verified?: boolean;
+  verified_at?: string | null;
+  verified_method?: string;
+  smtp_verification_status?: string;
   admin_tier?: 'owner' | 'super_admin' | 'content_admin' | 'curator' | 'none' | string;
   rating?: number;
   media_quota_bytes?: number | null;
+  storage_quota_bytes?: number | null;
   media_used_bytes?: number;
+  chat_allow_dm?: 'everyone' | 'org_only' | 'none';
+  chat_muted_until?: string | null;
+  chat_mute_reason?: string;
   site_theme?: string;
   language?: 'vi' | 'en';
   ace_theme?: string;

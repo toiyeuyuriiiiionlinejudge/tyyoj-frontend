@@ -27,6 +27,12 @@ export interface MediaLibraryPickerItem {
   original_filename: string;
   content_type: string;
   file_size: number;
+  original_size_bytes?: number;
+  size_bytes?: number;
+  width?: number;
+  height?: number;
+  is_animated?: boolean;
+  source_context?: string;
   relative_url: string;
   absolute_url: string;
   created_at: string;
@@ -236,8 +242,21 @@ export const MediaLibraryPickerModal: React.FC<MediaLibraryPickerModalProps> = (
                       <div className="text-[10px] font-mono text-slate-400 truncate mt-0.5">
                         {item.relative_url}
                       </div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">
-                        {formatBytes(item.file_size)}
+                      <div className="text-[10px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5 font-mono">
+                        <span>{formatBytes(item.size_bytes ?? item.file_size)}</span>
+                        {item.width && item.height ? (
+                          <span>• {item.width}×{item.height}</span>
+                        ) : null}
+                        {item.is_animated ? (
+                          <span className="px-1 rounded bg-pink-500/15 text-pink-600 dark:text-pink-300">
+                            {t('media_vault.animated_badge')}
+                          </span>
+                        ) : null}
+                        {item.source_context && (
+                          <span className="px-1 rounded bg-slate-900/5 dark:bg-white/10">
+                            {item.source_context}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-pink-500/10 text-pink-600 dark:text-pink-400 text-[10px] font-semibold opacity-80 group-hover:opacity-100 shrink-0">

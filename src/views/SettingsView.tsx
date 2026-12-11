@@ -19,7 +19,10 @@ import {
   Image as ImageIcon,
   Key,
   KeyRound,
+  Mail,
+  MessageSquare,
   Monitor,
+  Ban,
   Moon,
   Palette,
   Plus,
@@ -46,6 +49,8 @@ import { useI18n, Language } from '../context/useI18n';
 import { useTheme, ThemeMode } from '../context/useTheme';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { EDITOR_THEMES, getCodeMirrorTheme } from '../utils/editorThemes';
+import { VerifiedBadge } from '../components/VerifiedBadge';
+import type { ChatBlockItem } from '../utils/chat';
 
 type SettingsTab = 'appearance' | 'profile' | 'script' | 'security';
 
@@ -231,6 +236,14 @@ export const SettingsView: React.FC = () => {
   const { isCopied, copy, reset: resetCopiedToken } = useCopyToClipboard(2000);
   const copiedToken = isCopied('api-token');
 
+  const [chatAllowDm, setChatAllowDm] = useState<'everyone' | 'org_only' | 'none'>(
+    (user?.chat_allow_dm as 'everyone' | 'org_only' | 'none') || 'everyone'
+  );
+  const [savingChatPrivacy, setSavingChatPrivacy] = useState(false);
+  const [chatBlocks, setChatBlocks] = useState<ChatBlockItem[]>([]);
+  const [blockUsernameInput, setBlockUsernameInput] = useState('');
+  const [smtpInfoMsg, setSmtpInfoMsg] = useState<string | null>(null);
+
   const notify = useCallback((msg: string, err = false) => {
     setBanner({ msg, err });
     setTimeout(() => setBanner(null), 4000);
@@ -329,6 +342,94 @@ export const SettingsView: React.FC = () => {
       active = false;
     };
   }, [token, applyResponseData, notify, t]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    const hdrs = { Authorization: `Bearer ${token}` };
+    Promise.all([
+      fetch('/api/v2/chat/privacy', { headers: hdrs }).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/v2/chat/blocks', { headers: hdrs }).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([privJson, blkJson]) => {
+        if (!active) return;
+        const allowVal = privJson?.allow_dm ?? privJson?.data?.allow_dm;
+        if (allowVal === 'everyone' || allowVal === 'org_only' || allowVal === 'none') {
+          setChatAllowDm(allowVal);
+        }
+        const blkList = blkJson?.blocks ?? blkJson?.data;
+        if (Array.isArray(blkList)) {
+          setChatBlocks(blkList as ChatBlockItem[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const handleSaveChatPrivacy = async () => {
+    if (!token) return;
+    setSavingChatPrivacy(true);
+    try {
+      const res = await fetch('/api/v2/chat/privacy', {
+        method: 'PUT',
+        headers: authHeaders(true),
+        body: JSON.stringify({ allow_dm: chatAllowDm }),
+      });
+      if (res.ok) {
+        notify(t('chat.privacy_saved'));
+        void refreshUser();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        notify(d.error || 'Failed updating chat privacy', true);
+      }
+    } finally {
+      setSavingChatPrivacy(false);
+    }
+  };
+
+  const handleBlockChatUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !blockUsernameInput.trim()) return;
+    const res = await fetch('/api/v2/chat/blocks', {
+      method: 'POST',
+      headers: authHeaders(true),
+      body: JSON.stringify({ username: blockUsernameInput.trim() }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setBlockUsernameInput('');
+      const blkRes = await fetch('/api/v2/chat/blocks', { headers: authHeaders(false) });
+      const blkJson = await blkRes.json().catch(() => ({}));
+      if (Array.isArray(blkJson?.blocks ?? blkJson?.data)) {
+        setChatBlocks((blkJson?.blocks ?? blkJson?.data) as ChatBlockItem[]);
+      }
+    } else {
+      notify(d.error || 'Failed blocking user', true);
+    }
+  };
+
+  const handleUnblockChatUser = async (targetUserId: number) => {
+    if (!token) return;
+    const res = await fetch(`/api/v2/chat/blocks/${targetUserId}`, {
+      method: 'DELETE',
+      headers: authHeaders(false),
+    });
+    if (res.ok) {
+      setChatBlocks((prev) => prev.filter((b) => b.user_id !== targetUserId));
+    }
+  };
+
+  const handleRequestSmtpVerification = async () => {
+    if (!token) return;
+    const res = await fetch('/api/v2/auth/verification/smtp/request', {
+      method: 'POST',
+      headers: authHeaders(false),
+    });
+    const d = await res.json().catch(() => ({}));
+    setSmtpInfoMsg(typeof d?.message === 'string' ? d.message : t('smtp_dev.in_dev_toast'));
+  };
 
   useEffect(() => {
     return () => setBackgroundPreview(null);
@@ -1718,6 +1819,140 @@ export const SettingsView: React.FC = () => {
                   </div>
                 ))
               )}
+            </div>
+          </div>
+
+          {/* Account Verification & Email Placeholder Status */}
+          <div
+            data-testid="settings-verification-card"
+            className="tyyoj-glass rounded-2xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Mail className="w-4 h-4 text-sky-500" />
+                <span>{t('smtp_dev.card_title')}</span>
+              </h2>
+              <div className="flex items-center gap-1.5">
+                {user?.is_verified ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">
+                    <VerifiedBadge isVerified size="xs" />
+                    <span>{t('verified.status_verified')}</span>
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                    {t('smtp_dev.badge')}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {user?.is_verified ? t('verified.unlock_desc') : t('smtp_dev.card_desc')}
+            </p>
+
+            {!user?.is_verified && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void handleRequestSmtpVerification()}
+                  className="tyyoj-btn-secondary px-3.5 py-2 text-xs"
+                >
+                  <Mail className="w-3.5 h-3.5 text-sky-500" />
+                  <span>{t('smtp_dev.try_btn')}</span>
+                </button>
+                {smtpInfoMsg && (
+                  <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                    {smtpInfoMsg}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Chat Privacy & Blocked Users */}
+          <div
+            data-testid="settings-chat-privacy-card"
+            className="tyyoj-glass rounded-2xl p-5 space-y-4"
+          >
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-pink-500" />
+              <span>{t('chat.privacy_title')}</span>
+            </h2>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t('chat.allow_dm_label')}
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={chatAllowDm}
+                  onChange={(e) =>
+                    setChatAllowDm(e.target.value as 'everyone' | 'org_only' | 'none')
+                  }
+                  className="tyyoj-select flex-1 min-w-[200px] min-h-[38px] rounded-lg px-3 text-xs"
+                >
+                  <option value="everyone">{t('chat.allow_dm_everyone')}</option>
+                  <option value="org_only">{t('chat.allow_dm_org')}</option>
+                  <option value="none">{t('chat.allow_dm_none')}</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={savingChatPrivacy}
+                  onClick={() => void handleSaveChatPrivacy()}
+                  className="tyyoj-btn-primary px-4 min-h-[38px] rounded-lg text-xs font-semibold"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{t('chat.save_privacy')}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-900/10 dark:border-white/10 space-y-2.5">
+              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t('chat.blocked_users_list')}
+              </div>
+              <form onSubmit={handleBlockChatUser} className="flex gap-2">
+                <input
+                  type="text"
+                  value={blockUsernameInput}
+                  onChange={(e) => setBlockUsernameInput(e.target.value)}
+                  placeholder={t('chat.new_dm_placeholder')}
+                  className="tyyoj-input flex-1 min-w-0 min-h-[36px] rounded-lg px-3 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={!blockUsernameInput.trim()}
+                  className="tyyoj-btn-secondary px-3 min-h-[36px] rounded-lg text-xs text-rose-600 dark:text-rose-300"
+                >
+                  <Ban className="w-3.5 h-3.5" />
+                  <span>{t('chat.block_user_btn')}</span>
+                </button>
+              </form>
+
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {chatBlocks.length === 0 ? (
+                  <p className="text-xs text-slate-500 italic">{t('chat.no_blocked_users')}</p>
+                ) : (
+                  chatBlocks.map((b) => (
+                    <div
+                      key={b.user_id}
+                      className="flex items-center justify-between gap-2 p-2 rounded-xl tyyoj-glass-subtle text-xs"
+                    >
+                      <span className="font-semibold inline-flex items-center gap-1">
+                        @{b.username}
+                        <VerifiedBadge isVerified={Boolean(b.is_verified)} size="xs" />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleUnblockChatUser(b.user_id)}
+                        className="tyyoj-btn-secondary px-2.5 py-1 rounded-lg text-[11px]"
+                      >
+                        {t('chat.unblock_user_btn')}
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>

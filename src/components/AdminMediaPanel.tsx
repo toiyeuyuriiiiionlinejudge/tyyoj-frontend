@@ -1,25 +1,28 @@
 /**
- * @file Admin Media Library manager supporting chunked uploads of arbitrary file
- * types, quota progress bars, owner-editable Base URLs, and 64-char asset links.
+ * @file Modernized Scenic Twilight Glass Admin Media Library manager supporting chunked
+ * multi-file uploads, optional lossless WebP optimization for images, compression/dimension
+ * badges, source filters (admin / public_vault / chat), gallery cards, and portaled lightbox.
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Upload,
-  Copy,
   Check,
-  Trash2,
+  Code2,
+  Copy,
+  ExternalLink,
+  File as FileIcon,
+  FileArchive,
+  FileText,
   Globe,
   HardDrive,
-  FileText,
   Image as ImageIcon,
-  FileArchive,
-  File as FileIcon,
-  ShieldCheck,
   Lock,
-  ExternalLink,
   Search,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Upload,
 } from 'lucide-react';
 import { useI18n } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
@@ -27,14 +30,26 @@ import { useChunkedUpload } from '../utils/chunkedUpload';
 import { ChunkedUploadProgress } from './ChunkedUploadProgress';
 import { formatDateTime } from '../utils/format';
 import { formatBytes, getTierBadgeClass } from '../utils/mediaHelpers';
+import { calcCompressionSavedPct } from '../utils/chat';
+import { ImageLightboxModal, type LightboxImageInfo } from './ImageLightboxModal';
 
 interface MediaFileItem {
   id: string;
   uploader_id: number;
   uploader_username: string;
+  owner_user_id?: number;
+  owner_username?: string;
+  source_context?: string;
   original_filename: string;
   content_type: string;
+  mime_type?: string;
   file_size: number;
+  original_size_bytes?: number;
+  size_bytes?: number;
+  compression_saved_bytes?: number;
+  width?: number;
+  height?: number;
+  is_animated?: boolean;
   sha256_hash: string;
   created_at: string;
   relative_url: string;
@@ -64,6 +79,10 @@ interface AdminMediaPanelProps {
   onToast: (text: string, isError?: boolean) => void;
 }
 
+type SourceFilter = 'all' | 'admin' | 'public_vault' | 'chat';
+
+const RASTER_EXT_RE = /\.(png|jpe?g|webp|gif|bmp)$/i;
+
 export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner, onToast }) => {
   const { t } = useI18n();
   const qc = useQueryClient();
@@ -74,6 +93,11 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
   const [dragOver, setDragOver] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'images' | 'pdf'>('all');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
+  const [optimizeWebp, setOptimizeWebp] = useState(true);
+  const [optimizingUpload, setOptimizingUpload] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<LightboxImageInfo | null>(null);
+
   const { copiedKey, copy } = useCopyToClipboard(1800);
   const {
     uploads,
@@ -123,7 +147,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
       if (res.ok) {
         onToast(t('media.base_url_saved'));
         setBaseUrlDraft(null);
-        qc.invalidateQueries({ queryKey: ['admin-media'] });
+        void qc.invalidateQueries({ queryKey: ['admin-media'] });
       } else {
         onToast(json.error || 'Failed to save Media Base URL', true);
       }
@@ -139,25 +163,68 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
     const items = Array.from(fileList);
 
     for (const file of items) {
-      await startUpload({
-        file,
-        purpose: 'media',
-        token,
-        onSuccess: (json) => {
-          onToast(`${file.name} -> /media/${json.id}`);
-          qc.invalidateQueries({ queryKey: ['admin-media'] });
-          qc.invalidateQueries({ queryKey: ['admin-tab-sync'] });
-        },
-        onError: (msg) => {
-          onToast(msg || `Failed to upload ${file.name}`, true);
-        },
-      });
+      const isRasterEligible =
+        optimizeWebp &&
+        file.size <= 20 * 1024 * 1024 &&
+        (RASTER_EXT_RE.test(file.name) ||
+          ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp'].includes(
+            file.type.toLowerCase()
+          ));
+
+      if (isRasterEligible) {
+        setOptimizingUpload(true);
+        try {
+          const buf = await file.arrayBuffer();
+          const res = await fetch('/api/v2/admin/media/upload', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': file.type || 'application/octet-stream',
+              'x-filename': file.name,
+              'x-tyyoj-compress-webp': 'true',
+            },
+            body: buf,
+          });
+          const json = await res.json().catch(() => ({}));
+          if (res.ok) {
+            const orig = Number(json.original_size_bytes ?? file.size);
+            const finalSz = Number(json.file_size ?? file.size);
+            const pct = calcCompressionSavedPct(orig, finalSz);
+            onToast(
+              pct > 0
+                ? `${file.name} → ${formatBytes(finalSz)} (${t('media_vault.saved_pct', { pct })})`
+                : `${file.name} → ${json.relative_url || `/media/${json.id}`}`
+            );
+            void qc.invalidateQueries({ queryKey: ['admin-media'] });
+            void qc.invalidateQueries({ queryKey: ['admin-tab-sync'] });
+          } else {
+            onToast(json.error || `Failed uploading ${file.name}`, true);
+          }
+        } catch (err: unknown) {
+          onToast(err instanceof Error ? err.message : `Failed uploading ${file.name}`, true);
+        } finally {
+          setOptimizingUpload(false);
+        }
+      } else {
+        await startUpload({
+          file,
+          purpose: 'media',
+          token,
+          onSuccess: (json) => {
+            onToast(`${file.name} -> /media/${json.id}`);
+            void qc.invalidateQueries({ queryKey: ['admin-media'] });
+            void qc.invalidateQueries({ queryKey: ['admin-tab-sync'] });
+          },
+          onError: (msg) => {
+            onToast(msg || `Failed to upload ${file.name}`, true);
+          },
+        });
+      }
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!token) return;
-    if (!window.confirm(t('media.confirm_delete'))) return;
+    if (!token || !window.confirm(t('media.confirm_delete'))) return;
     try {
       const res = await fetch(`/api/v2/admin/media/${id}`, {
         method: 'DELETE',
@@ -166,7 +233,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
       const json = await res.json();
       if (res.ok) {
         onToast(t('media.deleted'));
-        qc.invalidateQueries({ queryKey: ['admin-media'] });
+        void qc.invalidateQueries({ queryKey: ['admin-media'] });
       } else {
         onToast(json.error || 'Delete failed', true);
       }
@@ -175,54 +242,68 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
     }
   };
 
-  const handleCopy = (key: string, value: string) => {
-    void copy(value, key);
-  };
-
-  const renderPreview = (f: MediaFileItem) => {
-    const isRasterImage = [
-      'image/png',
-      'image/jpeg',
-      'image/webp',
-      'image/gif',
-    ].includes(f.content_type.toLowerCase());
+  const renderCardPreview = (f: MediaFileItem) => {
+    const ct = (f.content_type || '').toLowerCase();
+    const isRasterImage = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp'].includes(ct);
+    const origBytes = f.original_size_bytes ?? f.file_size;
+    const finalBytes = f.size_bytes ?? f.file_size;
+    const savedPct = calcCompressionSavedPct(origBytes, finalBytes);
 
     if (isRasterImage) {
       return (
-        <a
-          href={f.relative_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block w-12 h-12 rounded-xl overflow-hidden border border-slate-900/15 dark:border-white/15 bg-slate-100 dark:bg-zinc-950 shrink-0"
+        <button
+          type="button"
+          onClick={() =>
+            setLightboxImage({
+              url: f.relative_url,
+              filename: f.original_filename,
+              width: f.width,
+              height: f.height,
+              sizeBytes: finalBytes,
+              originalSizeBytes: origBytes,
+              isAnimated: f.is_animated,
+            })
+          }
+          className="relative aspect-video w-full bg-slate-900/10 dark:bg-black/30 overflow-hidden cursor-zoom-in group block"
         >
-          <img src={f.relative_url} alt={f.original_filename} className="w-full h-full object-cover" />
-        </a>
+          <img
+            src={f.relative_url}
+            alt={f.original_filename}
+            className="w-full h-full object-cover group-hover:scale-[1.03] transition"
+            loading="lazy"
+          />
+          <div className="absolute top-2 left-2 flex flex-wrap items-center gap-1">
+            {savedPct > 0 && (
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-600/90 text-white text-[10px] font-bold shadow">
+                <Sparkles className="w-2.5 h-2.5" />
+                {t('media_vault.saved_pct', { pct: savedPct })}
+              </span>
+            )}
+            {f.is_animated && (
+              <span className="px-2 py-0.5 rounded-full bg-pink-600/90 text-white text-[10px] font-bold shadow">
+                {t('media_vault.animated_badge')}
+              </span>
+            )}
+          </div>
+        </button>
       );
     }
-    if (f.content_type === 'application/pdf') {
-      return (
-        <div className="w-12 h-12 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
-          <FileText className="w-5 h-5" />
-        </div>
+
+    const icon =
+      ct === 'application/pdf' ? (
+        <FileText className="w-10 h-10 text-rose-500" />
+      ) : ct.includes('zip') || ct.includes('compressed') || ct.includes('tar') ? (
+        <FileArchive className="w-10 h-10 text-amber-500" />
+      ) : ct.startsWith('image/') ? (
+        <ImageIcon className="w-10 h-10 text-sky-500" />
+      ) : (
+        <FileIcon className="w-10 h-10 text-slate-400" />
       );
-    }
-    if (f.content_type.includes('zip') || f.content_type.includes('compressed') || f.content_type.includes('tar')) {
-      return (
-        <div className="w-12 h-12 rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
-          <FileArchive className="w-5 h-5" />
-        </div>
-      );
-    }
-    if (f.content_type.startsWith('image/')) {
-      return (
-        <div className="w-12 h-12 rounded-xl border border-blue-500/20 bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
-          <ImageIcon className="w-5 h-5" />
-        </div>
-      );
-    }
+
     return (
-      <div className="w-12 h-12 rounded-xl border border-slate-900/15 dark:border-white/15 bg-slate-100 dark:bg-zinc-800 text-slate-500 flex items-center justify-center shrink-0">
-        <FileIcon className="w-5 h-5" />
+      <div className="aspect-video w-full bg-slate-900/5 dark:bg-black/25 flex flex-col items-center justify-center gap-1.5 border-b border-slate-900/8 dark:border-white/8">
+        {icon}
+        <span className="text-[10px] font-mono text-slate-500">{f.content_type}</span>
       </div>
     );
   };
@@ -232,18 +313,29 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
   const filteredFiles = files.filter((f) => {
     const ct = (f.content_type || '').toLowerCase();
     const fname = (f.original_filename || '').toLowerCase();
+    const src = (f.source_context || 'admin').toLowerCase();
+    if (sourceFilter !== 'all' && src !== sourceFilter) return false;
     if (typeFilter === 'images' && !ct.startsWith('image/')) return false;
     if (typeFilter === 'pdf' && ct !== 'application/pdf' && !fname.endsWith('.pdf')) return false;
     const q = searchQuery.trim().toLowerCase();
-    if (q && !fname.includes(q) && !f.id.toLowerCase().includes(q) && !ct.includes(q)) return false;
+    if (
+      q &&
+      !fname.includes(q) &&
+      !f.id.toLowerCase().includes(q) &&
+      !ct.includes(q) &&
+      !(f.owner_username || f.uploader_username || '').toLowerCase().includes(q)
+    ) {
+      return false;
+    }
     return true;
   });
+
   const usedBytes = quota?.used_bytes ?? 0;
   const quotaBytes = quota?.quota_bytes ?? null;
   const usagePct = quotaBytes && quotaBytes > 0 ? Math.min(100, Math.round((usedBytes / quotaBytes) * 100)) : 0;
 
   return (
-    <div className="space-y-6">
+    <div data-testid="admin-media-panel" className="space-y-6">
       {/* 1. Storage Quota & Tier Header */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="p-5 rounded-2xl tyyoj-glass space-y-3 shadow-xs">
@@ -345,10 +437,10 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
           e.preventDefault();
           setDragOver(false);
           if (e.dataTransfer.files?.length) {
-            handleUploadFiles(e.dataTransfer.files);
+            void handleUploadFiles(e.dataTransfer.files);
           }
         }}
-        className={`rounded-2xl border-2 border-dashed p-8 text-center transition ${
+        className={`rounded-2xl border-2 border-dashed p-7 text-center transition ${
           dragOver
             ? 'border-rose-500 bg-rose-500/5'
             : 'border-slate-900/15 dark:border-white/15 tyyoj-glass/60'
@@ -362,7 +454,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.length) {
-              handleUploadFiles(e.target.files);
+              void handleUploadFiles(e.target.files);
             }
             e.target.value = '';
           }}
@@ -375,14 +467,29 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
             <p className="text-sm font-bold text-slate-900 dark:text-white">{t('media.drop_title')}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('media.drop_subtitle')}</p>
           </div>
+          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl tyyoj-glass-subtle text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={optimizeWebp}
+              onChange={(e) => setOptimizeWebp(e.target.checked)}
+              className="rounded accent-pink-600"
+            />
+            <span>{t('media_vault.optimize_toggle')}</span>
+          </label>
           <button
             type="button"
-            disabled={hasActiveUploads}
+            disabled={hasActiveUploads || optimizingUpload}
             onClick={() => fileInputRef.current?.click()}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>{hasActiveUploads ? t('media.uploading') : t('media.select_files')}</span>
+            <span>
+              {optimizingUpload
+                ? t('media_vault.compressing')
+                : hasActiveUploads
+                  ? t('media.uploading')
+                  : t('media.select_files')}
+            </span>
           </button>
         </div>
       </div>
@@ -395,9 +502,9 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
         onDismiss={dismissUpload}
       />
 
-      {/* 4. Uploaded Files Table with Search, Filter, Relative/Absolute URLs & Markdown */}
-      <div className="rounded-2xl tyyoj-glass overflow-x-auto shadow-xs">
-        <div className="px-4 py-3 border-b border-slate-900/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+      {/* 4. Modern Gallery Library with Search, Type & Source Filters */}
+      <div className="tyyoj-glass rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
             {t('media.library_title')} ({filteredFiles.length}/{files.length})
           </h3>
@@ -434,134 +541,139 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
             </div>
           </div>
         </div>
+
+        {/* Source Filters */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { key: 'all', label: t('media_vault.source_all') },
+              { key: 'admin', label: t('media_vault.source_admin') },
+              { key: 'public_vault', label: t('media_vault.source_public_vault') },
+              { key: 'chat', label: t('media_vault.source_chat') },
+            ] as const
+          ).map((pill) => (
+            <button
+              key={pill.key}
+              type="button"
+              onClick={() => setSourceFilter(pill.key)}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
+                sourceFilter === pill.key
+                  ? 'bg-pink-600 text-white border-pink-600'
+                  : 'tyyoj-glass-subtle text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
+
         {isLoading ? (
-          <div className="py-10 text-center text-xs text-slate-400">Loading...</div>
+          <div className="py-10 text-center text-xs text-slate-400">{t('common.loading')}</div>
         ) : filteredFiles.length === 0 ? (
           <div className="py-10 text-center text-xs text-slate-400">{t('media.empty')}</div>
         ) : (
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900/[0.03] dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 border-b border-slate-900/10 dark:border-white/10 font-semibold uppercase tracking-wider">
-              <tr>
-                <th className="py-3 px-4">{t('media.col_file')}</th>
-                <th className="py-3 px-4">{t('media.col_size')}</th>
-                <th className="py-3 px-4">{t('media.col_uploader')}</th>
-                <th className="py-3 px-4">{t('media.col_urls')}</th>
-                <th className="py-3 px-4 text-right">{t('media.col_actions')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-900/10 dark:divide-white/10">
-              {filteredFiles.map((f) => (
-                <tr key={f.id} className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 align-top">
-                  <td className="py-3 px-4">
-                    <div className="flex items-start gap-3">
-                      {renderPreview(f)}
-                      <div className="space-y-1 min-w-0">
-                        <div className="font-bold text-slate-900 dark:text-white truncate max-w-[220px]" title={f.original_filename}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredFiles.map((f) => {
+              const origBytes = f.original_size_bytes ?? f.file_size;
+              const finalBytes = f.size_bytes ?? f.file_size;
+              const isImg = (f.content_type || '').startsWith('image/');
+              const mdSnippet = isImg
+                ? `![${f.original_filename}](${f.relative_url})`
+                : `[${f.original_filename}](${f.relative_url})`;
+
+              return (
+                <div
+                  key={f.id}
+                  data-testid={`admin-media-card-${f.id}`}
+                  className="rounded-2xl tyyoj-glass-subtle overflow-hidden flex flex-col justify-between border border-slate-900/10 dark:border-white/10"
+                >
+                  {renderCardPreview(f)}
+
+                  <div className="p-3.5 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 dark:text-white truncate" title={f.original_filename}>
                           {f.original_filename}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-500 bg-slate-100 dark:bg-zinc-950 px-1.5 py-0.5 rounded border border-slate-900/10 dark:border-white/10 break-all max-w-[240px]">
-                          {f.id}
+                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums-meta">
+                          {f.width && f.height ? `${f.width}×${f.height} · ` : ''}
+                          {origBytes > finalBytes
+                            ? `${formatBytes(origBytes)} → ${formatBytes(finalBytes)}`
+                            : formatBytes(finalBytes)}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-400">{f.content_type}</div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0">
+                        {f.source_context || 'admin'}
+                      </span>
+                    </div>
+
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        @{f.owner_username || f.uploader_username}
+                      </span>
+                      <span className="font-mono text-[10px]">{formatDateTime(f.created_at)}</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-slate-900/8 dark:border-white/8">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void copy(f.relative_url, `rel-${f.id}`)}
+                          className="tyyoj-btn-secondary px-2 py-1 rounded-lg text-[10px]"
+                          title={t('media.relative_url')}
+                        >
+                          {copiedKey === `rel-${f.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                          <span>{t('media.relative_url')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void copy(f.absolute_url, `abs-${f.id}`)}
+                          className="tyyoj-btn-secondary px-2 py-1 rounded-lg text-[10px]"
+                          title={t('media.absolute_url')}
+                        >
+                          {copiedKey === `abs-${f.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Globe className="w-3 h-3" />}
+                          <span>URL</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void copy(mdSnippet, `md-${f.id}`)}
+                          className="tyyoj-btn-secondary px-2 py-1 rounded-lg text-[10px]"
+                          title={t('media.copy_markdown')}
+                        >
+                          {copiedKey === `md-${f.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Code2 className="w-3 h-3" />}
+                          <span>MD</span>
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <a
+                          href={f.relative_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="tyyoj-btn-secondary p-1.5 rounded-lg"
+                          title={t('media.open_raw')}
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(f.id)}
+                          className="p-1.5 rounded-lg bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition cursor-pointer"
+                          title={t('media.confirm_delete')}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
                       </div>
                     </div>
-                  </td>
-                  <td className="py-3 px-4 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                    {formatBytes(f.file_size)}
-                  </td>
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{f.uploader_username}</span>
-                    <div className="text-[10px] text-slate-400 mt-0.5">
-                      {formatDateTime(f.created_at)}
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 space-y-1.5 min-w-[280px]">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-semibold uppercase text-slate-500 w-16 shrink-0">
-                        {t('media.relative_url')}:
-                      </span>
-                      <code className="flex-1 text-[11px] font-mono bg-slate-100 dark:bg-zinc-950 px-2 py-1 rounded border border-slate-900/10 dark:border-white/10 truncate max-w-[220px]">
-                        {f.relative_url}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(`rel-${f.id}`, f.relative_url)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-[10px] font-semibold cursor-pointer shrink-0"
-                        title={t('media.copy')}
-                      >
-                        {copiedKey === `rel-${f.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedKey === `rel-${f.id}` ? t('media.copied') : t('media.copy')}</span>
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-semibold uppercase text-slate-500 w-16 shrink-0">
-                        {t('media.absolute_url')}:
-                      </span>
-                      <code className="flex-1 text-[11px] font-mono bg-slate-100 dark:bg-zinc-950 px-2 py-1 rounded border border-slate-900/10 dark:border-white/10 truncate max-w-[220px]">
-                        {f.absolute_url}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(`abs-${f.id}`, f.absolute_url)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-[10px] font-semibold cursor-pointer shrink-0"
-                        title={t('media.copy')}
-                      >
-                        {copiedKey === `abs-${f.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedKey === `abs-${f.id}` ? t('media.copied') : t('media.copy')}</span>
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-semibold uppercase text-slate-500 w-16 shrink-0">
-                        {t('media.markdown_snippet')}:
-                      </span>
-                      <code className="flex-1 text-[11px] font-mono bg-slate-100 dark:bg-zinc-950 px-2 py-1 rounded border border-slate-900/10 dark:border-white/10 truncate max-w-[220px]">
-                        {(f.content_type || '').startsWith('image/')
-                          ? `![${f.original_filename}](${f.relative_url})`
-                          : `[${f.original_filename}](${f.relative_url})`}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopy(
-                            `md-${f.id}`,
-                            (f.content_type || '').startsWith('image/')
-                              ? `![${f.original_filename}](${f.relative_url})`
-                              : `[${f.original_filename}](${f.relative_url})`
-                          )
-                        }
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-900/15 dark:border-white/15 hover:bg-slate-900/5 dark:hover:bg-white/10 text-[10px] font-semibold cursor-pointer shrink-0"
-                        title={t('media.copy_markdown')}
-                      >
-                        {copiedKey === `md-${f.id}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedKey === `md-${f.id}` ? t('media.copied') : t('media.copy')}</span>
-                      </button>
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap space-x-1">
-                    <a
-                      href={f.relative_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center p-1.5 rounded-lg border border-slate-900/15 dark:border-white/15 text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200 transition"
-                      title="Open"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(f.id)}
-                      className="inline-flex items-center p-1.5 rounded-lg bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition cursor-pointer"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
+
+      <ImageLightboxModal image={lightboxImage} onClose={() => setLightboxImage(null)} />
     </div>
   );
 };

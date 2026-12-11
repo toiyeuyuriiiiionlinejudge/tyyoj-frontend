@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Award, CheckCircle2, Flame, Search, Swords, Trophy, Users } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
 import { PaginationBar } from '../components/PaginationBar';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 import { getAccountRatingStyle } from '../components/DifficultyRatingBadge';
 import { useI18n } from '../context/useI18n';
 import { useDebounce } from '../hooks/useDebounce';
@@ -25,6 +26,7 @@ interface OverallUserItem {
   points: number;
   rating: number;
   is_staff?: boolean;
+  is_verified?: boolean;
 }
 
 type LeaderboardTab = 'overall' | 'pvp' | 'streak';
@@ -222,6 +224,7 @@ export const UsersView: React.FC = () => {
                           >
                             <UserAvatar username={row.username} avatarUrl={row.avatar_url || undefined} size="sm" />
                             <span>{row.username}</span>
+                            <VerifiedBadge isVerified={Boolean(row.is_verified)} size="xs" />
                           </Link>
                         </td>
                         <td className="px-5 py-3.5 text-right font-mono font-bold text-pink-600 dark:text-pink-300 tabular-nums-meta">
@@ -284,6 +287,7 @@ export const UsersView: React.FC = () => {
                         >
                           <UserAvatar username={row.username} avatarUrl={row.avatar_url || undefined} size="sm" />
                           <span>{row.username}</span>
+                          <VerifiedBadge isVerified={Boolean(row.is_verified)} size="xs" />
                         </Link>
                       </td>
                       <td className="px-5 py-3.5 text-center font-mono font-bold tabular-nums-meta">
@@ -351,6 +355,7 @@ export const UsersView: React.FC = () => {
                           >
                             <UserAvatar username={u.username} avatarUrl={u.avatar_url} size="sm" />
                             <span>{u.username}</span>
+                            <VerifiedBadge isVerified={Boolean(u.is_verified)} size="xs" />
                           </Link>
                         </td>
                         <td className="px-5 py-3.5 whitespace-nowrap">

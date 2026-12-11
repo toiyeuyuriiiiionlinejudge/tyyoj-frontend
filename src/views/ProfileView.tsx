@@ -23,7 +23,10 @@ import {
   Settings,
   Swords,
   Trophy,
+  Mail,
+  FolderOpen,
 } from 'lucide-react';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 import { formatCompactScore, formatDate } from '../utils/format';
 import type { ProfileCheckinStats, ProfilePvpStats } from '../utils/pvp';
 import { useAuth } from '../context/useAuth';
@@ -74,6 +77,10 @@ interface UserProfileData {
   school?: string;
   website_url?: string;
   timezone?: string;
+  is_verified?: boolean;
+  verified_at?: string | null;
+  verified_method?: string;
+  smtp_verification_status?: string;
   display_rank: string;
   display_badge?: string | null;
   points: number;
@@ -288,6 +295,7 @@ export const ProfileView: React.FC = () => {
                 <h1 className="font-display-page text-slate-900 dark:text-white truncate">
                   {profile.display_name_override || profile.username}
                 </h1>
+                <VerifiedBadge isVerified={Boolean(profile.is_verified)} size="md" />
                 {profile.display_name_override && (
                   <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                     @{profile.username}
@@ -341,12 +349,40 @@ export const ProfileView: React.FC = () => {
           </div>
 
           {isSelf && (
-            <Link to="/settings" className="tyyoj-btn-secondary text-xs shrink-0">
-              <Settings className="w-3.5 h-3.5 text-pink-500" />
-              <span>{t('nav.settings')}</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link to="/media" className="tyyoj-btn-secondary text-xs">
+                <FolderOpen className="w-3.5 h-3.5 text-sky-500" />
+                <span>{t('nav.media_vault')}</span>
+              </Link>
+              <Link to="/settings" className="tyyoj-btn-secondary text-xs">
+                <Settings className="w-3.5 h-3.5 text-pink-500" />
+                <span>{t('nav.settings')}</span>
+              </Link>
+            </div>
           )}
         </div>
+
+        {/* Own-profile Verification & Email Placeholder Notice */}
+        {isSelf && (
+          <div className="p-3.5 rounded-2xl tyyoj-glass-subtle flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Mail className="w-4 h-4 text-sky-500 shrink-0" />
+              <div className="min-w-0">
+                <span className="font-bold text-slate-900 dark:text-white mr-2">
+                  {profile.is_verified ? t('verified.status_verified') : t('smtp_dev.card_title')}
+                </span>
+                <span className="text-slate-600 dark:text-slate-300">
+                  {profile.is_verified ? t('verified.unlock_desc') : t('smtp_dev.card_desc')}
+                </span>
+              </div>
+            </div>
+            {!profile.is_verified && (
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">
+                {t('smtp_dev.badge')}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* 4 Glass Metric Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 pt-2">

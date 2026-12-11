@@ -16,6 +16,7 @@ export type AdminPanelTabKey =
   | 'users'
   | 'checkin'
   | 'pvp_system'
+  | 'chat'
   | 'judges'
   | 'media'
   | 'tickets'
@@ -182,6 +183,8 @@ export function canSeeAdminTab(
       return isGlobalAdmin(user);
     case 'pvp_system':
       return isGlobalAdmin(user);
+    case 'chat':
+      return isGlobalAdmin(user);
     case 'judges':
       return isGlobalAdmin(user);
     case 'media':
@@ -213,6 +216,7 @@ const ALL_ADMIN_TABS: readonly AdminPanelTabKey[] = [
   'users',
   'checkin',
   'pvp_system',
+  'chat',
   'judges',
   'media',
   'tickets',

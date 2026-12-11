@@ -184,6 +184,8 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
   const [disallowCommonName, setDisallowCommonName] = useState(false);
   const [maxTeamSizeStr, setMaxTeamSizeStr] = useState('');
   const [disallowVirtual, setDisallowVirtual] = useState(false);
+  const [lockExternalChat, setLockExternalChat] = useState(true);
+  const [contestChatMode, setContestChatMode] = useState<'clarification_only' | 'open'>('clarification_only');
 
   // Section 3: Scheduling
   const [startTime, setStartTime] = useState(() => nowInputString());
@@ -339,6 +341,10 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
             setDisallowCommonName(Boolean(c.disallow_common_name));
             setMaxTeamSizeStr(c.max_team_size !== null && c.max_team_size !== undefined ? String(c.max_team_size) : '');
             setDisallowVirtual(Boolean(c.disallow_virtual));
+            setLockExternalChat(c.lock_external_chat ?? true);
+            setContestChatMode(
+              c.contest_chat_mode === 'open' ? 'open' : 'clarification_only'
+            );
 
             setStartTime(toLocalDatetimeInput(c.start_time));
             setEndTime(toLocalDatetimeInput(c.end_time));
@@ -564,6 +570,8 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
         disallow_common_name: disallowCommonName,
         max_team_size: maxTeamSizeStr.trim() ? Number(maxTeamSizeStr.trim()) : null,
         disallow_virtual: disallowVirtual,
+        lock_external_chat: lockExternalChat,
+        contest_chat_mode: contestChatMode,
         authors,
         curators,
         testers,
@@ -949,6 +957,32 @@ export const WpAdminContestEditor: React.FC<WpAdminContestEditorProps> = ({
                 </span>
               </label>
             ))}
+            <label className="flex items-center gap-2 p-3 rounded-xl border border-cyan-500/20 bg-white/70 dark:bg-slate-900/60 text-xs cursor-pointer hover:border-cyan-500/45 transition">
+              <input
+                type="checkbox"
+                checked={lockExternalChat}
+                onChange={(e) => setLockExternalChat(e.target.checked)}
+                className="rounded accent-cyan-600"
+              />
+              <span className="font-semibold text-slate-900 dark:text-white">
+                {t('contest.lock_external_chat')}
+              </span>
+            </label>
+            <div className="p-3 rounded-xl border border-cyan-500/20 bg-white/70 dark:bg-slate-900/60 space-y-1">
+              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                {t('contest.contest_chat_mode')}
+              </label>
+              <select
+                value={contestChatMode}
+                onChange={(e) =>
+                  setContestChatMode(e.target.value === 'open' ? 'open' : 'clarification_only')
+                }
+                className="w-full rounded-lg border border-slate-900/15 dark:border-white/15 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
+              >
+                <option value="clarification_only">{t('contest.chat_mode_clarification')}</option>
+                <option value="open">{t('contest.chat_mode_open')}</option>
+              </select>
+            </div>
           </div>
         </div>
 
