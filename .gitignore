@@ -1,0 +1,26 @@
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.pem
+*.key
+*.log
+
+# Vite / TypeScript build artifacts
+node_modules/
+dist/
+dist-ssr/
+.cache/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
