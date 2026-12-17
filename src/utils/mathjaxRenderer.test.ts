@@ -33,9 +33,17 @@ test('renderMathJaxToSvg renders core, physics, mhchem, cancel, and newcommand f
     const openTag = svg.match(/^<svg[^>]*>/i)?.[0] || '';
     assert.equal((openTag.match(/\bstyle\s*=/gi) || []).length, 1, 'Root <svg> must have single style attribute');
     assert.ok(svg.includes('currentColor'), 'Expected currentColor theme inheritance');
+    assert.match(svg, /<path\b[^>]*\bd="[^"]+"/i, `Expected self-contained inline <path d="..."> geometry for ${sample.tex}`);
+    assert.ok(!/<use\b/i.test(svg), `Must emit inline paths rather than <use> references for ${sample.tex}`);
+    assert.ok(!/<defs\b/i.test(svg), `Must emit self-contained SVG without <defs> cache for ${sample.tex}`);
     assert.ok(!svg.includes('<script'), 'Must never contain <script>');
     assert.ok(!svg.includes('<foreignObject'), 'Must never contain <foreignObject>');
   }
+
+  // Inline and display modes both emit concrete glyph geometry without external refs.
+  const chemReaction = renderMathJaxToSvg('\\ce{2H2 + O2 -> 2H2O}', false);
+  assert.match(chemReaction, /<path\b[^>]*\bd="M/i);
+  assert.ok(!/<use\b/i.test(chemReaction));
 });
 
 test('renderMathJaxToSvg isolates newcommand macros across calls', () => {

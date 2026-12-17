@@ -97,12 +97,38 @@ button:active, .btn:active {
   transform: scale(0.97);
 }
 
-/* Global anti-overflow containment for wide display math & code blocks */
+/* Global anti-overflow containment & inline layout for vector math and code blocks */
 .katex-display {
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   padding-block: 0.25rem;
+}
+
+.tyyoj-vecmath {
+  color: inherit;
+}
+
+.tyyoj-vecmath-inline svg,
+.tyyoj-vecmath:not(.tyyoj-vecmath-display) svg {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  height: auto;
+}
+
+.tyyoj-vecmath-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}
+
+.tyyoj-vecmath-display svg {
+  display: inline-block;
+  margin-inline: auto;
+  max-width: 100%;
+  height: auto;
 }
 
 .prose pre,
@@ -419,7 +445,7 @@ pre {
   border-top-color: rgba(255, 255, 255, 0.1);
 }
 
-.tyyoj-markdown img {
+.tyyoj-markdown img:not(.tyyoj-server-math-img) {
   max-width: 100%;
   height: auto;
   border-radius: 0.75rem;

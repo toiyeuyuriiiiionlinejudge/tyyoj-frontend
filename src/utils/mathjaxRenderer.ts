@@ -93,8 +93,54 @@ export function sanitizeClientSvg(rawSvg: string): string {
   if (typeof window !== 'undefined' && typeof DOMPurify?.sanitize === 'function') {
     cleaned = DOMPurify.sanitize(cleaned, {
       USE_PROFILES: { svg: true, svgFilters: true },
-      FORBID_TAGS: ['script', 'foreignObject'],
-      FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur'],
+      ADD_TAGS: [
+        'svg',
+        'g',
+        'path',
+        'rect',
+        'line',
+        'circle',
+        'ellipse',
+        'polygon',
+        'polyline',
+        'text',
+        'tspan',
+      ],
+      ADD_ATTR: [
+        'viewBox',
+        'width',
+        'height',
+        'd',
+        'transform',
+        'fill',
+        'stroke',
+        'stroke-width',
+        'x',
+        'y',
+        'dx',
+        'dy',
+        'x1',
+        'y1',
+        'x2',
+        'y2',
+        'cx',
+        'cy',
+        'r',
+        'rx',
+        'ry',
+        'points',
+        'style',
+        'xmlns',
+        'aria-hidden',
+        'focusable',
+        'role',
+        'data-mml-node',
+        'data-mjx-texclass',
+        'data-mjx-error',
+        'data-c',
+      ],
+      FORBID_TAGS: ['script', 'foreignObject', 'use'],
+      FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'xlink:href'],
     });
   }
 
@@ -132,7 +178,8 @@ export function renderMathJaxToSvg(tex: string, displayMode = false): string {
       t: ['\\texttt{#1}', 1],
     },
   });
-  const svgOutput = new SVG({ fontCache: 'local' });
+  // Inline glyph paths directly (fontCache: 'none') so DOMPurify never strips <use xlink:href>.
+  const svgOutput = new SVG({ fontCache: 'none' });
   const doc = mathjax.document('', { InputJax: texInput, OutputJax: svgOutput });
   const container = doc.convert(trimmed, { display: Boolean(displayMode) });
   const html = adaptor.outerHTML(container);
