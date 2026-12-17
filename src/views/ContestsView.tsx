@@ -2,7 +2,7 @@
  * @file Contest hub (/contests) in Scenic Twilight Glass displaying live/upcoming/past rounds.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -22,10 +22,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
-import { TranslationModal } from '../components/TranslationModal';
 import { ModalOverlay } from '../components/Portal';
 import { useSocketRoom } from '../utils/realtime';
 import { canManageContestsSitewide, canRateContestsSitewide } from '../utils/permissions';
+import { markSsrDataConsumed, peekSsrData } from '../utils/ssrData';
+
+const LazyTranslationModal = lazy(() =>
+  import('../components/TranslationModal').then((m) => ({ default: m.TranslationModal }))
+);
 
 interface Contest {
   id: number;
@@ -94,10 +98,17 @@ const formatCountdown = (ms: number): string => {
 export const ContestsView: React.FC = () => {
   const { user, token } = useAuth();
   const { t, lang: globalLang } = useI18n();
-  const [contests, setContests] = useState<Contest[]>([]);
-  const [hasAdminOrg, setHasAdminOrg] = useState(false);
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const initialSsr =
+    !token && category === 'all' && !searchQuery.trim()
+      ? peekSsrData<{ contests?: Contest[] }>('/contests', globalLang)
+      : null;
+  const ssrReadyOnMount = useRef(Boolean(initialSsr?.contests));
+  const [contests, setContests] = useState<Contest[]>(() =>
+    Array.isArray(initialSsr?.contests) ? initialSsr.contests : []
+  );
+  const [hasAdminOrg, setHasAdminOrg] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [selectedContest, setSelectedContest] = useState<string | null>(null);
@@ -111,10 +122,16 @@ export const ContestsView: React.FC = () => {
   const [regMsg, setRegMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [ratingMsg, setRatingMsg] = useState<string | null>(null);
 
+  const hasLiveContests = contests.some((c) => new Date(c.end_time).getTime() >= nowMs);
+  const [ssrMountMs] = useState<number | undefined>(() =>
+    initialSsr?.contests ? Date.now() : undefined
+  );
+
   useEffect(() => {
+    if (!hasLiveContests) return undefined;
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [hasLiveContests]);
 
   const loadContests = useCallback(() => {
     const headers: Record<string, string> = {};
@@ -131,8 +148,13 @@ export const ContestsView: React.FC = () => {
   }, [globalLang, token, category, searchQuery]);
 
   useEffect(() => {
+    if (ssrReadyOnMount.current && !token && category === 'all' && !searchQuery.trim()) {
+      ssrReadyOnMount.current = false;
+      markSsrDataConsumed('/contests');
+      return;
+    }
     loadContests();
-  }, [loadContests]);
+  }, [loadContests, token, category, searchQuery]);
 
   useQuery({
     queryKey: ['contests-list', globalLang, category, searchQuery],
@@ -140,6 +162,9 @@ export const ContestsView: React.FC = () => {
       loadContests();
       return Date.now();
     },
+    initialData: ssrMountMs,
+    initialDataUpdatedAt: ssrMountMs,
+    staleTime: 20_000,
     refetchInterval: 20_000,
     refetchOnMount: false,
     refetchOnWindowFocus: true,
@@ -161,7 +186,7 @@ export const ContestsView: React.FC = () => {
   }, [selectedContest, token, activeEngine]);
 
   useSocketRoom(
-    'contests_feed',
+    token ? 'contests_feed' : null,
     token,
     {
       contest_update: () => {
@@ -686,15 +711,17 @@ export const ContestsView: React.FC = () => {
       </ModalOverlay>
 
       {translatingKey && (
-        <TranslationModal
-          isOpen={true}
-          entityType="contest"
-          entityId={translatingKey}
-          onClose={() => {
-            setTranslatingKey(null);
-            loadContests();
-          }}
-        />
+        <Suspense fallback={null}>
+          <LazyTranslationModal
+            isOpen={true}
+            entityType="contest"
+            entityId={translatingKey}
+            onClose={() => {
+              setTranslatingKey(null);
+              loadContests();
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

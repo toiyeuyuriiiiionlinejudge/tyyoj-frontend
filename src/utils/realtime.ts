@@ -4,20 +4,10 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { QueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
+import { queryClient } from './queryClient';
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: true,
-      refetchOnReconnect: true,
-      refetchIntervalInBackground: false,
-      retry: 1,
-      staleTime: 3000,
-    },
-  },
-});
+export { queryClient };
 
 let sharedSocket: Socket | null = null;
 let sharedSocketToken: string | null = null;

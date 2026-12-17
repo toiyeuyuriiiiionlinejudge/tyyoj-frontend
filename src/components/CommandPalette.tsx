@@ -30,6 +30,9 @@ import { DifficultyRatingBadge } from './DifficultyRatingBadge';
 import { useDebounce } from '../hooks/useDebounce';
 import { canAccessAdminPanel } from '../utils/permissions';
 import { ModalOverlay } from './Portal';
+import { OPEN_COMMAND_PALETTE_EVENT } from '../utils/commandPaletteEvent';
+
+export { OPEN_COMMAND_PALETTE_EVENT };
 
 interface PaletteAction {
   id: string;
@@ -49,8 +52,7 @@ interface ProblemHit {
   points?: number;
 }
 
-/** Custom browser event name dispatched by Navbar triggers to open the command palette. */
-export const OPEN_COMMAND_PALETTE_EVENT = 'tyyoj:open-command-palette';
+/** Re-exported custom browser event name dispatched by Navbar triggers to open the command palette. */
 
 /**
  * Instant-response global command palette bound to Ctrl+K / Cmd+K.

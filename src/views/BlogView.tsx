@@ -2,7 +2,7 @@
  * @file Bilingual Scenic Twilight Glass Blog & Editorial Hub view.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -20,32 +20,56 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { BlogMetaCapabilities, BlogPaginationMeta, BlogPostItem } from '../types/blog';
-import { MathMarkdown } from '../components/MathMarkdown';
 import { UserAvatar } from '../components/UserAvatar';
 import { PaginationBar } from '../components/PaginationBar';
 import { formatDateTime } from '../utils/format';
+import { markSsrDataConsumed, peekSsrData } from '../utils/ssrData';
+
+const LazyMathMarkdown = lazy(() =>
+  import('../components/MathMarkdown').then((m) => ({ default: m.MathMarkdown }))
+);
+
+interface BlogSsrPayload {
+  meta?: BlogMetaCapabilities;
+  blog_res?: {
+    data?: BlogPostItem[];
+    pagination?: BlogPaginationMeta;
+  };
+}
+
+function needsRichBlogMarkdown(raw: string): boolean {
+  return /[$\\#*_[\]|>`~]/.test(raw);
+}
 
 export const BlogView: React.FC = () => {
   const { token } = useAuth();
   const { t, lang } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [meta, setMeta] = useState<BlogMetaCapabilities | null>(null);
   const [selectedTag, setSelectedTag] = useState<string>(() => searchParams.get('tag') || '');
   const [selectedOrg, setSelectedOrg] = useState<string>(() => searchParams.get('org') || '');
   const [searchInput, setSearchInput] = useState<string>(() => searchParams.get('q') || '');
   const [appliedQuery, setAppliedQuery] = useState<string>(() => searchParams.get('q') || '');
   const [page, setPage] = useState(1);
 
-  const [blogs, setBlogs] = useState<BlogPostItem[]>([]);
-  const [pagination, setPagination] = useState<BlogPaginationMeta>({
-    page: 1,
-    per_page: 10,
-    total: 0,
-    total_pages: 1,
-    has_next: false,
-  });
-  const [loading, setLoading] = useState(true);
+  const isDefaultPublicBlog =
+    !token && page === 1 && !selectedTag && !selectedOrg && !appliedQuery;
+  const initialSsr = isDefaultPublicBlog ? peekSsrData<BlogSsrPayload>('/blog', lang) : null;
+
+  const [meta, setMeta] = useState<BlogMetaCapabilities | null>(() => initialSsr?.meta ?? null);
+  const [blogs, setBlogs] = useState<BlogPostItem[]>(() =>
+    Array.isArray(initialSsr?.blog_res?.data) ? initialSsr.blog_res.data : []
+  );
+  const [pagination, setPagination] = useState<BlogPaginationMeta>(() =>
+    initialSsr?.blog_res?.pagination ?? {
+      page: 1,
+      per_page: 10,
+      total: 0,
+      total_pages: 1,
+      has_next: false,
+    }
+  );
+  const [loading, setLoading] = useState(() => !initialSsr?.blog_res);
 
   const updateFilters = (nextTag: string, nextOrg: string, nextQ: string) => {
     setSelectedTag(nextTag);
@@ -60,6 +84,9 @@ export const BlogView: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!token && peekSsrData<BlogSsrPayload>('/blog', lang)?.meta) {
+      return undefined;
+    }
     let active = true;
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -77,6 +104,10 @@ export const BlogView: React.FC = () => {
   }, [lang, token]);
 
   useEffect(() => {
+    if (isDefaultPublicBlog && peekSsrData<BlogSsrPayload>('/blog', lang)?.blog_res) {
+      markSsrDataConsumed('/blog');
+      return undefined;
+    }
     let active = true;
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -111,7 +142,7 @@ export const BlogView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [page, selectedTag, selectedOrg, appliedQuery, lang, token]);
+  }, [page, selectedTag, selectedOrg, appliedQuery, lang, token, isDefaultPublicBlog]);
 
   const tags = meta?.tags || [];
   const hasFilters = Boolean(selectedTag || selectedOrg || appliedQuery);
@@ -160,6 +191,7 @@ export const BlogView: React.FC = () => {
 
           {meta && meta.admin_organizations.length > 0 && (
             <select
+              aria-label={t('blog.all_orgs')}
               value={selectedOrg}
               onChange={(e) => updateFilters(selectedTag, e.target.value, appliedQuery)}
               className="tyyoj-select"
@@ -321,7 +353,21 @@ export const BlogView: React.FC = () => {
 
                 {previewMarkdown && (
                   <div className="prose prose-sm dark:prose-invert max-w-none text-slate-700 dark:text-slate-300">
-                    <MathMarkdown content={previewMarkdown} />
+                    {needsRichBlogMarkdown(previewMarkdown) ? (
+                      <Suspense
+                        fallback={
+                          <p className="text-sm leading-relaxed whitespace-pre-line">
+                            {previewMarkdown}
+                          </p>
+                        }
+                      >
+                        <LazyMathMarkdown content={previewMarkdown} />
+                      </Suspense>
+                    ) : (
+                      <p className="text-sm leading-relaxed whitespace-pre-line">
+                        {previewMarkdown}
+                      </p>
+                    )}
                   </div>
                 )}
 

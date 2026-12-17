@@ -398,8 +398,14 @@ export const AdminBrandingPanel: React.FC<AdminBrandingPanelProps> = ({ token, o
             </span>
             <div className="flex items-center gap-2.5 min-w-0">
               <img
-                src={form.logo_url || '/logo.webp'}
+                src={
+                  !form.logo_url || form.logo_url === '/logo.webp'
+                    ? '/logo-64.webp'
+                    : form.logo_url
+                }
                 alt={form.navbar_title || form.site_short_name}
+                width={32}
+                height={32}
                 className="w-8 h-8 rounded-full object-cover ring-2 ring-pink-400/50 shrink-0"
               />
               <div className="flex flex-col justify-center min-w-0">

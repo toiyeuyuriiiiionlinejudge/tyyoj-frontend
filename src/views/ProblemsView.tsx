@@ -29,13 +29,22 @@ import { ProblemRatingSlider } from '../components/ProblemRatingSlider';
 import { ProblemProgressCell } from '../components/ProblemProgressCell';
 import { PaginationBar } from '../components/PaginationBar';
 import { useDebounce } from '../hooks/useDebounce';
-import { OPEN_COMMAND_PALETTE_EVENT } from '../components/CommandPalette';
+import { OPEN_COMMAND_PALETTE_EVENT } from '../utils/commandPaletteEvent';
 import { canCreateProblem } from '../utils/permissions';
 import { ModalOverlay } from '../components/Portal';
 import {
   matchesProblemProgressFilter,
   type ProblemProgressFilter,
 } from '../utils/problemProgress';
+import { markSsrDataConsumed, peekSsrData } from '../utils/ssrData';
+
+interface ProblemsSsrPayload {
+  problems_res?: {
+    data?: Problem[];
+    has_next?: boolean;
+    track_counts?: Record<string, number>;
+  };
+}
 
 const PROBLEMS_PAGE_SIZE = 30;
 const PROGRESS_FILTER_OPTIONS: ReadonlyArray<{ id: ProblemProgressFilter; labelKey: string }> = [
@@ -160,18 +169,6 @@ export const ProblemsView: React.FC = () => {
   const [params]=useSearchParams();
   const group=params.get('group');
   const [missingGroup,setMissingGroup]=useState(false);
-  const [problems, setProblems] = useState<Problem[]>([]);
-  const [serverTrackCounts, setServerTrackCounts] =
-    useState<Record<string, number>>(EMPTY_TRACK_COUNTS);
-  const [solvedState, setSolvedState] = useState<{
-    username: string;
-    codes: Set<string>;
-    brackets: Record<string, number>;
-  }>({ username: '', codes: EMPTY_SOLVED_CODES, brackets: EMPTY_BRACKETS });
-  const solvedCodes =
-    user?.username && solvedState.username === user.username ? solvedState.codes : EMPTY_SOLVED_CODES;
-  const userBrackets =
-    user?.username && solvedState.username === user.username ? solvedState.brackets : EMPTY_BRACKETS;
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search.trim(), 250);
   const [minRatingInput, setMinRatingInput] = useState<string>('');
@@ -186,14 +183,49 @@ export const ProblemsView: React.FC = () => {
   const [sortMode, setSortMode] = useState<TableSortMode>('');
   const [progressStatus, setProgressStatus] = useState<ProblemProgressFilter>('all');
   const [page, setPage] = useState(1);
-  const [hasNext, setHasNext] = useState(false);
   const [showTips, setShowTips] = useState(false);
   const isAuthenticated = Boolean(token && user);
   const effectiveSortMode: TableSortMode =
     !isAuthenticated && (sortMode === 'progress_asc' || sortMode === 'progress_desc') ? '' : sortMode;
   const effectiveProgressStatus: ProblemProgressFilter = isAuthenticated ? progressStatus : 'all';
   const requestKey = `${group}:${token ?? ''}:${lang}:${page}:${debouncedSearch}:${queryMinRating ?? ''}:${queryMaxRating ?? ''}:${unratedOnly}:${effectiveSortMode}:${effectiveProgressStatus}`;
-  const [loadedKey, setLoadedKey] = useState('');
+  const isDefaultPublicQuery =
+    !token &&
+    !group &&
+    page === 1 &&
+    !debouncedSearch &&
+    queryMinRating === null &&
+    queryMaxRating === null &&
+    !unratedOnly &&
+    effectiveSortMode === '' &&
+    effectiveProgressStatus === 'all';
+  const initialSsr = isDefaultPublicQuery
+    ? peekSsrData<ProblemsSsrPayload>('/problems', lang)?.problems_res
+    : undefined;
+  const [problems, setProblems] = useState<Problem[]>(() =>
+    Array.isArray(initialSsr?.data) ? initialSsr.data : []
+  );
+  const [serverTrackCounts, setServerTrackCounts] = useState<Record<string, number>>(() =>
+    initialSsr?.track_counts
+      ? {
+          intro: Number(initialSsr.track_counts.intro) || 0,
+          core: Number(initialSsr.track_counts.core) || 0,
+          olympiad: Number(initialSsr.track_counts.olympiad) || 0,
+          peak: Number(initialSsr.track_counts.peak) || 0,
+        }
+      : EMPTY_TRACK_COUNTS
+  );
+  const [solvedState, setSolvedState] = useState<{
+    username: string;
+    codes: Set<string>;
+    brackets: Record<string, number>;
+  }>({ username: '', codes: EMPTY_SOLVED_CODES, brackets: EMPTY_BRACKETS });
+  const solvedCodes =
+    user?.username && solvedState.username === user.username ? solvedState.codes : EMPTY_SOLVED_CODES;
+  const userBrackets =
+    user?.username && solvedState.username === user.username ? solvedState.brackets : EMPTY_BRACKETS;
+  const [hasNext, setHasNext] = useState(() => Boolean(initialSsr?.has_next));
+  const [loadedKey, setLoadedKey] = useState(() => (initialSsr ? requestKey : ''));
   const loading = loadedKey !== requestKey;
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creatingProblem, setCreatingProblem] = useState(false);
@@ -231,6 +263,10 @@ export const ProblemsView: React.FC = () => {
   }, [token, user?.username]);
 
   useEffect(() => {
+    if (isDefaultPublicQuery && peekSsrData<ProblemsSsrPayload>('/problems', lang)?.problems_res) {
+      markSsrDataConsumed('/problems');
+      return undefined;
+    }
     let active = true;
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -284,7 +320,9 @@ export const ProblemsView: React.FC = () => {
     unratedOnly,
     effectiveSortMode,
     effectiveProgressStatus,
-    requestKey,group,
+    requestKey,
+    group,
+    isDefaultPublicQuery,
   ]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {

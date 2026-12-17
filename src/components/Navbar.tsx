@@ -40,8 +40,10 @@ import { useI18n, Language } from '../context/useI18n';
 import { useSiteConfig } from '../context/useSiteConfig';
 import { UserAvatar } from './UserAvatar';
 import { getAccountRatingStyle } from './DifficultyRatingBadge';
-import { OPEN_COMMAND_PALETTE_EVENT } from './CommandPalette';
-import { DailyCheckinModal } from './DailyCheckinModal';
+import { OPEN_COMMAND_PALETTE_EVENT } from '../utils/commandPaletteEvent';
+const DailyCheckinModal = React.lazy(() =>
+  import('./DailyCheckinModal').then((m) => ({ default: m.DailyCheckinModal }))
+);
 import {
   DAILY_CHECKIN_OPEN_EVENT,
   DAILY_CHECKIN_UPDATED_EVENT,
@@ -210,8 +212,16 @@ export const Navbar: React.FC = () => {
       <div className="max-w-[1360px] w-full mx-auto px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 h-14">
         <Link to="/" onClick={closeAll} className="flex items-center gap-2 xl:gap-2.5 group shrink-0 min-w-0">
           <img
-            src={siteConfig.logo_url || '/logo.webp'}
+            src={
+              !siteConfig.logo_url || siteConfig.logo_url === '/logo.webp'
+                ? '/logo-64.webp'
+                : siteConfig.logo_url
+            }
             alt={`${siteConfig.site_name} Logo`}
+            width={32}
+            height={32}
+            fetchPriority="high"
+            decoding="async"
             className="w-8 h-8 rounded-full object-cover ring-2 ring-pink-400/50 group-hover:ring-pink-400 transition shrink-0"
           />
           <div className="flex flex-col justify-center min-w-0">
@@ -646,12 +656,14 @@ export const Navbar: React.FC = () => {
         </Portal>
       )}
 
-      {token && user && (
-        <DailyCheckinModal
-          isOpen={checkinModalOpen}
-          onClose={() => setCheckinModalOpen(false)}
-          onClaimed={() => setCheckedInOverride(true)}
-        />
+      {token && user && checkinModalOpen && (
+        <React.Suspense fallback={null}>
+          <DailyCheckinModal
+            isOpen={checkinModalOpen}
+            onClose={() => setCheckinModalOpen(false)}
+            onClaimed={() => setCheckedInOverride(true)}
+          />
+        </React.Suspense>
       )}
     </header>
   );

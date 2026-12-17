@@ -2,10 +2,10 @@
  * @file Top-level React Router and provider hierarchy with route-based code splitting.
  */
 
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { queryClient,getRealtimeSocket } from './utils/realtime.ts';
+import { queryClient } from './utils/queryClient.ts';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { useAuth } from './context/useAuth.ts';
 import { ThemeProvider } from './context/ThemeContext.tsx';
@@ -14,16 +14,33 @@ import { LanguageProvider } from './context/I18nContext.tsx';
 import { SiteConfigProvider } from './context/SiteConfigContext.tsx';
 import { useSiteConfig } from './context/useSiteConfig.ts';
 import { Navbar } from './components/Navbar.tsx';
-import { CommandPalette } from './components/CommandPalette.tsx';
 import { Footer } from './components/Footer.tsx';
 import { TwilightBackdrop } from './components/TwilightBackdrop.tsx';
 import { CustomScriptExecutor } from './components/CustomScriptExecutor.tsx';
-import { HomeView } from './views/HomeView.tsx';
-import { ProblemsView } from './views/ProblemsView.tsx';
 import { ProtectedRoute } from './components/ProtectedRoute.tsx';
-import { ActivePvpFloatingCard } from './components/ActivePvpFloatingCard.tsx';
-import { PvpReadyCheckModal } from './components/PvpReadyCheckModal.tsx';
-import { FloatingChatWidget } from './components/FloatingChatWidget.tsx';
+import { OPEN_COMMAND_PALETTE_EVENT } from './utils/commandPaletteEvent.ts';
+
+import {
+  BlogView,
+  ContestsView,
+  HomeView,
+  ProblemsView,
+  PvpHubView,
+  UsersView,
+} from './routes/publicRoutes.ts';
+
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette.tsx').then((m) => ({ default: m.CommandPalette }))
+);
+const ActivePvpFloatingCard = lazy(() =>
+  import('./components/ActivePvpFloatingCard.tsx').then((m) => ({ default: m.ActivePvpFloatingCard }))
+);
+const PvpReadyCheckModal = lazy(() =>
+  import('./components/PvpReadyCheckModal.tsx').then((m) => ({ default: m.PvpReadyCheckModal }))
+);
+const FloatingChatWidget = lazy(() =>
+  import('./components/FloatingChatWidget.tsx').then((m) => ({ default: m.FloatingChatWidget }))
+);
 
 const ProblemDetailView = lazy(() =>
   import('./views/ProblemDetailView.tsx').then((m) => ({ default: m.ProblemDetailView }))
@@ -37,17 +54,11 @@ const SubmissionDetailView = lazy(() =>
 const JudgeStatusView = lazy(() =>
   import('./views/JudgeStatusView.tsx').then((m) => ({ default: m.JudgeStatusView }))
 );
-const ContestsView = lazy(() =>
-  import('./views/ContestsView.tsx').then((m) => ({ default: m.ContestsView }))
-);
 const ContestDetailView = lazy(() =>
   import('./views/ContestDetailView.tsx').then((m) => ({ default: m.ContestDetailView }))
 );
 const CreateContestView = lazy(() =>
   import('./views/CreateContestView.tsx').then((m) => ({ default: m.CreateContestView }))
-);
-const UsersView = lazy(() =>
-  import('./views/UsersView.tsx').then((m) => ({ default: m.UsersView }))
 );
 const ProfileView = lazy(() =>
   import('./views/ProfileView.tsx').then((m) => ({ default: m.ProfileView }))
@@ -60,9 +71,6 @@ const OrganizationsView = lazy(() =>
 );
 const OrganizationDetailView = lazy(() =>
   import('./views/OrganizationDetailView.tsx').then((m) => ({ default: m.OrganizationDetailView }))
-);
-const BlogView = lazy(() =>
-  import('./views/BlogView.tsx').then((m) => ({ default: m.BlogView }))
 );
 const BlogPostDetailView = lazy(() =>
   import('./views/BlogPostDetailView.tsx').then((m) => ({ default: m.BlogPostDetailView }))
@@ -87,9 +95,6 @@ const ProblemDataEditorView = lazy(() =>
 );
 const AdminProblemEditView = lazy(() =>
   import('./views/AdminProblemEditView.tsx').then((m) => ({ default: m.AdminProblemEditView }))
-);
-const PvpHubView = lazy(() =>
-  import('./views/PvpHubView.tsx').then((m) => ({ default: m.PvpHubView }))
 );
 const PvpMatchView = lazy(() =>
   import('./views/PvpMatchView.tsx').then((m) => ({ default: m.PvpMatchView }))
@@ -116,35 +121,85 @@ const UserPreferencesSync: React.FC = () => {
 };
 
 const RouteFallback: React.FC = () => (
-  <div className="py-8 space-y-4 animate-pulse" aria-busy="true" aria-label="Loading">
-    <div className="h-9 w-64 rounded-xl tyyoj-glass" />
-    <div className="h-32 rounded-2xl tyyoj-glass" />
+  <div className="min-h-[70vh] py-8 space-y-4 animate-pulse" aria-busy="true" aria-label="Loading">
+    <div className="h-10 w-64 rounded-xl tyyoj-glass" />
+    <div className="h-36 rounded-2xl tyyoj-glass" />
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div className="h-40 rounded-2xl tyyoj-glass" />
-      <div className="h-40 rounded-2xl tyyoj-glass" />
+      <div className="h-44 rounded-2xl tyyoj-glass" />
+      <div className="h-44 rounded-2xl tyyoj-glass" />
     </div>
   </div>
 );
 
-const AppShell: React.FC = () => {
-  const {token}=useAuth();
-  const [revision,setRevision]=React.useState(0);
-  useEffect(()=>{
-    const socket=getRealtimeSocket(token);
-    const refresh=()=>{
-      // Preserve unrelated editor state. These pages do not display protected
-      // details, but their next query must still check the latest policy.
-      void queryClient.cancelQueries();
-      queryClient.clear();
-      if (!/^\/(?:wp-admin|admin|liveide|settings)(?:\/|$)/.test(window.location.pathname)) {
-        setRevision(n=>n+1);
+const LazyCommandPaletteMount: React.FC = () => {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const activate = (retriggerEvent?: boolean) => {
+      setMounted(true);
+      if (retriggerEvent) {
+        window.setTimeout(() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT)), 40);
       }
     };
-    const events=['contest_membership_changed','problem_access_changed','entity_shortname_changed'];
-    for(const event of events)socket.on(event,refresh);
-    socket.io.on('reconnect',refresh);
-    return ()=>{for(const event of events)socket.off(event,refresh);socket.io.off('reconnect',refresh);};
-  },[token]);
+    const onOpenEvent = () => activate(true);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        activate(true);
+      }
+    };
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpenEvent, { once: true });
+    window.addEventListener('keydown', onKeyDown, { once: true });
+    return () => {
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpenEvent);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  if (!mounted) return null;
+  return (
+    <Suspense fallback={null}>
+      <CommandPalette />
+    </Suspense>
+  );
+};
+
+const AppShell: React.FC = () => {
+  const { token, user } = useAuth();
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!token) return undefined;
+    let disposed = false;
+    let cleanup: (() => void) | undefined;
+
+    void import('./utils/realtime.ts').then(({ getRealtimeSocket }) => {
+      if (disposed) return;
+      const socket = getRealtimeSocket(token);
+      const refresh = () => {
+        void queryClient.cancelQueries();
+        queryClient.clear();
+        if (!/^\/(?:wp-admin|admin|liveide|settings)(?:\/|$)/.test(window.location.pathname)) {
+          setRevision((n) => n + 1);
+        }
+      };
+      const events = [
+        'contest_membership_changed',
+        'problem_access_changed',
+        'entity_shortname_changed',
+      ];
+      for (const event of events) socket.on(event, refresh);
+      socket.io.on('reconnect', refresh);
+      cleanup = () => {
+        for (const event of events) socket.off(event, refresh);
+        socket.io.off('reconnect', refresh);
+      };
+    });
+
+    return () => {
+      disposed = true;
+      cleanup?.();
+    };
+  }, [token]);
   const location = useLocation();
   const isLiveIde = location.pathname === '/liveide';
   const { siteConfig } = useSiteConfig();
@@ -322,9 +377,17 @@ const AppShell: React.FC = () => {
         </Suspense>
       </main>
       <Footer />
-      <FloatingChatWidget />
-      <ActivePvpFloatingCard />
-      <PvpReadyCheckModal />
+      {token && user && (
+        <Suspense fallback={null}>
+          {siteConfig.features.chat && <FloatingChatWidget />}
+          {siteConfig.features.pvp && (
+            <>
+              <ActivePvpFloatingCard />
+              <PvpReadyCheckModal />
+            </>
+          )}
+        </Suspense>
+      )}
     </div>
   );
 };
@@ -340,7 +403,7 @@ export const App: React.FC = () => {
               <BrowserRouter>
                 <TwilightBackdrop />
                 <CustomScriptExecutor />
-                <CommandPalette />
+                <LazyCommandPaletteMount />
                 <AppShell />
               </BrowserRouter>
             </LanguageProvider>

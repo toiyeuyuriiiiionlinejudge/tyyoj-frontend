@@ -37,14 +37,17 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [siteConfig, setSiteConfigState] = useState<SiteBrandingConfig>(() => readInitialSiteConfig());
 
   const setSiteConfig = useCallback((next: SiteBrandingConfig) => {
-    setSiteConfigState({
+    const normalized: SiteBrandingConfig = {
       ...DEFAULT_SITE_BRANDING,
       ...next,
       features: {
         ...DEFAULT_SITE_BRANDING.features,
         ...(next.features || {}),
       },
-    });
+    };
+    setSiteConfigState((prev) =>
+      JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized
+    );
   }, []);
 
   const refreshSiteConfig = useCallback(async () => {
@@ -62,15 +65,20 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   useEffect(() => {
     let active = true;
-    fetch('/api/v2/site/config')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { data?: SiteBrandingConfig } | null) => {
-        if (!active || !json?.data) return;
-        setSiteConfig(json.data);
-      })
-      .catch(() => {});
+    const hasSsrConfig = Boolean(document.getElementById('tyyoj-site-config')?.textContent);
+    const delayMs = hasSsrConfig ? 30_000 : 0;
+    const timer = window.setTimeout(() => {
+      fetch('/api/v2/site/config')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json: { data?: SiteBrandingConfig } | null) => {
+          if (!active || !json?.data) return;
+          setSiteConfig(json.data);
+        })
+        .catch(() => {});
+    }, delayMs);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [setSiteConfig]);
 

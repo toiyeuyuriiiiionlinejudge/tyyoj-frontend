@@ -46,8 +46,16 @@ export const Footer: React.FC = () => {
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
           <Link to="/" className="flex items-center gap-2 group shrink-0">
             <img
-              src={siteConfig.logo_url || '/logo.webp'}
+              src={
+                !siteConfig.logo_url || siteConfig.logo_url === '/logo.webp'
+                  ? '/logo-64.webp'
+                  : siteConfig.logo_url
+              }
               alt={siteConfig.navbar_title || siteConfig.site_short_name}
+              width={24}
+              height={24}
+              loading="lazy"
+              decoding="async"
               className="w-6 h-6 rounded-full object-cover ring-1 ring-pink-400/40 shrink-0"
             />
             <div className="flex flex-col justify-center leading-tight">
@@ -115,7 +123,7 @@ export const Footer: React.FC = () => {
               type="button"
               onClick={toggleTheme}
               title={t('nav.theme_label')}
-              aria-label={t('nav.theme_label')}
+              aria-label={`${resolvedTheme === 'dark' ? t('nav.theme_light_short') : t('nav.theme_dark_short')} — ${t('nav.theme_label')}`}
               data-footer-theme-toggle="true"
               className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-white/55 dark:bg-white/6 hover:bg-white dark:hover:bg-white/12 border border-slate-900/10 dark:border-white/10 text-slate-700 dark:text-slate-300 transition cursor-pointer"
             >

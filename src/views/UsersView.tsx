@@ -17,6 +17,14 @@ import {
   type PvpLeaderboardItem,
   type StreakLeaderboardItem,
 } from '../utils/pvp';
+import { markSsrDataConsumed, peekSsrData } from '../utils/ssrData';
+
+interface RankingsSsrPayload {
+  rankings_res?: {
+    data?: OverallUserItem[];
+    has_next?: boolean;
+  };
+}
 
 interface OverallUserItem {
   id: number;
@@ -40,20 +48,29 @@ export const UsersView: React.FC = () => {
   const activeTab: LeaderboardTab =
     rawTab === 'pvp' ? 'pvp' : rawTab === 'streak' ? 'streak' : 'overall';
 
-  const [overallRows, setOverallRows] = useState<OverallUserItem[]>([]);
-  const [pvpRows, setPvpRows] = useState<PvpLeaderboardItem[]>([]);
-  const [streakRows, setStreakRows] = useState<StreakLeaderboardItem[]>([]);
-
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search.trim(), 250);
   const [sortOrder, setSortOrder] = useState<'points_desc' | 'rating_desc' | 'username_asc'>(
     'points_desc'
   );
   const [page, setPage] = useState(1);
-  const [hasNext, setHasNext] = useState(false);
 
   const requestKey = `${activeTab}:${page}:${activeTab === 'overall' ? sortOrder : 'tab'}:${debouncedSearch}`;
-  const [loadedKey, setLoadedKey] = useState('');
+  const isDefaultOverall =
+    activeTab === 'overall' &&
+    page === 1 &&
+    sortOrder === 'points_desc' &&
+    !debouncedSearch;
+  const initialSsr = isDefaultOverall
+    ? peekSsrData<RankingsSsrPayload>('/ranking')?.rankings_res
+    : undefined;
+  const [overallRows, setOverallRows] = useState<OverallUserItem[]>(() =>
+    Array.isArray(initialSsr?.data) ? initialSsr.data : []
+  );
+  const [pvpRows, setPvpRows] = useState<PvpLeaderboardItem[]>([]);
+  const [streakRows, setStreakRows] = useState<StreakLeaderboardItem[]>([]);
+  const [hasNext, setHasNext] = useState(() => Boolean(initialSsr?.has_next));
+  const [loadedKey, setLoadedKey] = useState(() => (initialSsr ? requestKey : ''));
   const loading = loadedKey !== requestKey;
 
   const switchTab = (tab: LeaderboardTab) => {
@@ -62,6 +79,10 @@ export const UsersView: React.FC = () => {
   };
 
   useEffect(() => {
+    if (isDefaultOverall && peekSsrData<RankingsSsrPayload>('/ranking')?.rankings_res) {
+      markSsrDataConsumed('/ranking');
+      return undefined;
+    }
     let active = true;
     const qs = new URLSearchParams({
       tab: activeTab,
@@ -103,7 +124,7 @@ export const UsersView: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [activeTab, page, sortOrder, debouncedSearch, requestKey]);
+  }, [activeTab, page, sortOrder, debouncedSearch, requestKey, isDefaultOverall]);
 
   const tabMeta: Array<{ key: LeaderboardTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { key: 'overall', label: t('users.tab_overall'), icon: Trophy },
@@ -138,6 +159,7 @@ export const UsersView: React.FC = () => {
           </div>
           {activeTab === 'overall' && (
             <select
+              aria-label={t('users.sort_points')}
               value={sortOrder}
               onChange={(e) => {
                 setSortOrder(e.target.value as 'points_desc' | 'rating_desc' | 'username_asc');

@@ -26,6 +26,14 @@ import { DailyCheckInCard } from '../components/DailyCheckInCard';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { BlogPostItem } from '../types/blog';
 import { formatDate } from '../utils/format';
+import { markSsrDataConsumed, peekSsrData } from '../utils/ssrData';
+
+interface HomeSsrPayload {
+  problems?: ProblemPreview[];
+  contests?: ContestPreview[];
+  blogs?: BlogPostItem[];
+  online_judges?: number;
+}
 
 interface ProblemPreview {
   code: string;
@@ -56,13 +64,26 @@ export const HomeView: React.FC = () => {
   const { user, token } = useAuth();
   const { t, lang } = useI18n();
   const { siteConfig } = useSiteConfig();
-  const [featured, setFeatured] = useState<ProblemPreview[]>([]);
-  const [contests, setContests] = useState<ContestPreview[]>([]);
-  const [announcements, setAnnouncements] = useState<BlogPostItem[]>([]);
-  const [onlineJudges, setOnlineJudges] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialSsr = !token ? peekSsrData<HomeSsrPayload>('/', lang) : null;
+  const [featured, setFeatured] = useState<ProblemPreview[]>(() =>
+    Array.isArray(initialSsr?.problems) ? initialSsr.problems.slice(0, 4) : []
+  );
+  const [contests, setContests] = useState<ContestPreview[]>(() =>
+    Array.isArray(initialSsr?.contests) ? initialSsr.contests.slice(0, 3) : []
+  );
+  const [announcements, setAnnouncements] = useState<BlogPostItem[]>(() =>
+    Array.isArray(initialSsr?.blogs) ? initialSsr.blogs.slice(0, 3) : []
+  );
+  const [onlineJudges, setOnlineJudges] = useState<number | null>(() =>
+    typeof initialSsr?.online_judges === 'number' ? initialSsr.online_judges : null
+  );
+  const [loading, setLoading] = useState(() => !initialSsr);
 
   useEffect(() => {
+    if (!token && peekSsrData<HomeSsrPayload>('/', lang)) {
+      markSsrDataConsumed('/');
+      return undefined;
+    }
     let active = true;
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
