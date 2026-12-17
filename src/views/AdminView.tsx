@@ -48,6 +48,7 @@ import {
   Swords,
   MessageSquare,
   Mail,
+  Palette,
   type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
@@ -69,6 +70,7 @@ import { AdminCheckinPanel } from '../components/AdminCheckinPanel';
 import { AdminPvpPanel } from '../components/AdminPvpPanel';
 import { AdminChatPanel } from '../components/AdminChatPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
+import { AdminBrandingPanel } from '../components/AdminBrandingPanel';
 const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
@@ -1053,6 +1055,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
 
   const allTabs: { key: TabKey; label: string; icon: LucideIcon }[] = [
     { key: 'overview', label: t('admin.overview'), icon: BarChart3 },
+    { key: 'branding', label: t('admin.branding'), icon: Palette },
     { key: 'problems', label: t('admin.problems'), icon: Code2 },
     { key: 'contests', label: t('admin.contests'), icon: Trophy },
     { key: 'organizations', label: t('admin.organizations'), icon: Building2 },
@@ -2577,6 +2580,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         )}
 
         {/* TAB 9 COMPLETE */}
+
+        {/* BRANDING, SEO & FEATURE FLAGS (OWNER & SUPER ADMIN ONLY) */}
+        {activeTab === 'branding' && isAdminGlobal && (
+          <AdminBrandingPanel token={token || ''} onToast={showToast} />
+        )}
 
         {/* TAB 10: CLOUDFLARED TUNNEL (OWNER-ONLY) */}
         {activeTab === 'cloudflared' && user?.admin_tier === 'owner' && (

@@ -4,6 +4,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ResolvedTheme, ThemeContext, ThemeMode } from './useTheme';
+import { readInitialSiteConfig } from './useSiteConfig';
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
@@ -12,6 +13,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (saved === 'light' || saved === 'dark' || saved === 'system') {
         return saved;
       }
+      return readInitialSiteConfig().default_theme;
     }
     return 'system';
   });
@@ -19,8 +21,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('tyyoj-theme');
-      if (saved === 'light') return 'light';
-      if (saved === 'dark') return 'dark';
+      const eff =
+        saved === 'light' || saved === 'dark' || saved === 'system'
+          ? saved
+          : readInitialSiteConfig().default_theme;
+      if (eff === 'light') return 'light';
+      if (eff === 'dark') return 'dark';
       if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
         return 'dark';
       }

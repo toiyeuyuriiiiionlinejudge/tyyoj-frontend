@@ -11,6 +11,8 @@ import { useAuth } from './context/useAuth.ts';
 import { ThemeProvider } from './context/ThemeContext.tsx';
 import { ThemeMode, useTheme } from './context/useTheme.ts';
 import { LanguageProvider } from './context/I18nContext.tsx';
+import { SiteConfigProvider } from './context/SiteConfigContext.tsx';
+import { useSiteConfig } from './context/useSiteConfig.ts';
 import { Navbar } from './components/Navbar.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { Footer } from './components/Footer.tsx';
@@ -145,6 +147,40 @@ const AppShell: React.FC = () => {
   },[token]);
   const location = useLocation();
   const isLiveIde = location.pathname === '/liveide';
+  const { siteConfig } = useSiteConfig();
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const short = siteConfig.site_short_name || siteConfig.site_name;
+    const path = location.pathname;
+    if (path === '/') {
+      document.title = `${siteConfig.site_name}${siteConfig.tagline ? ` — ${siteConfig.tagline}` : ''}`;
+    } else if (path === '/problems') {
+      document.title = `Problems — ${short}`;
+    } else if (path === '/contests') {
+      document.title = `Contests — ${short}`;
+    } else if (path === '/ranking' || path === '/rankings' || path === '/leaderboard' || path === '/users') {
+      document.title = `Leaderboard — ${short}`;
+    } else if (path === '/blog') {
+      document.title = `Blog — ${short}`;
+    } else if (path === '/organizations') {
+      document.title = `Organizations — ${short}`;
+    } else if (path === '/pvp') {
+      document.title = `PvP Arena — ${short}`;
+    } else if (path === '/about') {
+      document.title = `About — ${short}`;
+    } else if (path === '/faq') {
+      document.title = `FAQ — ${short}`;
+    } else if (path === '/terms') {
+      document.title = `Terms — ${short}`;
+    }
+    if (siteConfig.public_base_url) {
+      const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+      if (canonical) {
+        canonical.href = `${siteConfig.public_base_url.replace(/\/+$/, '')}${path === '/' ? '/' : path}`;
+      }
+    }
+  }, [location.pathname, siteConfig]);
 
   return (
     <div className="relative z-0 flex-1 flex flex-col min-h-screen w-full overflow-x-clip text-slate-900 dark:text-slate-100 transition-colors duration-200">
@@ -213,15 +249,10 @@ const AppShell: React.FC = () => {
             <Route path="/login" element={<LoginView />} />
             <Route path="/register" element={<LoginView />} />
             <Route path="/about" element={<AboutView />} />
+            <Route path="/faq" element={<AboutView />} />
+            <Route path="/terms" element={<AboutView />} />
             <Route path="/liveide" element={<LiveIdeView />} />
-            <Route
-              path="/pvp"
-              element={
-                <ProtectedRoute>
-                  <PvpHubView />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/pvp" element={<PvpHubView />} />
             <Route
               path="/pvp/match/:matchId"
               element={
@@ -301,19 +332,21 @@ const AppShell: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <AuthProvider>
-          <LanguageProvider>
-            <UserPreferencesSync />
-            <BrowserRouter>
-              <TwilightBackdrop />
-              <CustomScriptExecutor />
-              <CommandPalette />
-              <AppShell />
-            </BrowserRouter>
-          </LanguageProvider>
-        </AuthProvider>
-      </ThemeProvider>
+      <SiteConfigProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <LanguageProvider>
+              <UserPreferencesSync />
+              <BrowserRouter>
+                <TwilightBackdrop />
+                <CustomScriptExecutor />
+                <CommandPalette />
+                <AppShell />
+              </BrowserRouter>
+            </LanguageProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </SiteConfigProvider>
     </QueryClientProvider>
   );
 };

@@ -63,6 +63,7 @@ import { exportContestToPdf, type ContestExportPacket } from '../utils/olympiadP
 import { getSubmissionPath } from '../utils/submissionUrl';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { useSiteConfig } from '../context/useSiteConfig';
 import { formatDateTime } from '../utils/format';
 import { useSocketRoom } from '../utils/realtime';
 import { canAccessAdminPanel } from '../utils/permissions';
@@ -380,6 +381,7 @@ export const ContestDetailView: React.FC = () => {
   const navigate = useNavigate();
   const { token, user } = useAuth();
   const { t, lang: globalLang } = useI18n();
+  const { siteConfig } = useSiteConfig();
 
   const [activeTab, setActiveTab] = useState<DetailTab>('info');
   const [contest, setContest] = useState<ContestDetailData | null>(null);
@@ -929,7 +931,11 @@ export const ContestDetailView: React.FC = () => {
         setExportPdfError(parseApiError(null, t('contest.export_pdf_err'), res.status));
         return;
       }
-      await exportContestToPdf(d as ContestExportPacket, exportLang);
+      const packet = d as ContestExportPacket;
+      if (!packet.contest.site_name?.trim()) {
+        packet.contest.site_name = siteConfig.site_name;
+      }
+      await exportContestToPdf(packet, exportLang);
     } catch (err) {
       setExportPdfError(
         parseApiError(

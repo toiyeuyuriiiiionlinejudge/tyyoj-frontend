@@ -37,6 +37,7 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useI18n, Language } from '../context/useI18n';
+import { useSiteConfig } from '../context/useSiteConfig';
 import { UserAvatar } from './UserAvatar';
 import { getAccountRatingStyle } from './DifficultyRatingBadge';
 import { OPEN_COMMAND_PALETTE_EVENT } from './CommandPalette';
@@ -55,6 +56,7 @@ export const Navbar: React.FC = () => {
   const { user, token, logout, updateUserLocal } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const { t, lang, setLang } = useI18n();
+  const { siteConfig } = useSiteConfig();
   const [communityOpen, setCommunityOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -70,24 +72,32 @@ export const Navbar: React.FC = () => {
     { to: '/problems', label: t('nav.problems'), icon: Code2 },
     { to: '/submissions', label: t('nav.submissions'), icon: Clock },
     { to: '/contests', label: t('nav.contests'), icon: Trophy },
-    { to: '/pvp', label: t('nav.pvp'), icon: Swords },
-    { to: '/rankings', label: t('nav.rankings'), icon: Users },
+    ...(siteConfig.features.pvp ? [{ to: '/pvp', label: t('nav.pvp'), icon: Swords }] : []),
+    ...(siteConfig.features.leaderboard
+      ? [{ to: '/rankings', label: t('nav.rankings'), icon: Users }]
+      : []),
   ];
 
   const communityLinks = [
     { to: '/organizations', label: t('nav.organizations'), icon: Building2 },
-    { to: '/blog', label: t('nav.blog'), icon: Newspaper },
+    ...(siteConfig.features.blog ? [{ to: '/blog', label: t('nav.blog'), icon: Newspaper }] : []),
     { to: '/status', label: t('nav.status'), icon: Server },
     { to: '/about', label: t('nav.about'), icon: Info },
   ];
 
   const allMobileLinks = [
     ...mainLinks,
-    { to: '/liveide', label: t('nav.liveide'), icon: Terminal },
+    ...(siteConfig.features.live_ide
+      ? [{ to: '/liveide', label: t('nav.liveide'), icon: Terminal }]
+      : []),
     ...(token && user
       ? [
-          { to: '/chat', label: t('nav.chat'), icon: MessageSquare },
-          { to: '/media', label: t('nav.media_vault'), icon: FolderOpen },
+          ...(siteConfig.features.chat
+            ? [{ to: '/chat', label: t('nav.chat'), icon: MessageSquare }]
+            : []),
+          ...(siteConfig.features.public_media
+            ? [{ to: '/media', label: t('nav.media_vault'), icon: FolderOpen }]
+            : []),
         ]
       : []),
     ...communityLinks,
@@ -200,13 +210,13 @@ export const Navbar: React.FC = () => {
       <div className="max-w-[1360px] w-full mx-auto px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 h-14">
         <Link to="/" onClick={closeAll} className="flex items-center gap-2 xl:gap-2.5 group shrink-0">
           <img
-            src="/logo.webp"
-            alt="Toi Yêu Yuri Online Judge (TYYOJ) Logo"
+            src={siteConfig.logo_url || '/logo.webp'}
+            alt={`${siteConfig.site_name} Logo`}
             className="w-8 h-8 rounded-full object-cover ring-2 ring-pink-400/50 group-hover:ring-pink-400 transition shrink-0"
           />
           <div className="whitespace-nowrap shrink-0">
             <div className="font-display text-base xl:text-[17px] font-medium tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-slate-50">
-              Toi Yêu Yuri
+              {siteConfig.site_short_name || siteConfig.site_name}
             </div>
             <div className="text-[9px] text-slate-500 dark:text-slate-400 uppercase tracking-[0.18em] font-semibold mt-0.5">
               Online Judge

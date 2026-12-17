@@ -305,6 +305,37 @@ export const PvpHubView: React.FC = () => {
     : 0;
   const isQueueBanned = banRemainingSecs > 0;
 
+  if (!token) {
+    return (
+      <div className="max-w-3xl mx-auto py-8 space-y-6">
+        <div className="tyyoj-glass rounded-3xl p-6 sm:p-10 space-y-5">
+          <div className="flex items-start gap-4">
+            <div className="p-3.5 rounded-2xl bg-pink-500/12 text-pink-600 dark:text-pink-400 border border-pink-500/25 shrink-0">
+              <Swords className="w-7 h-7" />
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="font-display-page text-slate-900 dark:text-white">
+                {t('pvp.title')}
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {t('pvp.guest_showcase_title')}
+              </p>
+            </div>
+          </div>
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            {t('pvp.guest_showcase_desc')}
+          </p>
+          <div className="pt-1">
+            <Link to="/login" className="tyyoj-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm">
+              <LogIn className="w-4 h-4" />
+              <span>{t('pvp.guest_cta_signin')}</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 py-4">
       {/* Header & Personal PvP Stats */}

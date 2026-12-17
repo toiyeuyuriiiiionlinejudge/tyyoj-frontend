@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { useSiteConfig } from '../context/useSiteConfig';
 import { DailyCheckInCard } from '../components/DailyCheckInCard';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { BlogPostItem } from '../types/blog';
@@ -54,6 +55,7 @@ interface HealthPreview {
 export const HomeView: React.FC = () => {
   const { user, token } = useAuth();
   const { t, lang } = useI18n();
+  const { siteConfig } = useSiteConfig();
   const [featured, setFeatured] = useState<ProblemPreview[]>([]);
   const [contests, setContests] = useState<ContestPreview[]>([]);
   const [announcements, setAnnouncements] = useState<BlogPostItem[]>([]);
@@ -107,7 +109,11 @@ export const HomeView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="inline-flex items-center gap-2 rounded-full border border-pink-500/30 bg-pink-500/10 px-3 py-1 text-xs font-medium text-pink-700 dark:text-pink-300">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Toi Yêu Yuri Online Judge (TYYOJ)</span>
+              <span>
+                {siteConfig.site_short_name && siteConfig.site_short_name !== siteConfig.site_name
+                  ? `${siteConfig.site_name} (${siteConfig.site_short_name})`
+                  : siteConfig.site_name}
+              </span>
             </div>
             {onlineJudges !== null && (
               <Link

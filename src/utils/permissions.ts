@@ -8,6 +8,7 @@ import type { UserInfo } from '../context/useAuth';
 /** Supported Admin Control Panel tab identifiers. */
 export type AdminPanelTabKey =
   | 'overview'
+  | 'branding'
   | 'problems'
   | 'contests'
   | 'organizations'
@@ -163,6 +164,8 @@ export function canSeeAdminTab(
   switch (tab) {
     case 'overview':
       return isGlobalAdmin(user);
+    case 'branding':
+      return isGlobalAdmin(user);
     case 'problems':
       return hasAnyEffectivePermission(user, PROBLEM_MANAGE_PERMS);
     case 'contests':
@@ -208,6 +211,7 @@ export function canSeeAdminTab(
 
 const ALL_ADMIN_TABS: readonly AdminPanelTabKey[] = [
   'overview',
+  'branding',
   'problems',
   'contests',
   'organizations',

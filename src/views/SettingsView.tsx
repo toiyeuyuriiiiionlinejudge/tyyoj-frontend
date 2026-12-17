@@ -47,6 +47,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
 import { useI18n, Language } from '../context/useI18n';
 import { useTheme, ThemeMode } from '../context/useTheme';
+import { useSiteConfig } from '../context/useSiteConfig';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { EDITOR_THEMES, getCodeMirrorTheme } from '../utils/editorThemes';
 import { VerifiedBadge } from '../components/VerifiedBadge';
@@ -168,6 +169,7 @@ export const SettingsView: React.FC = () => {
   const { token, user, refreshUser, updateUserLocal, setBackgroundPreview } = useAuth();
   const { t, setLang } = useI18n();
   const { setTheme } = useTheme();
+  const { siteConfig } = useSiteConfig();
   const [searchParams] = useSearchParams();
 
   const initialTabParam = searchParams.get('tab');
@@ -772,7 +774,7 @@ export const SettingsView: React.FC = () => {
         const cred = (await navigator.credentials.create({
           publicKey: {
             challenge,
-            rp: { name: 'Toi Yêu Yuri Online Judge (TYYOJ)' },
+            rp: { name: siteConfig.site_name || 'Toi Yêu Yuri Online Judge' },
             user: {
               id: uid,
               name: user?.username || 'user',

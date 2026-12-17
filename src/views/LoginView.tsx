@@ -8,12 +8,14 @@ import { LogIn, UserPlus, CheckCircle, AlertCircle, Check, X, ShieldCheck } from
 import { useAuth } from '../context/useAuth';
 import type { UserInfo } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { useSiteConfig } from '../context/useSiteConfig';
 
 export const LoginView: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
   const { t } = useI18n();
+  const { siteConfig } = useSiteConfig();
   const [isRegister, setIsRegister] = useState<boolean>(() => location.pathname === '/register');
   const [prevPathname, setPrevPathname] = useState(location.pathname);
   const [username, setUsername] = useState('');
@@ -227,8 +229,8 @@ export const LoginView: React.FC = () => {
     <div className="max-w-md mx-auto py-8 sm:py-12 space-y-6">
       <div className="text-center space-y-2.5">
         <img
-          src="/logo.webp"
-          alt="Toi Yêu Yuri Online Judge (TYYOJ) Logo"
+          src={siteConfig.logo_url || '/logo.webp'}
+          alt={`${siteConfig.site_name} Logo`}
           className="w-14 h-14 rounded-2xl object-cover ring-2 ring-pink-400/40 mx-auto shadow-md"
         />
         <h1 className="font-display-page text-slate-900 dark:text-white flex items-center justify-center gap-2">
@@ -259,11 +261,14 @@ export const LoginView: React.FC = () => {
           </button>
           <button
             type="button"
+            disabled={!siteConfig.features.registration}
             onClick={() => switchMode(true)}
-            className={`flex-1 py-3 text-center transition cursor-pointer ${
-              isRegister
-                ? 'border-b-2 border-pink-500 dark:border-pink-400 text-pink-700 dark:text-pink-300 font-bold'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            className={`flex-1 py-3 text-center transition ${
+              !siteConfig.features.registration
+                ? 'opacity-45 cursor-not-allowed text-slate-400'
+                : isRegister
+                  ? 'border-b-2 border-pink-500 dark:border-pink-400 text-pink-700 dark:text-pink-300 font-bold cursor-pointer'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer'
             }`}
           >
             {t('auth.tab_register')}

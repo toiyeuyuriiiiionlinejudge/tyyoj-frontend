@@ -9,11 +9,13 @@ import { Globe, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n, Language } from '../context/useI18n';
 import { useTheme } from '../context/useTheme';
+import { useSiteConfig } from '../context/useSiteConfig';
 
 export const Footer: React.FC = () => {
   const { token, updateUserLocal } = useAuth();
   const { t, lang, setLang } = useI18n();
   const { resolvedTheme, setTheme } = useTheme();
+  const { siteConfig } = useSiteConfig();
 
   const toggleTheme = () => {
     const next = resolvedTheme === 'dark' ? 'light' : 'dark';
@@ -43,15 +45,15 @@ export const Footer: React.FC = () => {
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-between gap-4">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
           <img
-            src="/logo.webp"
-            alt="TYYOJ"
+            src={siteConfig.logo_url || '/logo.webp'}
+            alt={siteConfig.site_short_name}
             className="w-5 h-5 rounded-full object-cover ring-1 ring-pink-400/40"
           />
           <span className="font-semibold text-slate-800 dark:text-slate-200">
-            &copy; 2026 Toi Yêu Yuri Online Judge (TYYOJ)
+            {siteConfig.footer_text}
           </span>
           <span className="text-slate-300 dark:text-slate-600">&bull;</span>
-          <span>{t('footer.desc')}</span>
+          <span>{siteConfig.tagline || t('footer.desc')}</span>
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-slate-600 dark:text-slate-400">
@@ -61,12 +63,30 @@ export const Footer: React.FC = () => {
           <Link to="/about" className="hover:text-pink-600 dark:hover:text-pink-300 transition">
             {t('footer.about')}
           </Link>
-          <Link to="/about" className="hover:text-pink-600 dark:hover:text-pink-300 transition">
+          <Link to="/faq" className="hover:text-pink-600 dark:hover:text-pink-300 transition">
+            FAQ
+          </Link>
+          <Link to="/terms" className="hover:text-pink-600 dark:hover:text-pink-300 transition">
             {t('footer.rules')}
           </Link>
-          <Link to="/about" className="hover:text-pink-600 dark:hover:text-pink-300 transition">
-            {t('footer.privacy')}
-          </Link>
+          {siteConfig.contact_email && (
+            <a
+              href={`mailto:${siteConfig.contact_email}`}
+              className="hover:text-pink-600 dark:hover:text-pink-300 transition"
+            >
+              {siteConfig.contact_email}
+            </a>
+          )}
+          {siteConfig.github_url && (
+            <a
+              href={siteConfig.github_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-pink-600 dark:hover:text-pink-300 transition"
+            >
+              GitHub
+            </a>
+          )}
           <a
             href="https://www.gnu.org/licenses/agpl-3.0.html"
             target="_blank"
