@@ -1814,6 +1814,8 @@ export const vi: Record<string, string> = {
   'admin.branding_save_btn': 'Lưu thương hiệu & SEO',
   'admin.branding_saving': 'Đang lưu...',
   'admin.branding_saved': 'Đã lưu thương hiệu, SEO và tính năng hệ thống!',
+  'admin.branding_backend_outdated':
+    'Đã lưu cấu hình cơ bản, nhưng dịch vụ backend đang ở phiên bản cũ chưa hỗ trợ thanh điều hướng 2 dòng — hãy chạy ./update.sh để cập nhật lên bản latest.',
   'pvp.guest_showcase_title': 'Đấu trường lập trình đối kháng 1v1 thời gian thực',
   'pvp.guest_showcase_desc': 'Đăng nhập để tham gia hàng chờ tìm trận, đặt cược điểm danh hằng ngày, theo dõi bảng xếp hạng PvP và thi đấu trực tiếp.',
   'pvp.guest_cta_signin': 'Đăng nhập để thi đấu',

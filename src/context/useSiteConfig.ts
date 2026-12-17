@@ -99,14 +99,45 @@ export function normalizeSiteBranding(
   next?: Partial<SiteBrandingConfig> | null,
 ): SiteBrandingConfig {
   if (!next) return DEFAULT_SITE_BRANDING;
+  const fallbackShortName =
+    typeof next.site_short_name === 'string' && next.site_short_name.trim()
+      ? next.site_short_name.trim()
+      : DEFAULT_SITE_BRANDING.navbar_title;
+  const resolvedNavbarTitle =
+    next.navbar_title !== undefined ? next.navbar_title : fallbackShortName;
+  const resolvedNavbarSubtitle =
+    next.navbar_subtitle !== undefined
+      ? next.navbar_subtitle
+      : DEFAULT_SITE_BRANDING.navbar_subtitle;
   return {
     ...DEFAULT_SITE_BRANDING,
     ...next,
+    navbar_title: resolvedNavbarTitle,
+    navbar_subtitle: resolvedNavbarSubtitle,
     features: {
       ...DEFAULT_SITE_BRANDING.features,
       ...(next.features || {}),
     },
   };
+}
+
+export function isBrandingBackendMismatch(
+  responseData: Partial<SiteBrandingConfig> | null | undefined,
+  submittedTitle: string,
+  submittedSubtitle: string,
+): boolean {
+  if (!responseData) return false;
+  const omitsNavbarTitle =
+    !Object.prototype.hasOwnProperty.call(responseData, 'navbar_title') ||
+    responseData.navbar_title === undefined;
+  if (!omitsNavbarTitle) return false;
+  const fallbackShort =
+    (typeof responseData.site_short_name === 'string' && responseData.site_short_name.trim()) ||
+    DEFAULT_SITE_BRANDING.navbar_title;
+  return (
+    (submittedTitle.trim() !== '' && submittedTitle.trim() !== fallbackShort) ||
+    submittedSubtitle.trim() !== DEFAULT_SITE_BRANDING.navbar_subtitle
+  );
 }
 
 export function readInitialSiteConfig(): SiteBrandingConfig {

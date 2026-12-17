@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../context/useI18n';
 import {
+  isBrandingBackendMismatch,
   SiteBrandingConfig,
   SiteFeatureFlags,
   useSiteConfig,
@@ -107,9 +108,18 @@ export const AdminBrandingPanel: React.FC<AdminBrandingPanelProps> = ({ token, o
         onToast(json.error || json.message || t('admin.config_save_err'), true);
         return;
       }
+      const mismatch = isBrandingBackendMismatch(
+        json.data,
+        form.navbar_title,
+        form.navbar_subtitle,
+      );
       setSiteConfig(json.data);
       setDraft(null);
-      onToast(t('admin.branding_saved'));
+      if (mismatch) {
+        onToast(t('admin.branding_backend_outdated'), true);
+      } else {
+        onToast(t('admin.branding_saved'));
+      }
     } catch {
       onToast(t('admin.config_save_err'), true);
     } finally {

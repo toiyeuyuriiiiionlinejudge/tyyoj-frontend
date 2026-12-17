@@ -1814,6 +1814,8 @@ export const en: Record<string, string> = {
   'admin.branding_save_btn': 'Save Branding & SEO',
   'admin.branding_saving': 'Saving...',
   'admin.branding_saved': 'Branding, SEO, and feature settings saved!',
+  'admin.branding_backend_outdated':
+    'Basic settings saved, but the backend container is on an older build without 2-line navbar support — run ./update.sh to update to latest.',
   'pvp.guest_showcase_title': 'Real-Time 1v1 Competitive Programming Arena',
   'pvp.guest_showcase_desc': 'Sign in to enter ranked matchmaking, stake daily check-in points, climb the PvP leaderboard, and compete head-to-head.',
   'pvp.guest_cta_signin': 'Sign in to Enter Arena',
