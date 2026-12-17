@@ -146,7 +146,11 @@ export function renderMathJaxToSvg(tex: string, displayMode = false): string {
     svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
   }
   if (!/\bcolor\s*:/.test(svg)) {
-    svg = svg.replace('<svg', '<svg style="color:currentColor;"');
+    if (/^<svg\b[^>]*\bstyle\s*=\s*"/i.test(svg)) {
+      svg = svg.replace(/^(<svg\b[^>]*\bstyle\s*=\s*")/i, '$1color:currentColor;');
+    } else {
+      svg = svg.replace('<svg', '<svg style="color:currentColor;"');
+    }
   }
 
   const sanitized = sanitizeClientSvg(svg);

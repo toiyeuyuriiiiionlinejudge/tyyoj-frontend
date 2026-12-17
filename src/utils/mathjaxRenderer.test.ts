@@ -28,6 +28,8 @@ test('renderMathJaxToSvg renders core, physics, mhchem, cancel, and newcommand f
   for (const sample of samples) {
     const svg = renderMathJaxToSvg(sample.tex, sample.display);
     assert.ok(svg.startsWith('<svg '), `Expected <svg> for ${sample.tex}`);
+    const openTag = svg.match(/^<svg[^>]*>/i)?.[0] || '';
+    assert.equal((openTag.match(/\bstyle\s*=/gi) || []).length, 1, 'Root <svg> must have single style attribute');
     assert.ok(svg.includes('currentColor'), 'Expected currentColor theme inheritance');
     assert.ok(!svg.includes('<script'), 'Must never contain <script>');
     assert.ok(!svg.includes('<foreignObject'), 'Must never contain <foreignObject>');
