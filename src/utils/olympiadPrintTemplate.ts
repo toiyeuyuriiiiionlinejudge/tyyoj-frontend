@@ -334,6 +334,23 @@ html, body {
 .olymp-math-center .katex-display {
   margin: 0 auto !important;
 }
+.tyyoj-vecmath-inline svg {
+  vertical-align: middle !important;
+  color: #000000 !important;
+}
+.tyyoj-vecmath-display,
+.olymp-math-center .tyyoj-vecmath-display {
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
+  margin: 5pt auto !important;
+  color: #000000 !important;
+}
+.tyyoj-vecmath-display svg {
+  max-width: 100% !important;
+  height: auto !important;
+  margin: 0 auto !important;
+}
 .olymp-figure {
   display: flex !important;
   flex-direction: column;

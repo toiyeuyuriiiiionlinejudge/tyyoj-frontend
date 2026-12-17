@@ -50,6 +50,7 @@ import { Portal } from '../components/Portal';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { ApiErrorAlert } from '../components/ApiErrorAlert';
 import { useAuth } from '../context/useAuth';
+import { useSiteConfig } from '../context/useSiteConfig';
 import { useTheme } from '../context/useTheme';
 import { useI18n, Language } from '../context/useI18n';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
@@ -57,6 +58,13 @@ import { getCodeMirrorTheme } from '../utils/editorThemes';
 import { hasAnyEffectivePermission, isGlobalAdmin } from '../utils/permissions';
 import { parseApiError, reportClientError, type ParsedApiError } from '../utils/apiError';
 import { exportProblemToPdf } from '../utils/olympiadPdfExporter';
+import {
+  readStoredPdfMathEngine,
+  resolveEffectiveMathEngine,
+  resolvePdfMathEngine,
+  writeStoredPdfMathEngine,
+  type PdfMathEngineOption,
+} from '../utils/mathEngine';
 import { queryClient } from '../utils/realtime';
 import {
   CaseExecutionResult,
@@ -140,6 +148,7 @@ export const ProblemDetailView: React.FC = () => {
   const navigate = useNavigate();
   const requestedContest = (pathContestKey || searchParams.get('contest') || '').trim();
   const { token, user } = useAuth();
+  const { siteConfig } = useSiteConfig();
   const { resolvedTheme } = useTheme();
   const { t, lang: globalLang } = useI18n();
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
@@ -185,6 +194,9 @@ export const ProblemDetailView: React.FC = () => {
   const [ideRunningMode, setIdeRunningMode] = useState<'single' | 'all' | null>(null);
   const [ideError, setIdeError] = useState<string | null>(null);
   const [exportingPdf, setExportingPdf] = useState<boolean>(false);
+  const [pdfMathOption, setPdfMathOption] = useState<PdfMathEngineOption>(() =>
+    readStoredPdfMathEngine(),
+  );
 
   const preferredLang = (user?.default_language || 'CPP14').toUpperCase();
   const problemAuthKey = `${code || ''}:${requestedContest}:${practice}:${token ? user?.id ?? 'auth' : 'guest'}`;
@@ -866,6 +878,11 @@ export const ProblemDetailView: React.FC = () => {
     }
 
     setExportingPdf(true);
+    const activeMathEngine = resolveEffectiveMathEngine({
+      userEngine: user?.math_engine,
+      defaultEngine: siteConfig.default_math_engine,
+    });
+    const pdfMathEngine = resolvePdfMathEngine(pdfMathOption, activeMathEngine);
     try {
       await exportProblemToPdf(
         {
@@ -886,6 +903,7 @@ export const ProblemDetailView: React.FC = () => {
           pdf_url,
         },
         globalLang === 'en' ? 'en' : 'vi',
+        { mathEngine: pdfMathEngine },
       );
     } catch (err) {
       setApiError(parseApiError({ message: err instanceof Error ? err.message : t('problem.export_pdf_err') }, t('problem.export_pdf_err')));
@@ -1597,6 +1615,23 @@ export const ProblemDetailView: React.FC = () => {
         </nav>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1 rounded-lg border border-pink-500/25 bg-white/70 dark:bg-slate-900/60 px-2 py-0.5 min-h-[32px]">
+            <select
+              aria-label={t('pdf.math_engine_label')}
+              data-testid="problem-pdf-math-select"
+              value={pdfMathOption}
+              onChange={(e) => {
+                const next = e.target.value as PdfMathEngineOption;
+                setPdfMathOption(next);
+                writeStoredPdfMathEngine(next);
+              }}
+              className="bg-transparent text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+            >
+              <option value="auto" className="bg-white dark:bg-slate-900">{t('pdf.math_engine_auto')}</option>
+              <option value="katex" className="bg-white dark:bg-slate-900">{t('pdf.math_engine_katex')}</option>
+              <option value="mathjax" className="bg-white dark:bg-slate-900">{t('pdf.math_engine_mathjax')}</option>
+            </select>
+          </div>
           <button
             type="button"
             data-testid="problem-export-pdf-btn"

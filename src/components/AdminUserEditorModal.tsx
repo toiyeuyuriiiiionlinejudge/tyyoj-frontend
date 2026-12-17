@@ -1376,9 +1376,9 @@ export const AdminUserEditorModal: React.FC<AdminUserEditorModalProps> = ({
                     onChange={(e) => setForm({ ...form, math_engine: e.target.value })}
                     className="w-full rounded-xl border border-slate-900/15 dark:border-white/15 bg-white/75 dark:bg-slate-900/75 px-3 py-2 text-xs text-slate-900 dark:text-white"
                   >
-                    <option value="katex">Browser (Fast)</option>
-                    <option value="mathjax">MathJax</option>
-                    <option value="none">None</option>
+                    <option value="katex">Browser — Fast (KaTeX)</option>
+                    <option value="mathjax">Browser — Full LaTeX (MathJax)</option>
+                    <option value="mathoid">Server — Vector SVG</option>
                   </select>
                 </div>
               </div>

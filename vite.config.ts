@@ -37,6 +37,9 @@ export default defineConfig({
           if (id.includes('/katex/')) {
             return 'katex-vendor';
           }
+          if (id.includes('/mathjax-full/')) {
+            return 'mathjax-vendor';
+          }
           if (
             id.includes('/react-markdown/') ||
             id.includes('/remark-') ||

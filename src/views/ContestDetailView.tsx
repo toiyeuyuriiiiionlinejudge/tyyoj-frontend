@@ -60,6 +60,13 @@ import {
   type ProblemProgressFilter,
 } from '../utils/problemProgress';
 import { exportContestToPdf, type ContestExportPacket } from '../utils/olympiadPdfExporter';
+import {
+  readStoredPdfMathEngine,
+  resolveEffectiveMathEngine,
+  resolvePdfMathEngine,
+  writeStoredPdfMathEngine,
+  type PdfMathEngineOption,
+} from '../utils/mathEngine';
 import { getSubmissionPath } from '../utils/submissionUrl';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
@@ -445,6 +452,9 @@ export const ContestDetailView: React.FC = () => {
     progress_percent: number;
   } | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfMathOption, setPdfMathOption] = useState<PdfMathEngineOption>(() =>
+    readStoredPdfMathEngine(),
+  );
   const [exportPdfError, setExportPdfError] = useState<ParsedApiError | null>(null);
   const [problemProgressFilter, setProblemProgressFilter] = useState<ProblemProgressFilter>('all');
   const [problemProgressSort, setProblemProgressSort] = useState<'' | 'progress_desc' | 'progress_asc'>('');
@@ -935,7 +945,13 @@ export const ContestDetailView: React.FC = () => {
       if (!packet.contest.site_name?.trim()) {
         packet.contest.site_name = siteConfig.site_name;
       }
-      await exportContestToPdf(packet, exportLang);
+      const activeMathEngine = resolveEffectiveMathEngine({
+        userEngine: user?.math_engine,
+        defaultEngine: siteConfig.default_math_engine,
+      });
+      await exportContestToPdf(packet, exportLang, {
+        mathEngine: resolvePdfMathEngine(pdfMathOption, activeMathEngine),
+      });
     } catch (err) {
       setExportPdfError(
         parseApiError(
@@ -1278,20 +1294,37 @@ export const ContestDetailView: React.FC = () => {
 
             {contest.is_registered && token && <button type="button" ref={leaveTrigger} onClick={()=>setLeaveOpen(true)} className="tyyoj-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 min-h-[38px] text-xs font-semibold border border-rose-500/30 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10"><LogOut size={15}/>{vi?'Rời kỳ thi':'Leave Contest'}</button>}
             {(contest.show_problems || contest.can_edit) && (
-              <button
-                type="button"
-                data-testid="contest-export-pdf-btn"
-                onClick={() => void handleExportContestPdf()}
-                disabled={exportingPdf}
-                className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold border border-pink-500/25 hover:border-pink-400/60 disabled:opacity-60 cursor-pointer"
-              >
-                {exportingPdf ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-500" />
-                ) : (
-                  <FileText className="w-3.5 h-3.5 text-pink-500" />
-                )}
-                <span>{exportingPdf ? t('contest.export_pdf_loading') : t('contest.export_pdf')}</span>
-              </button>
+              <div className="inline-flex flex-wrap items-center gap-1.5">
+                <select
+                  aria-label={t('pdf.math_engine_label')}
+                  data-testid="contest-pdf-math-select"
+                  value={pdfMathOption}
+                  onChange={(e) => {
+                    const next = e.target.value as PdfMathEngineOption;
+                    setPdfMathOption(next);
+                    writeStoredPdfMathEngine(next);
+                  }}
+                  className="tyyoj-btn-secondary rounded-lg px-2.5 min-h-[38px] text-xs font-medium border border-pink-500/25 cursor-pointer"
+                >
+                  <option value="auto" className="bg-white dark:bg-slate-900">{t('pdf.math_engine_auto')}</option>
+                  <option value="katex" className="bg-white dark:bg-slate-900">{t('pdf.math_engine_katex')}</option>
+                  <option value="mathjax" className="bg-white dark:bg-slate-900">{t('pdf.math_engine_mathjax')}</option>
+                </select>
+                <button
+                  type="button"
+                  data-testid="contest-export-pdf-btn"
+                  onClick={() => void handleExportContestPdf()}
+                  disabled={exportingPdf}
+                  className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold border border-pink-500/25 hover:border-pink-400/60 disabled:opacity-60 cursor-pointer"
+                >
+                  {exportingPdf ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-500" />
+                  ) : (
+                    <FileText className="w-3.5 h-3.5 text-pink-500" />
+                  )}
+                  <span>{exportingPdf ? t('contest.export_pdf_loading') : t('contest.export_pdf')}</span>
+                </button>
+              </div>
             )}
             {Boolean(token && user && contest.can_edit) && (
               <>
@@ -1560,19 +1593,35 @@ export const ContestDetailView: React.FC = () => {
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
                   {(contest.show_problems || contest.can_edit) && (
-                    <button
-                      type="button"
-                      onClick={() => void handleExportContestPdf()}
-                      disabled={exportingPdf}
-                      className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-pink-500/25 hover:border-pink-400/60 disabled:opacity-60 cursor-pointer"
-                    >
-                      {exportingPdf ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-500" />
-                      ) : (
-                        <FileText className="w-3.5 h-3.5 text-pink-500" />
-                      )}
-                      <span>{exportingPdf ? t('contest.export_pdf_loading') : t('contest.export_pdf')}</span>
-                    </button>
+                    <div className="inline-flex flex-wrap items-center gap-1.5">
+                      <select
+                        aria-label={t('pdf.math_engine_label')}
+                        value={pdfMathOption}
+                        onChange={(e) => {
+                          const next = e.target.value as PdfMathEngineOption;
+                          setPdfMathOption(next);
+                          writeStoredPdfMathEngine(next);
+                        }}
+                        className="tyyoj-btn-secondary rounded-lg px-2 py-1.5 text-xs font-medium border border-pink-500/25 cursor-pointer"
+                      >
+                        <option value="auto" className="bg-white dark:bg-slate-900">{t('pdf.math_engine_auto')}</option>
+                        <option value="katex" className="bg-white dark:bg-slate-900">{t('pdf.math_engine_katex')}</option>
+                        <option value="mathjax" className="bg-white dark:bg-slate-900">{t('pdf.math_engine_mathjax')}</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => void handleExportContestPdf()}
+                        disabled={exportingPdf}
+                        className="tyyoj-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-pink-500/25 hover:border-pink-400/60 disabled:opacity-60 cursor-pointer"
+                      >
+                        {exportingPdf ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-500" />
+                        ) : (
+                          <FileText className="w-3.5 h-3.5 text-pink-500" />
+                        )}
+                        <span>{exportingPdf ? t('contest.export_pdf_loading') : t('contest.export_pdf')}</span>
+                      </button>
+                    </div>
                   )}
                   {Boolean(token && user && contest.can_edit) && (
                     <>

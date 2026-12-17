@@ -50,6 +50,11 @@ import { useTheme, ThemeMode } from '../context/useTheme';
 import { useSiteConfig } from '../context/useSiteConfig';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { EDITOR_THEMES, getCodeMirrorTheme } from '../utils/editorThemes';
+import {
+  normalizeMathEngine,
+  writeStoredMathEngine,
+  type NormalizedMathEngine,
+} from '../utils/mathEngine';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import type { ChatBlockItem } from '../utils/chat';
 
@@ -186,7 +191,7 @@ export const SettingsView: React.FC = () => {
   const [language, setLanguage] = useState<Language>('vi');
   const [siteTheme, setSiteTheme] = useState<ThemeMode>('system');
   const [aceTheme, setAceTheme] = useState<string>('github-light');
-  const [mathEngine, setMathEngine] = useState<'katex' | 'mathoid'>('katex');
+  const [mathEngine, setMathEngine] = useState<NormalizedMathEngine>('katex');
   const [about, setAbout] = useState<string>('');
   const [avatarUrl, setAvatarUrl] = useState<string>('');
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -265,7 +270,9 @@ export const SettingsView: React.FC = () => {
     setLanguage(d.language === 'en' ? 'en' : 'vi');
     setSiteTheme(d.site_theme === 'dark' || d.site_theme === 'light' ? d.site_theme : 'system');
     setAceTheme(d.ace_theme || 'github-light');
-    setMathEngine(d.math_engine === 'mathoid' ? 'mathoid' : 'katex');
+    const normalizedMath = normalizeMathEngine(d.math_engine || siteConfig.default_math_engine);
+    setMathEngine(normalizedMath);
+    writeStoredMathEngine(normalizedMath);
     setAbout(d.about || '');
     setAvatarUrl(d.avatar_url || '');
     setBackgroundUrl(d.background_url || '');
@@ -301,7 +308,7 @@ export const SettingsView: React.FC = () => {
         api_tokens: Array.isArray(d.security.api_tokens) ? d.security.api_tokens : [],
       });
     }
-  }, []);
+  }, [siteConfig.default_math_engine]);
 
   const loadSettings = useCallback(async () => {
     if (!token) return;
@@ -620,8 +627,10 @@ export const SettingsView: React.FC = () => {
           timezone: json.data.timezone,
           default_language: json.data.default_language,
           language: json.data.language === 'en' ? 'en' : 'vi',
+          math_engine: normalizeMathEngine(json.data.math_engine),
           about: json.data.about,
         });
+        writeStoredMathEngine(json.data.math_engine);
         setLang(json.data.language === 'en' ? 'en' : 'vi', false);
         setTheme(
           json.data.site_theme === 'dark' || json.data.site_theme === 'light'
@@ -1181,30 +1190,57 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {/* Math Rendering Engine */}
-          <div className="tyyoj-glass rounded-2xl p-5 space-y-3">
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Sigma className="w-4 h-4 text-emerald-500" />
               {t('settings.math_engine_label')}
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {[
                 { id: 'katex' as const, title: t('settings.math_client_title'), desc: t('settings.math_client_desc') },
+                { id: 'mathjax' as const, title: t('settings.math_mathjax_title'), desc: t('settings.math_mathjax_desc') },
                 { id: 'mathoid' as const, title: t('settings.math_server_title'), desc: t('settings.math_server_desc') },
               ].map((m) => (
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setMathEngine(m.id)}
-                  className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
+                  data-testid={`settings-math-card-${m.id}`}
+                  onClick={() => {
+                    setMathEngine(m.id);
+                    writeStoredMathEngine(m.id);
+                  }}
+                  className={`flex flex-col p-3.5 rounded-xl border text-left transition cursor-pointer ${
                     mathEngine === m.id
                       ? 'border-pink-500 bg-pink-500/12 text-pink-600 dark:text-pink-300 ring-1 ring-pink-500/60'
                       : 'border-slate-900/10 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/5'
                   }`}
                 >
-                  <div className="text-xs font-bold">{m.title}</div>
-                  <div className="text-[11px] opacity-75 mt-0.5">{m.desc}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold">{m.title}</span>
+                    {mathEngine === m.id && (
+                      <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-pink-500/20 px-2 py-0.5 text-[10px] font-semibold text-pink-700 dark:text-pink-300">
+                        <Check className="w-3 h-3" />
+                        {t('settings.math_active_badge')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] opacity-80 mt-1 leading-relaxed">{m.desc}</div>
                 </button>
               ))}
+            </div>
+            <div className="rounded-xl border border-slate-900/10 dark:border-white/10 bg-white/55 dark:bg-slate-950/45 px-4 py-3 space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                {t('settings.math_preview_label')}
+              </div>
+              <MathMarkdown
+                className="text-sm"
+                mathEngineOverride={mathEngine}
+                content={
+                  mathEngine === 'katex'
+                    ? '$$\\int_0^{\\infty} e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}$$'
+                    : '$$\\int_0^{\\infty} e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2},\\quad \\ce{H2O},\\quad \\dv{f}{x}$$'
+                }
+              />
             </div>
           </div>
         </form>

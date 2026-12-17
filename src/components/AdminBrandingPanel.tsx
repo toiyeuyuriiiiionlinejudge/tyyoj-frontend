@@ -91,6 +91,8 @@ export const AdminBrandingPanel: React.FC<AdminBrandingPanelProps> = ({ token, o
           theme_color: form.theme_color,
           default_locale: form.default_locale,
           default_theme: form.default_theme,
+          default_math_engine: form.default_math_engine,
+          server_math_engine: form.server_math_engine,
           footer_text: form.footer_text,
           contact_email: form.contact_email,
           github_url: form.github_url,
@@ -462,6 +464,52 @@ export const AdminBrandingPanel: React.FC<AdminBrandingPanelProps> = ({ token, o
                 <option value="system">system</option>
                 <option value="dark">dark</option>
                 <option value="light">light</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1 text-xs">
+              <span className="font-semibold text-slate-700 dark:text-slate-300">
+                {t('admin.branding_default_math')}
+              </span>
+              <select
+                disabled={isLocked}
+                value={form.default_math_engine}
+                onChange={(ev) => {
+                  const val = ev.target.value;
+                  setForm({
+                    ...form,
+                    default_math_engine:
+                      val === 'mathjax' || val === 'mathoid' || val === 'svg' ? val : 'katex',
+                  });
+                }}
+                className="w-full tyyoj-input rounded-xl px-2 py-2 text-xs disabled:opacity-60"
+              >
+                <option value="katex">katex</option>
+                <option value="mathjax">mathjax</option>
+                <option value="svg">svg</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="font-semibold text-slate-700 dark:text-slate-300">
+                {t('admin.branding_server_math')}
+              </span>
+              <select
+                disabled={isLocked}
+                value={form.server_math_engine}
+                onChange={(ev) => {
+                  const val = ev.target.value;
+                  setForm({
+                    ...form,
+                    server_math_engine: val === 'katex' || val === 'auto' ? val : 'mathjax',
+                  });
+                }}
+                className="w-full tyyoj-input rounded-xl px-2 py-2 text-xs disabled:opacity-60"
+              >
+                <option value="mathjax">mathjax</option>
+                <option value="katex">katex</option>
+                <option value="auto">auto</option>
               </select>
             </label>
           </div>

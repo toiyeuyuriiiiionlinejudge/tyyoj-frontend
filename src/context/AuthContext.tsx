@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AuthContext, BackgroundPreviewConfig, UserInfo } from './useAuth';
 import { setActiveUserTimezone } from '../utils/format';
+import { MATH_ENGINE_STORAGE_KEY, writeStoredMathEngine } from '../utils/mathEngine';
 import { hasEffectivePermission } from '../utils/permissions';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -15,7 +16,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     setActiveUserTimezone(user?.timezone);
-  }, [user?.timezone]);
+    if (user?.math_engine) {
+      writeStoredMathEngine(user.math_engine);
+    }
+  }, [user?.timezone, user?.math_engine]);
 
   const fetchCurrentUser = useCallback(async (authToken: string) => {
     try {
@@ -80,6 +84,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(() => {
     localStorage.removeItem('tyyoj_token');
+    localStorage.removeItem(MATH_ENGINE_STORAGE_KEY);
     setToken(null);
     setUser(null);
     setBackgroundPreview(null);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { PureProseSegment } from '../components/MathMarkdown';
+import { PureProseSegment, type MathJaxSvgRenderFn } from '../components/MathMarkdown';
 import { buildCmuFontFaceCss, collectIsolatedPrintAssets } from './olympiadFonts';
 import {
   type ContestExportPacket,
@@ -93,12 +93,27 @@ async function waitForImages(root: HTMLElement, timeoutMs = 4000): Promise<void>
   );
 }
 
-function renderMarkdownChunkNodes(markdown: string): HTMLElement[] {
+interface PdfMathRenderOpts {
+  mathEngine?: 'katex' | 'mathjax';
+  preloadedMathJaxRender?: MathJaxSvgRenderFn;
+}
+
+function renderMarkdownChunkNodes(
+  markdown: string,
+  mathOpts?: PdfMathRenderOpts,
+): HTMLElement[] {
   if (!markdown.trim()) return [];
   const host = document.createElement('div');
   const root = createRoot(host);
   flushSync(() => {
-    root.render(React.createElement(PureProseSegment, { content: markdown, printable: true }));
+    root.render(
+      React.createElement(PureProseSegment, {
+        content: markdown,
+        printable: true,
+        mathEngineOverride: mathOpts?.mathEngine ?? 'katex',
+        preloadedMathJaxRender: mathOpts?.preloadedMathJaxRender,
+      }),
+    );
   });
 
   const container = host.firstElementChild as HTMLElement | null;
@@ -125,10 +140,13 @@ function renderMarkdownChunkNodes(markdown: string): HTMLElement[] {
 }
 
 function normalizeRenderedBlock(el: HTMLElement): HTMLElement {
-  // Center standalone display math
+  // Center standalone display math (KaTeX and MathJax)
   if (
     el.classList.contains('katex-display') ||
-    (el.children.length === 1 && el.firstElementChild?.classList.contains('katex-display'))
+    el.classList.contains('tyyoj-vecmath-display') ||
+    (el.children.length === 1 &&
+      (el.firstElementChild?.classList.contains('katex-display') ||
+        el.firstElementChild?.classList.contains('tyyoj-vecmath-display')))
   ) {
     const wrap = document.createElement('div');
     wrap.className = 'olymp-math-center';
@@ -136,12 +154,13 @@ function normalizeRenderedBlock(el: HTMLElement): HTMLElement {
     return wrap;
   }
 
-  // Convert image-only / non-katex-svg paragraphs into centered .olymp-figure blocks
+  // Convert image-only / non-math-svg paragraphs into centered .olymp-figure blocks
   const isImageParagraph =
     el.tagName === 'P' &&
     !el.textContent?.trim() &&
-    el.querySelectorAll('img, svg:not(.katex svg)').length > 0;
-  const isBareSvg = el.tagName.toLowerCase() === 'svg' && !el.closest('.katex');
+    el.querySelectorAll('img, svg:not(.katex svg):not(.tyyoj-vecmath svg)').length > 0;
+  const isBareSvg =
+    el.tagName.toLowerCase() === 'svg' && !el.closest('.katex') && !el.closest('.tyyoj-vecmath');
 
   if (isImageParagraph || isBareSvg) {
     const figure = document.createElement('div');
@@ -174,6 +193,7 @@ function buildProblemFlowItems(
     contestLabel?: string;
     forcePageBreakBefore?: boolean;
     stripSpoilers: boolean;
+    mathOpts?: PdfMathRenderOpts;
   },
 ): FlowItem[] {
   const items: FlowItem[] = [];
@@ -198,7 +218,7 @@ function buildProblemFlowItems(
 
   for (const blk of blocks) {
     if (blk.kind === 'markdown') {
-      for (const node of renderMarkdownChunkNodes(blk.content)) {
+      for (const node of renderMarkdownChunkNodes(blk.content, opts.mathOpts)) {
         items.push({
           el: node,
           keepWithNext: isElementHeadingLike(node),
@@ -226,7 +246,7 @@ function buildProblemFlowItems(
         expTitle.className = 'olymp-callout-title';
         expTitle.textContent = lang === 'vi' ? 'Giải thích:' : 'Explanation:';
         items.push({ el: expTitle, keepWithNext: true });
-        for (const node of renderMarkdownChunkNodes(blk.explain)) {
+        for (const node of renderMarkdownChunkNodes(blk.explain, opts.mathOpts)) {
           items.push({
             el: node,
             keepWithNext: isElementHeadingLike(node),
@@ -258,7 +278,7 @@ function buildProblemFlowItems(
     titleEl.className = 'olymp-callout-title';
     titleEl.textContent = blk.title || defaultTitle;
     box.appendChild(titleEl);
-    for (const node of renderMarkdownChunkNodes(blk.body)) {
+    for (const node of renderMarkdownChunkNodes(blk.body, opts.mathOpts)) {
       box.appendChild(node);
     }
     items.push({ el: box });
@@ -555,8 +575,9 @@ async function runExportPipeline(opts: {
   mode: 'single' | 'contest';
   filenameTitle: string;
   lang: ExportLanguage;
+  mathEngine?: 'katex' | 'mathjax';
   contestHeaderMeta?: { title: string; date: string };
-  buildFlowItems: () => FlowItem[];
+  buildFlowItems: (mathOpts: PdfMathRenderOpts) => FlowItem[];
 }): Promise<void> {
   const stagingStyle = document.createElement('style');
   stagingStyle.setAttribute('data-tyyoj-print-staging', 'true');
@@ -576,8 +597,16 @@ async function runExportPipeline(opts: {
   document.body.appendChild(stagingRoot);
 
   try {
+    let mathOpts: PdfMathRenderOpts = { mathEngine: opts.mathEngine ?? 'katex' };
+    if (mathOpts.mathEngine === 'mathjax') {
+      const mj = await import('./mathjaxRenderer');
+      mathOpts = {
+        mathEngine: 'mathjax',
+        preloadedMathJaxRender: mj.renderMathJaxToSvgSafe,
+      };
+    }
     await waitForPrintFonts(document);
-    const flowItems = opts.buildFlowItems();
+    const flowItems = opts.buildFlowItems(mathOpts);
     for (const item of flowItems) {
       stagingRoot.appendChild(item.el);
     }
@@ -611,15 +640,18 @@ async function runExportPipeline(opts: {
 export async function exportProblemToPdf(
   problem: ExportableProblemInput,
   lang: ExportLanguage,
+  opts?: { mathEngine?: 'katex' | 'mathjax' },
 ): Promise<void> {
   const filenameTitle = sanitizePdfFilename(problem.code, problem.name);
   await runExportPipeline({
     mode: 'single',
     filenameTitle,
     lang,
-    buildFlowItems: () =>
+    mathEngine: opts?.mathEngine,
+    buildFlowItems: (mathOpts) =>
       buildProblemFlowItems(problem, lang, {
         stripSpoilers: false,
+        mathOpts,
       }),
   });
 }
@@ -631,6 +663,7 @@ export async function exportProblemToPdf(
 export async function exportContestToPdf(
   packet: ContestExportPacket,
   lang: ExportLanguage,
+  opts?: { mathEngine?: 'katex' | 'mathjax' },
 ): Promise<void> {
   const c = packet.contest;
   const filenameTitle = sanitizePdfFilename(c.key, c.name);
@@ -640,16 +673,17 @@ export async function exportContestToPdf(
     mode: 'contest',
     filenameTitle,
     lang,
+    mathEngine: opts?.mathEngine,
     contestHeaderMeta: {
       title: c.name,
       date: localizedDate,
     },
-    buildFlowItems: () => {
+    buildFlowItems: (mathOpts) => {
       const items: FlowItem[] = [];
       let extraRulesHtml = '';
       const rawRules = (c.rules_markdown || c.description || '').trim();
       if (rawRules) {
-        const renderedRules = renderMarkdownChunkNodes(rawRules);
+        const renderedRules = renderMarkdownChunkNodes(rawRules, mathOpts);
         extraRulesHtml = renderedRules.map((el) => el.outerHTML).join('');
       }
       items.push({
@@ -662,6 +696,7 @@ export async function exportContestToPdf(
           contestLabel: label,
           forcePageBreakBefore: idx > 0,
           stripSpoilers: true,
+          mathOpts,
         });
         items.push(...probItems);
       });

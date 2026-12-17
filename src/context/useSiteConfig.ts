@@ -32,6 +32,8 @@ export interface SiteBrandingConfig {
   theme_color: string;
   default_locale: 'vi' | 'en';
   default_theme: 'light' | 'dark' | 'system';
+  default_math_engine: 'katex' | 'mathjax' | 'mathoid' | 'svg';
+  server_math_engine: 'mathjax' | 'katex' | 'auto';
   footer_text: string;
   contact_email: string;
   github_url: string;
@@ -63,6 +65,8 @@ export const DEFAULT_SITE_BRANDING: SiteBrandingConfig = {
   theme_color: '#ec4899',
   default_locale: 'vi',
   default_theme: 'system',
+  default_math_engine: 'katex',
+  server_math_engine: 'mathjax',
   footer_text: '© 2026 Toi Yêu Yuri Online Judge (TYYOJ)',
   contact_email: '',
   github_url: 'https://github.com/toiyeuyuriiiiionlinejudge',

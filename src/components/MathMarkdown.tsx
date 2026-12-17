@@ -3,7 +3,7 @@
  * `\t{...}` CP macro), paired sample I/O columns, Scenic Twilight callouts, and spoilers.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import ReactMarkdown from 'react-markdown';
@@ -22,8 +22,15 @@ import {
   Terminal,
 } from 'lucide-react';
 import 'katex/dist/katex.min.css';
+import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
+import { useSiteConfig } from '../context/useSiteConfig';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
+import {
+  ClientMathEngine,
+  normalizeMathEngine,
+  resolveEffectiveMathEngine,
+} from '../utils/mathEngine';
 import {
   HiddenEntry,
   MarkdownAstBlock,
@@ -43,6 +50,7 @@ interface MathMarkdownProps {
   onTrySample?: (input: string, output: string) => void;
   depth?: number;
   showHiddenPreview?: boolean;
+  mathEngineOverride?: ClientMathEngine;
 }
 
 const SAFE_URL_SCHEME_RE = /^(?:(?:https?|mailto):|\/media\/|\/avatars\/|\/backgrounds\/|#)/i;
@@ -114,6 +122,7 @@ const customSanitizeSchema = {
       'data-hidden-label',
     ],
     a: ['href', 'title', 'target', 'rel'],
+    code: ['className', 'class'],
   },
 };
 
@@ -386,9 +395,14 @@ function prepareSanitizedMarkdown(raw: string): {
   return { sanitized: restored, mathEntries, preparedHidden };
 }
 
+export type MathJaxSvgRenderFn = (
+  tex: string,
+  displayMode?: boolean,
+) => { svg: string | null; error: string | null };
+
 /**
- * Shared GFM + KaTeX + DOMPurify prose renderer usable both in interactive UI
- * (`ProseSegment`) and clean vector A4 print/PDF pipelines without Router/I18n hooks.
+ * Shared GFM + math renderer usable both in interactive UI (`ProseSegment`)
+ * and clean vector A4 print/PDF pipelines without Router/I18n hooks.
  */
 export const PureProseSegment: React.FC<{
   content: string;
@@ -396,13 +410,35 @@ export const PureProseSegment: React.FC<{
   showHiddenPreview?: boolean;
   hiddenLabel?: string;
   printable?: boolean;
+  mathEngineOverride?: ClientMathEngine;
+  preloadedMathJaxRender?: MathJaxSvgRenderFn;
 }> = ({
   content,
   className = '',
   showHiddenPreview = false,
   hiddenLabel,
   printable = false,
+  mathEngineOverride,
+  preloadedMathJaxRender,
 }) => {
+  const effectiveEngine = normalizeMathEngine(mathEngineOverride);
+  const [lazyMathJaxRender, setLazyMathJaxRender] = useState<MathJaxSvgRenderFn | null>(null);
+
+  useEffect(() => {
+    if (effectiveEngine !== 'mathjax' || preloadedMathJaxRender || lazyMathJaxRender) return;
+    let active = true;
+    import('../utils/mathjaxRenderer')
+      .then((mod) => {
+        if (active) {
+          setLazyMathJaxRender(() => mod.renderMathJaxToSvgSafe);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [effectiveEngine, preloadedMathJaxRender, lazyMathJaxRender]);
+
   const { sanitized, mathEntries, preparedHidden } = useMemo(
     () => prepareSanitizedMarkdown(content),
     [content],
@@ -422,6 +458,28 @@ export const PureProseSegment: React.FC<{
     [mathEntries, preparedHidden, hiddenLabel, printable],
   );
 
+  const rehypePlugins = useMemo(() => {
+    if (effectiveEngine === 'katex') {
+      return [
+        [
+          rehypeKatex,
+          {
+            throwOnError: false,
+            strict: false,
+            trust: false,
+            macros: { '\\t': '\\texttt{#1}' },
+          },
+        ],
+        [rehypeSanitize, customSanitizeSchema],
+      ] as NonNullable<React.ComponentProps<typeof ReactMarkdown>['rehypePlugins']>;
+    }
+    return [[rehypeSanitize, customSanitizeSchema]] as NonNullable<
+      React.ComponentProps<typeof ReactMarkdown>['rehypePlugins']
+    >;
+  }, [effectiveEngine]);
+
+  const activeMathJaxRender = preloadedMathJaxRender ?? lazyMathJaxRender;
+
   return (
     <div
       className={
@@ -432,19 +490,79 @@ export const PureProseSegment: React.FC<{
     >
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
-        rehypePlugins={[
-          [
-            rehypeKatex,
-            {
-              throwOnError: false,
-              strict: false,
-              trust: false,
-              macros: { '\\t': '\\texttt{#1}' },
-            },
-          ],
-          [rehypeSanitize, customSanitizeSchema],
-        ]}
+        rehypePlugins={rehypePlugins}
         components={{
+          pre: ({ node, children, ...props }) => {
+            const firstChild = (
+              node as { children?: Array<{ properties?: { className?: unknown } }> } | undefined
+            )?.children?.[0];
+            const rawCls = firstChild?.properties?.className;
+            const clsList = Array.isArray(rawCls)
+              ? rawCls.map(String)
+              : typeof rawCls === 'string'
+                ? rawCls.split(/\s+/)
+                : [];
+            if (effectiveEngine !== 'katex' && clsList.includes('language-math')) {
+              return <>{children}</>;
+            }
+            return <pre {...props}>{children}</pre>;
+          },
+          code: ({ className: codeClassName, children, ...props }) => {
+            const isMath =
+              typeof codeClassName === 'string' && codeClassName.includes('language-math');
+            if (isMath && effectiveEngine !== 'katex') {
+              const tex = String(children ?? '').replace(/\n$/, '');
+              const isDisplay = codeClassName.includes('math-display');
+              if (effectiveEngine === 'mathoid') {
+                const src = `/api/media/math/svg?tex=${encodeURIComponent(tex)}&display=${
+                  isDisplay ? '1' : '0'
+                }`;
+                return (
+                  <span
+                    className={
+                      isDisplay
+                        ? 'tyyoj-server-math-display block text-center my-2.5 overflow-x-auto'
+                        : 'tyyoj-server-math-inline inline-block align-middle mx-0.5'
+                    }
+                  >
+                    <img
+                      src={src}
+                      alt={tex}
+                      loading="lazy"
+                      className="tyyoj-server-math-img inline-block align-middle max-w-full dark:invert"
+                    />
+                  </span>
+                );
+              }
+
+              if (!activeMathJaxRender) {
+                return <span className="font-mono text-xs opacity-75">{tex}</span>;
+              }
+              const { svg, error } = activeMathJaxRender(tex, isDisplay);
+              if (svg && !error) {
+                return (
+                  <span
+                    className={
+                      isDisplay
+                        ? 'tyyoj-vecmath tyyoj-vecmath-display block overflow-x-auto my-2.5 text-center'
+                        : 'tyyoj-vecmath tyyoj-vecmath-inline inline-block align-middle mx-0.5'
+                    }
+                    dangerouslySetInnerHTML={{ __html: svg }}
+                  />
+                );
+              }
+              return (
+                <code className="px-1 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 font-mono text-xs">
+                  {tex}
+                </code>
+              );
+            }
+            return (
+              <code className={codeClassName} {...props}>
+                {children}
+              </code>
+            );
+          },
           table: ({ children }) =>
             printable ? (
               <table>{children}</table>
@@ -465,15 +583,24 @@ const ProseSegment: React.FC<{
   content: string;
   className?: string;
   showHiddenPreview?: boolean;
-}> = ({ content, className = '', showHiddenPreview = false }) => {
+  mathEngineOverride?: ClientMathEngine;
+}> = ({ content, className = '', showHiddenPreview = false, mathEngineOverride }) => {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const { siteConfig } = useSiteConfig();
   const hiddenLabel = showHiddenPreview ? t('markdown.hidden_preview_badge') : undefined;
+  const resolvedEngine = resolveEffectiveMathEngine({
+    override: mathEngineOverride,
+    userEngine: user?.math_engine,
+    defaultEngine: siteConfig.default_math_engine,
+  });
   return (
     <PureProseSegment
       content={content}
       className={className}
       showHiddenPreview={showHiddenPreview}
       hiddenLabel={hiddenLabel}
+      mathEngineOverride={resolvedEngine}
     />
   );
 };
@@ -485,7 +612,16 @@ const SpoilerCallout: React.FC<{
   defaultLanguage?: string;
   onTrySample?: (input: string, output: string) => void;
   showHiddenPreview?: boolean;
-}> = ({ block, depth, problemCode, defaultLanguage, onTrySample, showHiddenPreview = false }) => {
+  mathEngineOverride?: ClientMathEngine;
+}> = ({
+  block,
+  depth,
+  problemCode,
+  defaultLanguage,
+  onTrySample,
+  showHiddenPreview = false,
+  mathEngineOverride,
+}) => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
@@ -519,6 +655,7 @@ const SpoilerCallout: React.FC<{
             defaultLanguage={defaultLanguage}
             onTrySample={onTrySample}
             showHiddenPreview={showHiddenPreview}
+            mathEngineOverride={mathEngineOverride}
           />
         </div>
       )}
@@ -534,6 +671,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
   onTrySample,
   depth = 0,
   showHiddenPreview = false,
+  mathEngineOverride,
 }) => {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -571,6 +709,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
         content={blocks[0].content}
         className={className}
         showHiddenPreview={showHiddenPreview}
+        mathEngineOverride={mathEngineOverride}
       />
     );
   }
@@ -586,6 +725,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
               content={blk.content}
               className={hiddenOnly ? '!my-0 h-0' : ''}
               showHiddenPreview={showHiddenPreview}
+              mathEngineOverride={mathEngineOverride}
             />
           );
         }
@@ -742,6 +882,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
                   defaultLanguage={defaultLanguage}
                   onTrySample={onTrySample}
                   showHiddenPreview={showHiddenPreview}
+                  mathEngineOverride={mathEngineOverride}
                 />
               </div>
             </div>
@@ -757,6 +898,7 @@ export const MathMarkdown: React.FC<MathMarkdownProps> = ({
             defaultLanguage={defaultLanguage}
             onTrySample={onTrySample}
             showHiddenPreview={showHiddenPreview}
+            mathEngineOverride={mathEngineOverride}
           />
         );
       })}

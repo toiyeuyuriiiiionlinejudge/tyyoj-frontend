@@ -35,7 +35,7 @@ export interface UserInfo {
   site_theme?: string;
   language?: 'vi' | 'en';
   ace_theme?: string;
-  math_engine?: 'katex' | 'mathoid';
+  math_engine?: 'katex' | 'mathjax' | 'mathoid' | 'svg';
   timezone?: string;
   default_language?: string;
   about?: string;
