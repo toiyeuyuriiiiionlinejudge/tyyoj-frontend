@@ -434,9 +434,9 @@ export const PvpMatchView: React.FC = () => {
 
   const editorExtensions = useMemo(() => {
     const exts = [];
-    if (language.startsWith('PY')) {
+    if (language.toUpperCase().startsWith('PY')) {
       exts.push(python());
-    } else if (language.startsWith('CPP') || language.startsWith('C')) {
+    } else if (language.toUpperCase().startsWith('CPP') || language.toUpperCase().startsWith('C')) {
       exts.push(cpp());
     }
     exts.push(

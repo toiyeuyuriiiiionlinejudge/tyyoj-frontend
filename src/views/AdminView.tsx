@@ -216,13 +216,14 @@ interface PodmanContainerItem {
   image: string;
 }
 
-const JUDGE_LANGUAGE_OPTIONS = ['CPP14', 'C11', 'PAS', 'PP', 'PY3', 'JAVA'] as const;
+const JUDGE_LANGUAGE_OPTIONS = ['CPP14', 'cpp_themis', 'C11', 'PAS', 'PP', 'PY3', 'JAVA'] as const;
 
 function normalizeUiJudgeLangs(langs?: string[]): string[] {
   if (!Array.isArray(langs) || langs.length === 0) return [...JUDGE_LANGUAGE_OPTIONS];
   const aliasMap: Record<string, string> = {
     C: 'C11',
     CPP: 'CPP14',
+    CPP_THEMIS: 'cpp_themis',
     PYTHON3: 'PY3',
     PASCAL: 'PAS',
   };

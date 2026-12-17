@@ -60,6 +60,8 @@ import {
   detectLanguageFromFilename,
   executeBatchIdeRun,
   executeSingleIdeRun,
+  isCppSyntaxLanguage,
+  normalizeIdeLanguageKey,
 } from '../utils/liveIdeUtils';
 
 const WORKSPACE_STORAGE_KEY = 'tyyoj_liveide_workspace_v2';
@@ -116,7 +118,7 @@ function buildCloudSignature(
   return JSON.stringify({
     filename: filename.trim(),
     folder: (folder || '').trim(),
-    language: language.toUpperCase(),
+    language: normalizeIdeLanguageKey(language),
     code,
     testcases: cases.map((tc) => ({ name: tc.name, stdin: tc.input, expected: tc.expected })),
   });
@@ -211,10 +213,9 @@ function createInitialWorkspace(preferredLang: string): PersistedWorkspace {
         }
 
         const curIdx = base.tabs.findIndex((tb) => tb.id === base.activeTabId);
+        const targetLangRaw = handoff.language ? normalizeIdeLanguageKey(handoff.language) : '';
         const targetLang =
-          handoff.language && DEFAULT_CODE_TEMPLATES[handoff.language.toUpperCase()]
-            ? handoff.language.toUpperCase()
-            : undefined;
+          targetLangRaw && DEFAULT_CODE_TEMPLATES[targetLangRaw] ? targetLangRaw : undefined;
         if (typeof handoff.code === 'string' && handoff.code.trim()) {
           const lang = targetLang || (curIdx >= 0 ? base.tabs[curIdx].language : 'CPP14');
           const ext = IDE_LANGUAGE_OPTIONS.find((o) => o.value === lang)?.ext || 'cpp';
@@ -254,10 +255,8 @@ export const LiveIdeView: React.FC = () => {
   const { t } = useI18n();
 
   const initialState = useMemo(() => {
-    const pref =
-      user?.default_language && DEFAULT_CODE_TEMPLATES[user.default_language]
-        ? user.default_language
-        : 'CPP14';
+    const normPref = normalizeIdeLanguageKey(user?.default_language);
+    const pref = DEFAULT_CODE_TEMPLATES[normPref] ? normPref : 'CPP14';
     return createInitialWorkspace(pref);
   }, [user?.default_language]);
 
@@ -970,9 +969,9 @@ export const LiveIdeView: React.FC = () => {
 
   const editorExtensions = useMemo(() => {
     const exts = [];
-    if (activeTab.language.startsWith('CPP') || activeTab.language.startsWith('C')) {
+    if (isCppSyntaxLanguage(activeTab.language)) {
       exts.push(cpp());
-    } else if (activeTab.language.startsWith('PY')) {
+    } else if (activeTab.language.toUpperCase().startsWith('PY')) {
       exts.push(python());
     }
     exts.push(EditorState.tabSize.of(settings.tabWidth));

@@ -99,6 +99,7 @@ const DEFAULT_PROBLEM_TYPES = [
 
 const ALL_LANGUAGES = [
   { key: 'CPP14', label: 'C++14 (GCC 14)' },
+  { key: 'cpp_themis', label: 'C++ Themis (C++14)' },
   { key: 'C11', label: 'C11 (GCC 14)' },
   { key: 'PAS', label: 'Free Pascal (.pas)' },
   { key: 'PP', label: 'Free Pascal (.pp)' },

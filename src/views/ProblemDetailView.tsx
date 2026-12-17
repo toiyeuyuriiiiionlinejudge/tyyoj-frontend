@@ -76,7 +76,9 @@ import {
   executeBatchIdeRun,
   executeSingleIdeRun,
   extractProblemSampleTestCases,
+  isCppSyntaxLanguage,
 } from '../utils/liveIdeUtils';
+import { filterAllowedLanguageOptions, resolveSubmitLanguage } from '../utils/pvp';
 
 type ProblemContext = {type:'contest'|'practice'|'organization';contest_key?:string;contest_id?:number;name?:string;can_submit:boolean};
 const drafts=new Map<string,{language:string;source:string}>();
@@ -218,28 +220,8 @@ export const ProblemDetailView: React.FC = () => {
   const problemAuthKey = `${code || ''}:${requestedContest}:${practice}:${token ? user?.id ?? 'auth' : 'guest'}`;
 
   const resolveAllowedLanguage = useCallback(
-    (candidate: string | undefined | null, allowedRaw?: string[]): string => {
-      const upperCandidate = (candidate || preferredLang || 'CPP14').toUpperCase();
-      const normalized =
-        upperCandidate === 'CPP'
-          ? 'CPP14'
-          : upperCandidate === 'C'
-            ? 'C11'
-            : upperCandidate === 'PYTHON3'
-              ? 'PY3'
-              : upperCandidate === 'PASCAL'
-                ? 'PAS'
-                : upperCandidate;
-      if (!Array.isArray(allowedRaw) || allowedRaw.length === 0) {
-        return normalized;
-      }
-      const allowed = allowedRaw.map((l) => l.toUpperCase());
-      if (allowed.includes(normalized)) return normalized;
-      if (normalized === 'CPP20' && allowed.includes('CPP14')) return 'CPP20';
-      if (normalized === 'C' && allowed.includes('C11')) return 'C';
-      const fallback = allowed.includes(preferredLang) ? preferredLang : allowed[0];
-      return fallback || normalized;
-    },
+    (candidate: string | undefined | null, allowedRaw?: string[]): string =>
+      resolveSubmitLanguage(candidate, preferredLang, allowedRaw),
     [preferredLang],
   );
 
@@ -776,9 +758,9 @@ export const ProblemDetailView: React.FC = () => {
 
   const editorExtensions = useMemo(() => {
     const exts = [];
-    if (language.startsWith('PY')) {
+    if (language.toUpperCase().startsWith('PY')) {
       exts.push(python());
-    } else if (language.startsWith('CPP') || language.startsWith('C')) {
+    } else if (isCppSyntaxLanguage(language)) {
       exts.push(cpp());
     }
     exts.push(
@@ -928,30 +910,7 @@ export const ProblemDetailView: React.FC = () => {
     }
   };
 
-  const ALL_LANGUAGE_OPTIONS = [
-    { value: 'CPP14', label: 'C++14 (GCC 14)' },
-    { value: 'C11', label: 'C11 (GCC 14)' },
-    { value: 'PAS', label: 'Free Pascal (.pas)' },
-    { value: 'PP', label: 'Free Pascal (.pp)' },
-    { value: 'PY3', label: 'Python 3 (3.13)' },
-    { value: 'JAVA', label: 'Java 21 (OpenJDK)' },
-    { value: 'CPP20', label: 'C++20 (GCC 14)' },
-    { value: 'C', label: 'C (GCC 14)' },
-  ];
-
-  const allowedLangsSet =
-    problem.allowed_languages && problem.allowed_languages.length > 0
-      ? new Set(problem.allowed_languages.map((l) => l.toUpperCase()))
-      : null;
-
-  const displayedLanguageOptions = allowedLangsSet
-    ? ALL_LANGUAGE_OPTIONS.filter(
-        (opt) =>
-          allowedLangsSet.has(opt.value) ||
-          (opt.value === 'CPP20' && allowedLangsSet.has('CPP14')) ||
-          (opt.value === 'C' && allowedLangsSet.has('C11')),
-      )
-    : ALL_LANGUAGE_OPTIONS;
+  const displayedLanguageOptions = filterAllowedLanguageOptions(problem.allowed_languages);
 
   const statementSections = (
     <div className="min-w-0 space-y-6">

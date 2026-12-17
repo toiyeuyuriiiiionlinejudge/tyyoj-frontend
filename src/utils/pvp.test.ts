@@ -109,15 +109,38 @@ test('formatSearchExpansionWindow matches widening matchmaking windows', () => {
   assert.equal(formatSearchExpansionWindow(50), 0);
 });
 
+import {
+  DEFAULT_CODE_TEMPLATES,
+  IDE_LANGUAGE_OPTIONS,
+  isCppSyntaxLanguage,
+  normalizeIdeLanguageKey,
+} from './liveIdeUtils.ts';
+
 test('filterAllowedLanguageOptions and resolveSubmitLanguage respect problem language allowlist', () => {
   const opts = filterAllowedLanguageOptions(['CPP14', 'PY3']);
   assert.deepEqual(
     opts.map((o) => o.value),
-    ['CPP14', 'PY3', 'CPP20']
+    ['CPP14', 'cpp_themis', 'PY3', 'CPP20']
+  );
+  const pyOnlyOpts = filterAllowedLanguageOptions(['PY3']);
+  assert.deepEqual(
+    pyOnlyOpts.map((o) => o.value),
+    ['PY3']
   );
   assert.equal(resolveSubmitLanguage('PYTHON3', 'CPP14', ['PY3']), 'PY3');
   assert.equal(resolveSubmitLanguage('JAVA', 'PY3', ['CPP14', 'PY3']), 'PY3');
   assert.equal(resolveSubmitLanguage('CPP20', 'CPP14', ['CPP14']), 'CPP20');
+  assert.equal(resolveSubmitLanguage('cpp_themis', 'CPP14', ['CPP14']), 'cpp_themis');
+  assert.equal(resolveSubmitLanguage('CPP_THEMIS', 'CPP14', null), 'cpp_themis');
+});
+
+test('cpp_themis resolves C++ highlighting, label, and starter template cleanly', () => {
+  const ideOpt = IDE_LANGUAGE_OPTIONS.find((o) => o.value === 'cpp_themis');
+  assert.ok(ideOpt);
+  assert.equal(ideOpt.label, 'C++ Themis (C++14)');
+  assert.equal(normalizeIdeLanguageKey('CPP_THEMIS'), 'cpp_themis');
+  assert.equal(isCppSyntaxLanguage('cpp_themis'), true);
+  assert.ok(DEFAULT_CODE_TEMPLATES.cpp_themis.includes('#include <bits/stdc++.h>'));
 });
 
 test('computeReadyCheckPenalty scales linearly per day and caps at maxSecs', () => {

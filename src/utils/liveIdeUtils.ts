@@ -3,7 +3,7 @@
  * sample extractor, unified `/api/v2/ide/run` client helpers, and compiler diagnostic parser.
  */
 
-import { parseMarkdownBlocks } from './markdownDirectives';
+import { parseMarkdownBlocks } from './markdownDirectives.ts';
 
 export const MAX_IDE_TESTCASES = 10;
 
@@ -50,6 +50,7 @@ export interface QuickTemplateItem {
 
 export const IDE_LANGUAGE_OPTIONS = [
   { value: 'CPP14', label: 'C++14 (GCC 14)', ext: 'cpp' },
+  { value: 'cpp_themis', label: 'C++ Themis (C++14)', ext: 'cpp' },
   { value: 'C11', label: 'C11 (GCC 14)', ext: 'c' },
   { value: 'PY3', label: 'Python 3 (3.13)', ext: 'py' },
   { value: 'JAVA', label: 'Java 21 (OpenJDK)', ext: 'java' },
@@ -57,12 +58,40 @@ export const IDE_LANGUAGE_OPTIONS = [
   { value: 'PP', label: 'Free Pascal (.pp)', ext: 'pp' },
 ] as const;
 
+/** Normalizes any C++ Themis case variant to canonical `cpp_themis` while keeping uppercase legacy keys. */
+export function normalizeIdeLanguageKey(raw?: string | null): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return 'CPP14';
+  if (trimmed.toLowerCase() === 'cpp_themis') return 'cpp_themis';
+  return trimmed.toUpperCase();
+}
+
+/** Returns `true` when `lang` uses C/C++ syntax highlighting in CodeMirror. */
+export function isCppSyntaxLanguage(lang?: string | null): boolean {
+  const up = String(lang || '').trim().toUpperCase();
+  return up.startsWith('CPP') || up === 'C11' || up === 'C';
+}
+
 export const DEFAULT_CODE_TEMPLATES: Record<string, string> = {
   CPP14: `#include <iostream>
 using namespace std;
 
 int main() {
     ios_base::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    long long a, b;
+    if (cin >> a >> b) {
+        cout << (a + b) << "\\n";
+    }
+    return 0;
+}
+`,
+  cpp_themis: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
     cin.tie(nullptr);
 
     long long a, b;

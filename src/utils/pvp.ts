@@ -410,6 +410,7 @@ export function formatSearchExpansionWindow(elapsedSecs: number): number {
 
 export const PROBLEM_SUBMIT_LANGUAGE_OPTIONS = [
   { value: 'CPP14', label: 'C++14 (GCC 14)' },
+  { value: 'cpp_themis', label: 'C++ Themis (C++14)' },
   { value: 'C11', label: 'C11 (GCC 14)' },
   { value: 'PAS', label: 'Free Pascal (.pas)' },
   { value: 'PP', label: 'Free Pascal (.pp)' },
@@ -419,6 +420,8 @@ export const PROBLEM_SUBMIT_LANGUAGE_OPTIONS = [
   { value: 'C', label: 'C (GCC 14)' },
 ] as const;
 
+const CPP_FAMILY_KEYS = new Set(['CPP', 'CPP14', 'CPP17', 'CPP20', 'CPP23', 'C++', 'CPP_THEMIS']);
+
 export function filterAllowedLanguageOptions(
   allowedRaw?: readonly string[] | null
 ): Array<{ value: string; label: string }> {
@@ -426,12 +429,27 @@ export function filterAllowedLanguageOptions(
     return [...PROBLEM_SUBMIT_LANGUAGE_OPTIONS];
   }
   const allowed = new Set(allowedRaw.map((l) => l.toUpperCase()));
+  const hasAnyCpp = Array.from(allowed).some((k) => CPP_FAMILY_KEYS.has(k));
   return PROBLEM_SUBMIT_LANGUAGE_OPTIONS.filter(
     (opt) =>
-      allowed.has(opt.value) ||
+      allowed.has(opt.value.toUpperCase()) ||
+      (opt.value === 'cpp_themis' && hasAnyCpp) ||
       (opt.value === 'CPP20' && allowed.has('CPP14')) ||
       (opt.value === 'C' && allowed.has('C11'))
   ).map((opt) => ({ value: opt.value, label: opt.label }));
+}
+
+function normalizeSubmitLanguageKey(raw?: string | null): string {
+  const upper = String(raw || '').trim().toUpperCase();
+  if (!upper) return 'CPP14';
+  if (upper === 'CPP_THEMIS' || upper === 'CPP-THEMIS' || upper === 'C++_THEMIS' || upper === 'THEMIS') {
+    return 'cpp_themis';
+  }
+  if (upper === 'CPP') return 'CPP14';
+  if (upper === 'C') return 'C11';
+  if (upper === 'PYTHON3') return 'PY3';
+  if (upper === 'PASCAL') return 'PAS';
+  return upper;
 }
 
 export function resolveSubmitLanguage(
@@ -439,27 +457,19 @@ export function resolveSubmitLanguage(
   preferredLang: string,
   allowedRaw?: readonly string[] | null
 ): string {
-  const upperCandidate = (candidate || preferredLang || 'CPP14').toUpperCase();
-  const normalized =
-    upperCandidate === 'CPP'
-      ? 'CPP14'
-      : upperCandidate === 'C'
-        ? 'C11'
-        : upperCandidate === 'PYTHON3'
-          ? 'PY3'
-          : upperCandidate === 'PASCAL'
-            ? 'PAS'
-            : upperCandidate;
+  const normalized = normalizeSubmitLanguageKey(candidate || preferredLang || 'CPP14');
   if (!Array.isArray(allowedRaw) || allowedRaw.length === 0) {
     return normalized;
   }
   const allowed = allowedRaw.map((l) => l.toUpperCase());
-  if (allowed.includes(normalized)) return normalized;
+  if (allowed.includes(normalized.toUpperCase())) return normalized;
+  if (normalized === 'cpp_themis' && allowed.some((k) => CPP_FAMILY_KEYS.has(k))) return 'cpp_themis';
   if (normalized === 'CPP20' && allowed.includes('CPP14')) return 'CPP20';
   if (normalized === 'C' && allowed.includes('C11')) return 'C';
-  const fallback = allowed.includes(preferredLang.toUpperCase())
-    ? preferredLang.toUpperCase()
-    : allowed[0];
+  const normPref = normalizeSubmitLanguageKey(preferredLang);
+  const fallback = allowed.includes(normPref.toUpperCase())
+    ? normPref
+    : normalizeSubmitLanguageKey(allowed[0]);
   return fallback || normalized;
 }
 

@@ -100,6 +100,7 @@ function getAllIanaTimezones(): string[] {
 
 const SUBMISSION_LANG_OPTIONS = [
   { value: 'CPP14', label: 'C++14 (g++ -O2 -std=c++14)' },
+  { value: 'cpp_themis', label: 'C++ Themis (C++14) (g++ -std=c++14 -static -DTHEMIS -Wl,-z,stack-size=66060288)' },
   { value: 'CPP17', label: 'C++17 (g++ -O2 -std=c++17)' },
   { value: 'CPP20', label: 'C++20 (g++ -O2 -std=c++20)' },
   { value: 'C11', label: 'C11 (gcc -O2 -std=c11)' },
