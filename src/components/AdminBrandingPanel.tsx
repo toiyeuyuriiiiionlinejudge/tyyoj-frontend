@@ -82,6 +82,8 @@ export const AdminBrandingPanel: React.FC<AdminBrandingPanelProps> = ({ token, o
         body: JSON.stringify({
           site_name: form.site_name,
           site_short_name: form.site_short_name,
+          navbar_title: form.navbar_title,
+          navbar_subtitle: form.navbar_subtitle,
           tagline: form.tagline,
           description: form.description,
           keywords: form.keywords,
@@ -359,6 +361,59 @@ export const AdminBrandingPanel: React.FC<AdminBrandingPanelProps> = ({ token, o
               className="w-full tyyoj-input rounded-xl px-3 py-2 text-sm disabled:opacity-60"
             />
           </label>
+
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
+              {t('admin.branding_navbar_title')}
+            </span>
+            <input
+              type="text"
+              maxLength={64}
+              disabled={isLocked}
+              value={form.navbar_title}
+              placeholder={t('admin.branding_navbar_title_ph')}
+              onChange={(ev) => setForm({ ...form, navbar_title: ev.target.value })}
+              className="w-full tyyoj-input rounded-xl px-3 py-2 text-sm disabled:opacity-60"
+            />
+          </label>
+
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
+              {t('admin.branding_navbar_subtitle')}
+            </span>
+            <input
+              type="text"
+              maxLength={64}
+              disabled={isLocked}
+              value={form.navbar_subtitle}
+              placeholder={t('admin.branding_navbar_subtitle_ph')}
+              onChange={(ev) => setForm({ ...form, navbar_subtitle: ev.target.value })}
+              className="w-full tyyoj-input rounded-xl px-3 py-2 text-sm disabled:opacity-60"
+            />
+          </label>
+
+          <div className="md:col-span-2 rounded-xl border border-slate-900/10 dark:border-white/10 bg-white/55 dark:bg-slate-950/45 px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 shrink-0">
+              {t('admin.branding_navbar_preview')}
+            </span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src={form.logo_url || '/logo.webp'}
+                alt={form.navbar_title || form.site_short_name}
+                className="w-8 h-8 rounded-full object-cover ring-2 ring-pink-400/50 shrink-0"
+              />
+              <div className="flex flex-col justify-center min-w-0">
+                <div className="font-display text-base font-medium tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-slate-50 max-w-[220px] truncate">
+                  {form.navbar_title.trim() || form.site_short_name.trim() || form.site_name}
+                </div>
+                {form.navbar_subtitle.trim() !== '' && (
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 tracking-[0.06em] font-semibold mt-0.5 leading-none max-w-[220px] truncate">
+                    {form.navbar_subtitle}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
 
           <label className="space-y-1 text-xs md:col-span-2">
             <span className="font-semibold text-slate-700 dark:text-slate-300">

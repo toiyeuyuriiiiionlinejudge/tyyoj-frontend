@@ -43,12 +43,25 @@ export const Footer: React.FC = () => {
   return (
     <footer className="mt-auto border-t tyyoj-glass-header py-6 text-xs text-slate-600 dark:text-slate-400 transition-colors duration-200">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-          <img
-            src={siteConfig.logo_url || '/logo.webp'}
-            alt={siteConfig.site_short_name}
-            className="w-5 h-5 rounded-full object-cover ring-1 ring-pink-400/40"
-          />
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+          <Link to="/" className="flex items-center gap-2 group shrink-0">
+            <img
+              src={siteConfig.logo_url || '/logo.webp'}
+              alt={siteConfig.navbar_title || siteConfig.site_short_name}
+              className="w-6 h-6 rounded-full object-cover ring-1 ring-pink-400/40 shrink-0"
+            />
+            <div className="flex flex-col justify-center leading-tight">
+              <span className="font-display text-sm font-medium text-slate-900 dark:text-slate-100 max-w-[180px] truncate">
+                {siteConfig.navbar_title || siteConfig.site_short_name || siteConfig.site_name}
+              </span>
+              {(siteConfig.navbar_subtitle ?? '').trim() !== '' && (
+                <span className="text-[10px] font-medium tracking-[0.04em] text-slate-500 dark:text-slate-400 max-w-[180px] truncate">
+                  {siteConfig.navbar_subtitle}
+                </span>
+              )}
+            </div>
+          </Link>
+          <span className="text-slate-300 dark:text-slate-600">&bull;</span>
           <span className="font-semibold text-slate-800 dark:text-slate-200">
             {siteConfig.footer_text}
           </span>

@@ -208,19 +208,21 @@ export const Navbar: React.FC = () => {
   return (
     <header className="sticky top-0 z-40 w-full tyyoj-glass-header border-b transition-colors duration-200">
       <div className="max-w-[1360px] w-full mx-auto px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 h-14">
-        <Link to="/" onClick={closeAll} className="flex items-center gap-2 xl:gap-2.5 group shrink-0">
+        <Link to="/" onClick={closeAll} className="flex items-center gap-2 xl:gap-2.5 group shrink-0 min-w-0">
           <img
             src={siteConfig.logo_url || '/logo.webp'}
             alt={`${siteConfig.site_name} Logo`}
             className="w-8 h-8 rounded-full object-cover ring-2 ring-pink-400/50 group-hover:ring-pink-400 transition shrink-0"
           />
-          <div className="whitespace-nowrap shrink-0">
-            <div className="font-display text-base xl:text-[17px] font-medium tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-slate-50">
-              {siteConfig.site_short_name || siteConfig.site_name}
+          <div className="flex flex-col justify-center min-w-0">
+            <div className="font-display text-base xl:text-[17px] font-medium tracking-[-0.015em] leading-[1.15] text-slate-900 dark:text-slate-50 max-w-[155px] sm:max-w-[210px] truncate">
+              {siteConfig.navbar_title || siteConfig.site_short_name || siteConfig.site_name}
             </div>
-            <div className="text-[9px] text-slate-500 dark:text-slate-400 uppercase tracking-[0.18em] font-semibold mt-0.5">
-              Online Judge
-            </div>
+            {(siteConfig.navbar_subtitle ?? '').trim() !== '' && (
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 tracking-[0.06em] font-semibold mt-0.5 leading-none max-w-[155px] sm:max-w-[210px] truncate">
+                {siteConfig.navbar_subtitle}
+              </div>
+            )}
           </div>
         </Link>
 

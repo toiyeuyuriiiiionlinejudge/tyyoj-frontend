@@ -19,6 +19,8 @@ export interface SiteFeatureFlags {
 export interface SiteBrandingConfig {
   site_name: string;
   site_short_name: string;
+  navbar_title: string;
+  navbar_subtitle: string;
   tagline: string;
   description: string;
   keywords: string;
@@ -51,6 +53,8 @@ export interface SiteBrandingConfig {
 export const DEFAULT_SITE_BRANDING: SiteBrandingConfig = {
   site_name: 'Toi Yêu Yuri Online Judge',
   site_short_name: 'TYYOJ',
+  navbar_title: 'TYYOJ',
+  navbar_subtitle: 'Online Judge',
   tagline: 'Algorithmic Problem Solving & Competitive Programming Platform',
   description:
     'Toi Yêu Yuri Online Judge (TYYOJ) — High-performance algorithmic problem solving, real-time informatics contests, and isolated multi-language judge.',
