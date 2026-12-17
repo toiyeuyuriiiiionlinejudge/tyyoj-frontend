@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -100,4 +102,18 @@ test('mathEngine normalization and PDF fallback resolve consistently', () => {
   assert.equal(resolvePdfMathEngine('mathjax', 'katex'), 'mathjax');
   assert.equal(resolveEffectiveMathEngine({ userEngine: 'mathjax', defaultEngine: 'katex' }), 'mathjax');
   assert.equal(resolveEffectiveMathEngine({ override: 'svg', userEngine: 'katex' }), 'mathoid');
+});
+
+test('built JS chunks contain zero eval or Function constructor CSP hazards', () => {
+  const assetsDir = path.resolve(import.meta.dirname, '../../dist/assets');
+  if (!fs.existsSync(assetsDir)) return;
+  const forbiddenRe =
+    /\beval\s*\(|\(\s*0\s*,\s*eval\s*\)|\bnew\s+Function\s*\(|\bFunction\s*\(\s*["'`]|set(?:Timeout|Interval)\s*\(\s*["'`]/;
+  const jsFiles = fs.readdirSync(assetsDir).filter((f) => f.endsWith('.js'));
+  assert.ok(jsFiles.some((f) => f.startsWith('mathjax-vendor-')), 'Expected lazy mathjax-vendor chunk');
+  for (const file of jsFiles) {
+    const code = fs.readFileSync(path.join(assetsDir, file), 'utf8');
+    const hit = forbiddenRe.exec(code);
+    assert.equal(hit, null, `CSP violation pattern found in ${file}: ${hit?.[0]}`);
+  }
 });

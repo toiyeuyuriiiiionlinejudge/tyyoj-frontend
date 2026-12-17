@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
@@ -6,6 +7,70 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 const COMPRESSIBLE_EXT_RE = /\.(?:js|css|svg|html|json|xml|txt)$/i;
+const CSP_FORBIDDEN_JS_RE =
+  /\beval\s*\(|\(\s*0\s*,\s*eval\s*\)|\bnew\s+Function\s*\(|\bFunction\s*\(\s*["'`]|set(?:Timeout|Interval)\s*\(\s*["'`]/;
+
+function resolveMathJaxVersion(): string {
+  try {
+    const req = createRequire(import.meta.url);
+    const pkg = req('mathjax-full/package.json') as { version?: string };
+    return pkg.version || '3.2.1';
+  } catch {
+    return '3.2.1';
+  }
+}
+
+/**
+ * Strips Node-only `eval('require')` and legacy `Function('return this')()`
+ * constructs from browser chunks so strict `script-src 'self'` CSP holds cleanly.
+ */
+function cspSanitizePlugin(): Plugin {
+  const mjVersion = resolveMathJaxVersion();
+  return {
+    name: 'tyyoj-csp-sanitize',
+    enforce: 'pre',
+    transform(code, id) {
+      if (id.startsWith('\0') || id.includes('?')) return null;
+      const normalizedId = id.replace(/\\/g, '/');
+      if (normalizedId.endsWith('/node_modules/mathjax-full/js/components/version.js')) {
+        return {
+          code: `"use strict";\nObject.defineProperty(exports, "__esModule", { value: true });\nexports.VERSION = ${JSON.stringify(mjVersion)};\n`,
+          map: null,
+        };
+      }
+      if (normalizedId.endsWith('/node_modules/mathjax-full/js/util/asyncLoad/node.js')) {
+        return {
+          code: `"use strict";\nObject.defineProperty(exports, "__esModule", { value: true });\n`,
+          map: null,
+        };
+      }
+      if (
+        normalizedId.includes('/node_modules/mathjax-full/js/') ||
+        normalizedId.includes('/node_modules/engine.io-client/')
+      ) {
+        const sanitized = code
+          .replace(/\bFunction\s*\(\s*['"]return this['"]\s*\)\s*\(\s*\)/g, 'globalThis')
+          .replace(/\bnew\s+Function\s*\(\s*['"]return this['"]\s*\)\s*\(\s*\)/g, 'globalThis');
+        if (sanitized !== code) {
+          return { code: sanitized, map: null };
+        }
+      }
+      return null;
+    },
+    generateBundle(_options, bundle) {
+      for (const [fileName, output] of Object.entries(bundle)) {
+        if (output.type === 'chunk' && fileName.endsWith('.js')) {
+          const match = CSP_FORBIDDEN_JS_RE.exec(output.code);
+          if (match) {
+            this.error(
+              `CSP violation hazard in built chunk ${fileName} near offset ${match.index}: ${match[0]}`,
+            );
+          }
+        }
+      }
+    },
+  };
+}
 
 function precompressGzipPlugin(): Plugin {
   let outDir = 'dist';
@@ -42,7 +107,7 @@ function precompressGzipPlugin(): Plugin {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), precompressGzipPlugin()],
+  plugins: [react(), tailwindcss(), cspSanitizePlugin(), precompressGzipPlugin()],
   server: {
     port: 5173,
     host: true,
