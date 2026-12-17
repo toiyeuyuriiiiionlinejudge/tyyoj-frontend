@@ -6,6 +6,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import CodeMirror from '@uiw/react-codemirror';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -275,7 +276,22 @@ export const LiveIdeView: React.FC = () => {
   const [resultsByTestId, setResultsByTestId] = useState<Record<string, CaseExecutionResult>>({});
   const [runningMode, setRunningMode] = useState<'single' | 'all' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [noRunnerOnline, setNoRunnerOnline] = useState(false);
   const [draggingSplit, setDraggingSplit] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v2/health', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { ide_runner?: string; online_ide_runners?: number } | null) => {
+        if (!active || !d) return;
+        setNoRunnerOnline(d.ide_runner !== 'up' && (d.online_ide_runners ?? 0) === 0);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Cloud Code Storage state
   const [cloudDrawerOpen, setCloudDrawerOpen] = useState(false);
@@ -1348,6 +1364,26 @@ export const LiveIdeView: React.FC = () => {
           <span>
             {t('auth.signin')} {t('ide.signin_notice')}
           </span>
+        </div>
+      )}
+
+      {noRunnerOnline && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/25 text-sky-900 dark:text-sky-200 text-xs shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Terminal className="w-4 h-4 text-sky-500 shrink-0" />
+            <div className="min-w-0">
+              <span className="font-bold">{t('ide.no_runner_banner_title')}: </span>
+              <span>{t('ide.no_runner_banner_desc')}</span>
+            </div>
+          </div>
+          {(user?.admin_tier === 'owner' || user?.admin_tier === 'super_admin' || user?.is_superuser) && (
+            <Link
+              to="/admin?tab=judges"
+              className="tyyoj-btn-primary px-3 py-1.5 rounded-lg text-[11px] font-semibold shrink-0"
+            >
+              {t('ide.open_admin_runners')}
+            </Link>
+          )}
         </div>
       )}
 

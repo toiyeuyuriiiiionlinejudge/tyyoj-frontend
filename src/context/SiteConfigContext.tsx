@@ -2,10 +2,11 @@
  * @file Provider hydrating site branding from SSR JSON and keeping favicon/theme-color/manifest in sync.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  DEFAULT_SITE_BRANDING,
+  normalizeSiteBranding,
   readInitialSiteConfig,
+  shouldApplySiteConfigFetch,
   SiteBrandingConfig,
   SiteConfigContext,
 } from './useSiteConfig';
@@ -33,46 +34,61 @@ function upsertHeadMeta(name: string, content: string) {
   el.setAttribute('content', content);
 }
 
+function syncDomSiteConfigScript(cfg: SiteBrandingConfig) {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('tyyoj-site-config');
+  if (el) {
+    el.textContent = JSON.stringify(cfg);
+  }
+}
+
 export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [siteConfig, setSiteConfigState] = useState<SiteBrandingConfig>(() => readInitialSiteConfig());
+  const mutationSeqRef = useRef(0);
 
-  const setSiteConfig = useCallback((next: SiteBrandingConfig) => {
-    const normalized: SiteBrandingConfig = {
-      ...DEFAULT_SITE_BRANDING,
-      ...next,
-      features: {
-        ...DEFAULT_SITE_BRANDING.features,
-        ...(next.features || {}),
-      },
-    };
+  const applySiteConfig = useCallback((next: SiteBrandingConfig, isExplicitMutation: boolean) => {
+    const normalized = normalizeSiteBranding(next);
+    if (isExplicitMutation) {
+      mutationSeqRef.current += 1;
+    }
+    syncDomSiteConfigScript(normalized);
     setSiteConfigState((prev) =>
       JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized
     );
   }, []);
 
+  const setSiteConfig = useCallback(
+    (next: SiteBrandingConfig) => applySiteConfig(next, true),
+    [applySiteConfig],
+  );
+
   const refreshSiteConfig = useCallback(async () => {
+    const startSeq = mutationSeqRef.current;
     try {
-      const res = await fetch('/api/v2/site/config');
+      const res = await fetch('/api/v2/site/config', { cache: 'no-store' });
       if (!res.ok) return;
       const json = (await res.json()) as { data?: SiteBrandingConfig };
-      if (json?.data) {
-        setSiteConfig(json.data);
+      if (json?.data && shouldApplySiteConfigFetch(startSeq, mutationSeqRef.current)) {
+        applySiteConfig(json.data, false);
       }
     } catch {
       // Keep SSR-hydrated configuration when network is temporarily unavailable.
     }
-  }, [setSiteConfig]);
+  }, [applySiteConfig]);
 
   useEffect(() => {
     let active = true;
     const hasSsrConfig = Boolean(document.getElementById('tyyoj-site-config')?.textContent);
     const delayMs = hasSsrConfig ? 30_000 : 0;
     const timer = window.setTimeout(() => {
-      fetch('/api/v2/site/config')
+      const startSeq = mutationSeqRef.current;
+      fetch('/api/v2/site/config', { cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : null))
         .then((json: { data?: SiteBrandingConfig } | null) => {
           if (!active || !json?.data) return;
-          setSiteConfig(json.data);
+          if (shouldApplySiteConfigFetch(startSeq, mutationSeqRef.current)) {
+            applySiteConfig(json.data, false);
+          }
         })
         .catch(() => {});
     }, delayMs);
@@ -80,7 +96,7 @@ export const SiteConfigProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       active = false;
       window.clearTimeout(timer);
     };
-  }, [setSiteConfig]);
+  }, [applySiteConfig]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;

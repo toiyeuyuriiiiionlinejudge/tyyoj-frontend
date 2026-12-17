@@ -95,6 +95,20 @@ export const DEFAULT_SITE_BRANDING: SiteBrandingConfig = {
   },
 };
 
+export function normalizeSiteBranding(
+  next?: Partial<SiteBrandingConfig> | null,
+): SiteBrandingConfig {
+  if (!next) return DEFAULT_SITE_BRANDING;
+  return {
+    ...DEFAULT_SITE_BRANDING,
+    ...next,
+    features: {
+      ...DEFAULT_SITE_BRANDING.features,
+      ...(next.features || {}),
+    },
+  };
+}
+
 export function readInitialSiteConfig(): SiteBrandingConfig {
   if (typeof document === 'undefined') {
     return DEFAULT_SITE_BRANDING;
@@ -103,19 +117,19 @@ export function readInitialSiteConfig(): SiteBrandingConfig {
     const el = document.getElementById('tyyoj-site-config');
     if (el?.textContent) {
       const parsed = JSON.parse(el.textContent) as Partial<SiteBrandingConfig>;
-      return {
-        ...DEFAULT_SITE_BRANDING,
-        ...parsed,
-        features: {
-          ...DEFAULT_SITE_BRANDING.features,
-          ...(parsed.features || {}),
-        },
-      };
+      return normalizeSiteBranding(parsed);
     }
   } catch {
     // Fall back to bundled defaults if inline JSON is absent or malformed.
   }
   return DEFAULT_SITE_BRANDING;
+}
+
+export function shouldApplySiteConfigFetch(
+  fetchStartSeq: number,
+  currentMutationSeq: number,
+): boolean {
+  return fetchStartSeq === currentMutationSeq;
 }
 
 export interface SiteConfigContextType {

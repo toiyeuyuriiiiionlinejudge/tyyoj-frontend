@@ -49,6 +49,9 @@ import {
   MessageSquare,
   Mail,
   Palette,
+  Square,
+  Terminal,
+  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { ProtectedRoute } from '../components/ProtectedRoute';
@@ -71,6 +74,7 @@ import { AdminPvpPanel } from '../components/AdminPvpPanel';
 import { AdminChatPanel } from '../components/AdminChatPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 import { AdminBrandingPanel } from '../components/AdminBrandingPanel';
+import { AdminIdeRunnersSection, type IdeRunnerItem } from '../components/AdminIdeRunnersSection';
 const AdminBlogPanel = React.lazy(() => import('../components/AdminBlogPanel'));
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
@@ -184,6 +188,13 @@ interface AdminJudgeItem {
   load?: number;
   ping_ms?: number | null;
   grading_slots?: number;
+  concurrency?: number;
+  memory_limit_mb?: number;
+  cpu_limit?: number;
+  pids_limit?: number;
+  managed_container?: boolean;
+  desired_state?: string;
+  image_ref?: string;
   description?: string;
   languages?: string[];
   key_prefix?: string;
@@ -281,6 +292,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         'chat',
         'judges',
         'media',
+        'branding',
         'tickets',
         'cloudflared',
         'logs',
@@ -308,6 +320,15 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
   const [organizations, setOrganizations] = useState<AdminOrganizationItem[]>([]);
   const [submissions, setSubmissions] = useState<AdminSubmissionItem[]>([]);
   const [judges, setJudges] = useState<AdminJudgeItem[]>([]);
+  const [ideRunners, setIdeRunners] = useState<IdeRunnerItem[]>([]);
+  const [loadedIdeRunners, setLoadedIdeRunners] = useState(false);
+  const [workerSubTab, setWorkerSubTab] = useState<'judges' | 'runners' | 'languages'>('judges');
+  const [healthSummary, setHealthSummary] = useState<{
+    online_judges: number;
+    configured_judges: number;
+    online_ide_runners: number;
+    configured_ide_runners: number;
+  } | null>(null);
   const [availableContainers, setAvailableContainers] = useState<PodmanContainerItem[]>([]);
   const [loadingContainers, setLoadingContainers] = useState(false);
   const [languages, setLanguages] = useState<AdminLanguageItem[]>([]);
@@ -359,9 +380,12 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     name: '',
     description: '',
     grading_slots: 2,
+    memory_limit_mb: 2048,
+    cpu_limit: 2.0,
+    pids_limit: 256,
     start_enabled: true,
     auto_start_container: true,
-    auto_start: false,
+    auto_start: true,
     container_name: '',
     supported_languages: [...JUDGE_LANGUAGE_OPTIONS] as string[],
   });
@@ -459,6 +483,19 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             if (d.data) setStats(d.data);
           })
           .catch(() => {});
+        fetch('/api/v2/health', { cache: 'no-store' })
+          .then((r) => r.json())
+          .then((d) => {
+            if (typeof d?.online_judges === 'number') {
+              setHealthSummary({
+                online_judges: d.online_judges ?? 0,
+                configured_judges: d.configured_judges ?? 0,
+                online_ide_runners: d.online_ide_runners ?? 0,
+                configured_ide_runners: d.configured_ide_runners ?? 0,
+              });
+            }
+          })
+          .catch(() => {});
       } else if (tab === 'problems') {
         fetch('/api/v2/admin/problems', { headers })
           .then((r) => r.json())
@@ -500,6 +537,13 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             if (d.data) setJudges(d.data);
           })
           .catch(() => {});
+        fetch('/api/v2/admin/ide-runners', { headers })
+          .then((r) => r.json())
+          .then((d) => {
+            if (Array.isArray(d.data)) setIdeRunners(d.data);
+          })
+          .catch(() => {})
+          .finally(() => setLoadedIdeRunners(true));
         fetchJudgeContainers();
         fetch('/api/v2/admin/languages', { headers })
           .then((r) => r.json())
@@ -669,9 +713,12 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
       name: '',
       description: 'Automated Judge Worker',
       grading_slots: 2,
+      memory_limit_mb: 2048,
+      cpu_limit: 2.0,
+      pids_limit: 256,
       start_enabled: true,
       auto_start_container: true,
-      auto_start: false,
+      auto_start: true,
       container_name: '',
       supported_languages: [...JUDGE_LANGUAGE_OPTIONS],
     });
@@ -684,7 +731,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     setJudgeForm({
       name: j.name,
       description: j.description || '',
-      grading_slots: j.grading_slots ?? 2,
+      grading_slots: j.concurrency ?? j.grading_slots ?? 2,
+      memory_limit_mb: j.memory_limit_mb ?? 2048,
+      cpu_limit: j.cpu_limit ?? 2.0,
+      pids_limit: j.pids_limit ?? 256,
       start_enabled: !j.is_blocked,
       auto_start_container: false,
       auto_start: Boolean(j.auto_start),
@@ -769,7 +819,11 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             description: judgeForm.description,
             is_blocked: !judgeForm.start_enabled,
             supported_languages: judgeForm.supported_languages,
-            grading_slots: judgeForm.grading_slots,
+            grading_slots: Number(judgeForm.grading_slots) || 2,
+            concurrency: Number(judgeForm.grading_slots) || 2,
+            memory_limit_mb: Number(judgeForm.memory_limit_mb) || 2048,
+            cpu_limit: Number(judgeForm.cpu_limit) || 2.0,
+            pids_limit: Number(judgeForm.pids_limit) || 256,
             auto_start: judgeForm.auto_start,
             container_name: judgeForm.container_name.trim(),
           }
@@ -778,10 +832,15 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
             description: judgeForm.description,
             is_blocked: !judgeForm.start_enabled,
             auto_start_container: judgeForm.auto_start_container,
+            start_immediately: judgeForm.auto_start_container,
             auto_start: judgeForm.auto_start,
             container_name: judgeForm.container_name.trim(),
             supported_languages: judgeForm.supported_languages,
-            grading_slots: judgeForm.grading_slots,
+            grading_slots: Number(judgeForm.grading_slots) || 2,
+            concurrency: Number(judgeForm.grading_slots) || 2,
+            memory_limit_mb: Number(judgeForm.memory_limit_mb) || 2048,
+            cpu_limit: Number(judgeForm.cpu_limit) || 2.0,
+            pids_limit: Number(judgeForm.pids_limit) || 256,
           };
       const res = await fetch(url, {
         method: isEdit ? 'PUT' : 'POST',
@@ -974,9 +1033,34 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
     navigate(`/admin?tab=logs&q=${encodeURIComponent(errorId)}`);
   };
 
+  const handleJudgeContainerLifecycle = async (
+    j: AdminJudgeItem,
+    action: 'stop' | 'restart' | 'recreate',
+  ) => {
+    if (!j.id) return;
+    setStartingJudgeId(j.id);
+    try {
+      const res = await fetch(`/api/v2/admin/judges/${j.id}/${action}`, {
+        method: 'POST',
+        headers: getHeaders(),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(d.error || t('admin.worker_action_err'), true);
+      } else {
+        showToast(d.message || t('admin.worker_action_ok'));
+      }
+      loadDataForTab('judges');
+    } catch {
+      showToast(t('admin.judge_network_err'), true);
+    } finally {
+      setStartingJudgeId(null);
+    }
+  };
+
   const handleDeleteJudge = async (j: AdminJudgeItem) => {
     if (!j.id || !confirm(t('admin.judge_confirm_delete'))) return;
-    const res = await fetch(`/api/v2/admin/judges/${j.id}`, {
+    const res = await fetch(`/api/v2/admin/judges/${j.id}?force=true`, {
       method: 'DELETE',
       headers: getHeaders(),
     });
@@ -1176,6 +1260,36 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
         {/* TAB 1: OVERVIEW & ANALYTICS */}
         {activeTab === 'overview' && stats && (
           <div className="space-y-6">
+            {healthSummary &&
+              (healthSummary.online_judges === 0 || healthSummary.online_ide_runners === 0) && (
+                <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5 text-xs">
+                      <p className="font-bold text-slate-900 dark:text-white">
+                        {t('admin.overview_zero_workers_title')}
+                      </p>
+                      <p className="text-slate-600 dark:text-slate-300">
+                        {t('admin.overview_zero_workers_desc')}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWorkerSubTab(
+                        healthSummary.online_judges === 0 ? 'judges' : 'runners',
+                      );
+                      setActiveTab('judges');
+                    }}
+                    className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-lg text-xs font-semibold shrink-0 cursor-pointer"
+                  >
+                    <Terminal className="w-3.5 h-3.5" />
+                    <span>{t('admin.overview_zero_workers_cta')}</span>
+                  </button>
+                </div>
+              )}
+
             {/* 10 KPI Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
               {[
@@ -2018,20 +2132,95 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
           <AdminMediaPanel token={token} isOwner={isOwner} onToast={showToast} />
         )}
 
-        {/* TAB 8: JUDGES & LANGUAGES */}
+        {/* TAB 8: JUDGES, LIVE IDE RUNNERS & LANGUAGES */}
         {activeTab === 'judges' && (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('admin.judges')}</h2>
+            {/* Sub-tab Pill Switcher */}
+            <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl tyyoj-glass-subtle w-fit">
               <button
                 type="button"
-                onClick={openCreateJudgeModal}
-                className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => setWorkerSubTab('judges')}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  workerSubTab === 'judges'
+                    ? 'bg-pink-500/18 text-pink-700 dark:text-pink-200 border border-pink-500/35'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/8'
+                }`}
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t('admin.create_judge_btn')}</span>
+                <Server className="w-3.5 h-3.5" />
+                <span>{t('admin.worker_subtab_judges')}</span>
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tyyoj-glass-subtle">
+                  {judges.filter((x) => x.online && !x.is_blocked).length}/{judges.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setWorkerSubTab('runners')}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  workerSubTab === 'runners'
+                    ? 'bg-sky-500/18 text-sky-700 dark:text-sky-200 border border-sky-500/35'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/8'
+                }`}
+              >
+                <Terminal className="w-3.5 h-3.5" />
+                <span>{t('admin.worker_subtab_runners')}</span>
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tyyoj-glass-subtle">
+                  {ideRunners.filter((x) => x.is_online && !x.is_blocked).length}/{ideRunners.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setWorkerSubTab('languages')}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  workerSubTab === 'languages'
+                    ? 'bg-violet-500/18 text-violet-700 dark:text-violet-200 border border-violet-500/35'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/8'
+                }`}
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                <span>{t('admin.worker_subtab_languages')}</span>
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tyyoj-glass-subtle">
+                  {languages.length}
+                </span>
               </button>
             </div>
+
+            {workerSubTab === 'judges' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('admin.judges')}</h2>
+                  <button
+                    type="button"
+                    onClick={openCreateJudgeModal}
+                    className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('admin.create_judge_btn')}</span>
+                  </button>
+                </div>
+
+                {judges.length === 0 && (
+                  <div className="tyyoj-glass rounded-2xl p-6 text-center space-y-3 border border-dashed border-pink-400/35">
+                    <div className="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center bg-pink-500/12 text-pink-500">
+                      <Server className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-1 max-w-md mx-auto">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {t('admin.judges_empty_title')}
+                      </h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        {t('admin.judges_empty_desc')}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openCreateJudgeModal}
+                      className="tyyoj-btn-primary inline-flex items-center gap-1.5 px-4 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{t('admin.create_judge_btn')}</span>
+                    </button>
+                  </div>
+                )}
 
             <div className="space-y-4">
               {judges.map((j) => {
@@ -2122,7 +2311,10 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                           <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums-meta text-slate-500 dark:text-slate-400">
                             <span>{t('admin.col_load')}: {j.load ?? 0}</span>
                             <span>{t('admin.col_ping')}: {j.ping_ms ?? 0}ms</span>
-                            <span>{t('admin.col_slots')}: {j.grading_slots ?? 2}</span>
+                            <span>{t('admin.col_slots')}: {j.concurrency ?? j.grading_slots ?? 2}</span>
+                            <span>
+                              {j.memory_limit_mb ?? 2048} MB · {Number(j.cpu_limit ?? 2).toFixed(1)} vCPU · {j.pids_limit ?? 256} PIDs
+                            </span>
                             {j.last_auto_start_at && (
                               <span>
                                 {t('admin.judge_last_autostart_label')}:{' '}
@@ -2147,6 +2339,39 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                                 ? t('admin.judge_starting_now')
                                 : t('admin.judge_start_now')}
                             </span>
+                          </button>
+                        )}
+                        {jid && (j.online || j.desired_state === 'running') && (
+                          <button
+                            type="button"
+                            disabled={isBusyStartNow}
+                            onClick={() => void handleJudgeContainerLifecycle(j, 'stop')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-50 transition cursor-pointer"
+                          >
+                            <Square className="w-3 h-3" />
+                            <span>{t('admin.worker_stop_btn')}</span>
+                          </button>
+                        )}
+                        {jid && !j.is_blocked && (
+                          <button
+                            type="button"
+                            disabled={isBusyStartNow}
+                            onClick={() => void handleJudgeContainerLifecycle(j, 'restart')}
+                            className="tyyoj-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold disabled:opacity-50 transition cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>{t('admin.worker_restart_btn')}</span>
+                          </button>
+                        )}
+                        {jid && !j.is_blocked && (
+                          <button
+                            type="button"
+                            disabled={isBusyStartNow}
+                            onClick={() => void handleJudgeContainerLifecycle(j, 'recreate')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/12 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20 disabled:opacity-50 transition cursor-pointer"
+                          >
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>{t('admin.worker_recreate_btn')}</span>
                           </button>
                         )}
                         {jid && (
@@ -2368,9 +2593,23 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 );
               })}
             </div>
+              </div>
+            )}
+
+            {workerSubTab === 'runners' && (
+              <AdminIdeRunnersSection
+                runners={ideRunners}
+                loading={!loadedIdeRunners}
+                token={token || ''}
+                onRefresh={() => loadDataForTab('judges')}
+                onToast={showToast}
+                onInspectErrorLog={handleInspectCrashErrorLog}
+              />
+            )}
 
             {/* Languages Table */}
-            <div className="pt-4 space-y-3">
+            {workerSubTab === 'languages' && (
+            <div className="space-y-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('admin.runtimes_title')}</h3>
               <div className="tyyoj-glass rounded-2xl overflow-hidden">
                 <div className="w-full overflow-x-auto">
@@ -2399,6 +2638,7 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 </div>
               </div>
             </div>
+            )}
           </div>
         )}
 
@@ -2689,13 +2929,61 @@ export const AdminView: React.FC<{ initialTab?: TabKey }> = ({ initialTab }) => 
                 <input
                   type="number"
                   min={1}
-                  max={64}
+                  max={32}
                   value={judgeForm.grading_slots}
                   onChange={(e) => setJudgeForm({ ...judgeForm, grading_slots: Number(e.target.value) || 2 })}
                   className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
                 />
               </div>
-              <div className="flex items-end pb-1.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('admin.worker_memory_label')}
+                </label>
+                <input
+                  type="number"
+                  min={256}
+                  max={65536}
+                  step={128}
+                  value={judgeForm.memory_limit_mb}
+                  onChange={(e) =>
+                    setJudgeForm({ ...judgeForm, memory_limit_mb: Number(e.target.value) || 2048 })
+                  }
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('admin.worker_cpu_label')}
+                </label>
+                <input
+                  type="number"
+                  min={0.5}
+                  max={64}
+                  step={0.5}
+                  value={judgeForm.cpu_limit}
+                  onChange={(e) =>
+                    setJudgeForm({ ...judgeForm, cpu_limit: Number(e.target.value) || 2.0 })
+                  }
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('admin.worker_pids_label')}
+                </label>
+                <input
+                  type="number"
+                  min={64}
+                  max={4096}
+                  step={16}
+                  value={judgeForm.pids_limit}
+                  onChange={(e) =>
+                    setJudgeForm({ ...judgeForm, pids_limit: Number(e.target.value) || 256 })
+                  }
+                  className="tyyoj-input w-full min-h-[38px] rounded-lg px-3 text-xs font-mono"
+                />
+              </div>
+              <div className="sm:col-span-2 flex items-center pt-1">
                 <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"

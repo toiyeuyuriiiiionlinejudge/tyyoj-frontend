@@ -14,6 +14,7 @@ import {
   Copy,
   Check,
   ShieldAlert,
+  AlertTriangle,
   Ban,
   Globe,
   BookOpen,
@@ -180,7 +181,22 @@ export const ProblemDetailView: React.FC = () => {
   const [splitWorkspace, setSplitWorkspace] = useState<boolean>(false);
   const [splitPct, setSplitPct] = useState<number>(48);
   const [draggingSplit, setDraggingSplit] = useState<boolean>(false);
+  const [noJudgesOnline, setNoJudgesOnline] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v2/health', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { online_judges?: number } | null) => {
+        if (!active || !d) return;
+        setNoJudgesOnline((d.online_judges ?? 0) === 0);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
@@ -1393,6 +1409,13 @@ export const ProblemDetailView: React.FC = () => {
               {t('problem.guest_signin_link')}
             </Link>{' '}
             {t('problem.guest_after')}
+          </div>
+        )}
+
+        {noJudgesOnline && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <span>{t('problem.no_judge_notice')}</span>
           </div>
         )}
 

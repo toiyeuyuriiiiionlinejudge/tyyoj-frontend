@@ -43,7 +43,7 @@ const FEATURE_KEYS: Array<keyof SiteFeatureFlags> = [
 
 export const AdminBrandingPanel: React.FC<AdminBrandingPanelProps> = ({ token, onToast }) => {
   const { t } = useI18n();
-  const { siteConfig, setSiteConfig } = useSiteConfig();
+  const { siteConfig, setSiteConfig, refreshSiteConfig } = useSiteConfig();
   const [draft, setDraft] = useState<SiteBrandingConfig | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploadingSlot, setUploadingSlot] = useState<AssetSlot | null>(null);
@@ -53,18 +53,8 @@ export const AdminBrandingPanel: React.FC<AdminBrandingPanelProps> = ({ token, o
   const setForm = (next: SiteBrandingConfig) => setDraft(next);
 
   useEffect(() => {
-    let active = true;
-    fetch('/api/v2/site/config')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { data?: SiteBrandingConfig } | null) => {
-        if (!active || !json?.data) return;
-        setSiteConfig(json.data);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [setSiteConfig]);
+    void refreshSiteConfig();
+  }, [refreshSiteConfig]);
 
   const isLocked = form.env_locked_branding;
 
