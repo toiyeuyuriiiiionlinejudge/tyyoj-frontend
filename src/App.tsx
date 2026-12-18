@@ -446,7 +446,7 @@ const HolidayHost: React.FC = () => {
 
   return (
     <Suspense fallback={null}>
-      <HolidayEffectsOverlay holidayId={activeHolidayId} />
+      <HolidayEffectsOverlay holidayId={activeHolidayId} isPreview={Boolean(previewId)} />
     </Suspense>
   );
 };

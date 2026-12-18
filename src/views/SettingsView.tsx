@@ -231,7 +231,27 @@ export const SettingsView: React.FC = () => {
       return true;
     }
   });
-  const [holidayPreviewId, setHolidayPreviewId] = useState<HolidayId | ''>('');
+  const [holidayPreviewSelected, setHolidayPreviewSelected] = useState<HolidayId>('tet');
+  const [holidayPreviewActive, setHolidayPreviewActive] = useState<boolean>(false);
+  const [reducedMotionActive, setReducedMotionActive] = useState<boolean>(() =>
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+  );
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const onChange = (ev: MediaQueryListEvent) => setReducedMotionActive(ev.matches);
+      mq.addEventListener('change', onChange);
+      return () => {
+        mq.removeEventListener('change', onChange);
+        window.dispatchEvent(new CustomEvent('tyyoj:holiday-preview', { detail: null }));
+      };
+    }
+    return () => {
+      window.dispatchEvent(new CustomEvent('tyyoj:holiday-preview', { detail: null }));
+    };
+  }, []);
 
   const [memberOrgs, setMemberOrgs] = useState<MemberOrg[]>([]);
   const [security, setSecurity] = useState<SecurityState>({
@@ -1319,36 +1339,52 @@ export const SettingsView: React.FC = () => {
               <select
                 id="holiday-preview-select"
                 data-testid="settings-holiday-preview-select"
-                value={holidayPreviewId}
+                value={holidayPreviewSelected}
                 onChange={(e) => {
-                  const next = e.target.value as HolidayId | '';
-                  setHolidayPreviewId(next);
-                  window.dispatchEvent(
-                    new CustomEvent('tyyoj:holiday-preview', { detail: next || null }),
-                  );
+                  const next = e.target.value as HolidayId;
+                  setHolidayPreviewSelected(next);
+                  if (holidayPreviewActive) {
+                    window.dispatchEvent(
+                      new CustomEvent('tyyoj:holiday-preview', { detail: next }),
+                    );
+                  }
                 }}
                 className="tyyoj-select min-h-[36px] text-xs max-w-xs"
               >
-                <option value="">{t('settings.holiday_preview_auto')}</option>
                 {ALL_HOLIDAY_PRESETS.map((preset) => (
                   <option key={preset.id} value={preset.id}>
                     {language === 'vi' ? preset.name_vi : preset.name_en}
                   </option>
                 ))}
               </select>
-              {holidayPreviewId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHolidayPreviewId('');
-                    window.dispatchEvent(new CustomEvent('tyyoj:holiday-preview', { detail: null }));
-                  }}
-                  className="tyyoj-btn-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                >
-                  {t('settings.holiday_preview_stop')}
-                </button>
-              )}
+              <button
+                type="button"
+                data-testid="settings-holiday-preview-toggle"
+                onClick={() => {
+                  const nextActive = !holidayPreviewActive;
+                  setHolidayPreviewActive(nextActive);
+                  window.dispatchEvent(
+                    new CustomEvent('tyyoj:holiday-preview', {
+                      detail: nextActive ? holidayPreviewSelected : null,
+                    }),
+                  );
+                }}
+                className={`px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold cursor-pointer transition ${
+                  holidayPreviewActive
+                    ? 'bg-rose-500/15 border border-rose-500/35 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25'
+                    : 'tyyoj-btn-secondary'
+                }`}
+              >
+                {holidayPreviewActive
+                  ? t('settings.holiday_preview_stop')
+                  : t('settings.holiday_preview_start')}
+              </button>
             </div>
+            {reducedMotionActive && (
+              <p className="text-[11px] text-amber-700 dark:text-amber-300/90">
+                {t('settings.holiday_reduced_motion_note')}
+              </p>
+            )}
           </div>
         </form>
       )}

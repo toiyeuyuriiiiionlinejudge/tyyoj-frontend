@@ -6,6 +6,7 @@
 export type HolidayId =
   | 'tet'
   | 'lantern_festival'
+  | 'hung_kings'
   | 'mid_autumn'
   | 'vn_reunification'
   | 'vn_national_day'
@@ -14,6 +15,30 @@ export type HolidayId =
   | 'valentine'
   | 'halloween'
   | 'christmas';
+
+export interface HolidayMotionConfig {
+  mode: 'preview' | 'full' | 'gentle';
+  speedScale: number;
+  densityScale: number;
+}
+
+/**
+ * Resolves particle speed and density scaling:
+ * explicit live previews always animate at full speed, while regular holiday visits
+ * soften to gentle slow-motion when `prefers-reduced-motion: reduce` is enabled.
+ */
+export function resolveHolidayMotionConfig(
+  isPreview: boolean,
+  prefersReducedMotion: boolean,
+): HolidayMotionConfig {
+  if (isPreview) {
+    return { mode: 'preview', speedScale: 1, densityScale: 1 };
+  }
+  if (prefersReducedMotion) {
+    return { mode: 'gentle', speedScale: 0.45, densityScale: 0.55 };
+  }
+  return { mode: 'full', speedScale: 1, densityScale: 1 };
+}
 
 export interface HolidayPreset {
   id: HolidayId;
@@ -25,6 +50,7 @@ export interface HolidayPreset {
 export const ALL_HOLIDAY_PRESETS: HolidayPreset[] = [
   { id: 'tet', name_vi: 'Tết Nguyên Đán', name_en: 'Lunar New Year (Tết)', calendar: 'lunar' },
   { id: 'lantern_festival', name_vi: 'Tết Nguyên Tiêu (Rằm tháng Giêng)', name_en: 'Lantern Festival', calendar: 'lunar' },
+  { id: 'hung_kings', name_vi: 'Giỗ Tổ Hùng Vương (10/03 Âm lịch)', name_en: "Hung Kings' Commemoration Day", calendar: 'lunar' },
   { id: 'mid_autumn', name_vi: 'Tết Trung Thu', name_en: 'Mid-Autumn Festival', calendar: 'lunar' },
   { id: 'new_year', name_vi: 'Tết Dương Lịch', name_en: 'New Year', calendar: 'solar' },
   { id: 'valentine', name_vi: 'Lễ Tình Nhân (14/02)', name_en: "Valentine's Day", calendar: 'solar' },
@@ -214,6 +240,8 @@ export function detectActiveHoliday(
       detected = 'tet';
     } else if (lunar.month === 1 && lunar.day === 15) {
       detected = 'lantern_festival';
+    } else if (lunar.month === 3 && lunar.day === 10) {
+      detected = 'hung_kings';
     } else if (lunar.month === 8 && (lunar.day === 14 || lunar.day === 15)) {
       detected = 'mid_autumn';
     }

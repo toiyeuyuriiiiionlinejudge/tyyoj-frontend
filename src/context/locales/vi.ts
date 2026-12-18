@@ -2385,5 +2385,7 @@ export const vi: Record<string, string> = {
   'settings.holiday_effects_off': 'Đang tắt',
   'settings.holiday_preview_label': 'Xem thử hiệu ứng:',
   'settings.holiday_preview_auto': 'Tự động theo ngày hiện tại',
+  'settings.holiday_preview_start': 'Xem thử hiệu ứng',
   'settings.holiday_preview_stop': 'Dừng xem thử',
+  'settings.holiday_reduced_motion_note': 'Trình duyệt đang bật Giảm chuyển động (reduced motion): hiệu ứng ngày lễ sẽ chạy ở tốc độ dịu nhẹ, riêng chế độ Xem thử luôn chạy đầy đủ.',
 };

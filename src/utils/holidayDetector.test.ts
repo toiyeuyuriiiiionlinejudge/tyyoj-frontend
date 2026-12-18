@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { convertSolar2Lunar, detectActiveHoliday } from './holidayDetector.ts';
+import {
+  convertSolar2Lunar,
+  detectActiveHoliday,
+  resolveHolidayMotionConfig,
+} from './holidayDetector.ts';
 
 test('converts Solar dates 2025-2035 to accurate Vietnamese Lunar Tet (Mùng 1 Tết)', () => {
   const tetDates: Array<[number, number, number]> = [
@@ -9,7 +13,7 @@ test('converts Solar dates 2025-2035 to accurate Vietnamese Lunar Tet (Mùng 1 T
     [6, 2, 2027],
     [26, 1, 2028],
     [13, 2, 2029],
-    [2, 2, 2030], // Vietnam (GMT+7): New Moon occurs at ~23:07 GMT+7 on Feb 2 (vs Feb 3 in GMT+8)
+    [2, 2, 2030],
     [23, 1, 2031],
     [11, 2, 2032],
     [31, 1, 2033],
@@ -24,9 +28,11 @@ test('converts Solar dates 2025-2035 to accurate Vietnamese Lunar Tet (Mùng 1 T
   }
 });
 
-test('detects lunar holidays accurately in GMT+7', () => {
+test('detects lunar holidays accurately in GMT+7 including Hung Kings Day', () => {
   assert.equal(detectActiveHoliday(new Date('2026-02-17T06:00:00Z'))?.id, 'tet');
   assert.equal(detectActiveHoliday(new Date('2026-03-03T06:00:00Z'))?.id, 'lantern_festival');
+  // 2026-04-26 -> 10/03 Bính Ngọ (Hung Kings Day)
+  assert.equal(detectActiveHoliday(new Date('2026-04-26T06:00:00Z'))?.id, 'hung_kings');
   assert.equal(detectActiveHoliday(new Date('2026-09-25T06:00:00Z'))?.id, 'mid_autumn');
 });
 
@@ -39,4 +45,22 @@ test('detects solar holidays and returns null on ordinary days', () => {
   assert.equal(detectActiveHoliday(new Date('2026-12-25T06:00:00Z'))?.id, 'christmas');
   assert.equal(detectActiveHoliday(new Date('2026-01-01T06:00:00Z'))?.id, 'new_year');
   assert.equal(detectActiveHoliday(new Date('2026-07-15T06:00:00Z')), null);
+});
+
+test('explicit live preview ignores reduced-motion while normal holiday softens gently', () => {
+  assert.deepEqual(resolveHolidayMotionConfig(true, true), {
+    mode: 'preview',
+    speedScale: 1,
+    densityScale: 1,
+  });
+  assert.deepEqual(resolveHolidayMotionConfig(false, true), {
+    mode: 'gentle',
+    speedScale: 0.45,
+    densityScale: 0.55,
+  });
+  assert.deepEqual(resolveHolidayMotionConfig(false, false), {
+    mode: 'full',
+    speedScale: 1,
+    densityScale: 1,
+  });
 });

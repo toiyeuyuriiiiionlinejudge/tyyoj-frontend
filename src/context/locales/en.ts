@@ -2385,5 +2385,7 @@ export const en: Record<string, string> = {
   'settings.holiday_effects_off': 'Disabled',
   'settings.holiday_preview_label': 'Live effect preview:',
   'settings.holiday_preview_auto': 'Auto-detect from today',
+  'settings.holiday_preview_start': 'Preview effect',
   'settings.holiday_preview_stop': 'Stop Preview',
+  'settings.holiday_reduced_motion_note': 'Browser Reduced Motion is enabled: holiday effects run at gentle speed automatically, while Live Preview plays at full motion.',
 };
