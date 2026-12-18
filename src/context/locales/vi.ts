@@ -1129,7 +1129,6 @@ export const vi: Record<string, string> = {
   'home.recent_problems': 'Bài tập nổi bật',
   'home.active_contests': 'Kỳ thi đang diễn ra & sắp tới',
   'home.live_judges': 'Trạng thái máy chấm',
-  'home.judges_online_label': 'máy chấm trực tuyến',
   'home.no_contests': 'Hiện chưa có kỳ thi công khai nào.',
   'problems.tips_title': 'Mẹo tìm kiếm & quy chuẩn đề bài',
   'problems.tips_body': 'Nhấn Ctrl+K (hoặc Cmd+K) mọi lúc để nhảy nhanh tới bất kỳ bài tập nào. Bộ lọc hỗ trợ tìm theo mã bài, nhóm bài, khoảng độ khó (800–4000) và nhãn thuật toán.',

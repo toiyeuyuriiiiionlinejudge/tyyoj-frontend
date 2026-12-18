@@ -1122,7 +1122,6 @@ export const en: Record<string, string> = {
   'home.recent_problems': 'Featured Problems',
   'home.active_contests': 'Running & Upcoming Contests',
   'home.live_judges': 'Judge Fleet Status',
-  'home.judges_online_label': 'judges online',
   'home.no_contests': 'No public contests are scheduled right now.',
   'problems.tips_title': 'Quick Search & Difficulty Tips',
   'problems.tips_body': 'Press Ctrl+K (or Cmd+K) anywhere to jump straight to any problem. Combine search with numeric difficulty ratings (800–4000), groups, and algorithm tags to narrow down practice sets.',

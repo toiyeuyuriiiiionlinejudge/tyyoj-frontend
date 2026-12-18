@@ -1,12 +1,11 @@
 /**
  * @file Public landing view presenting Scenic Twilight Glass onboarding/resume shortcuts,
- * global announcements feed, featured problems, active contests, and live judge fleet status.
+ * global announcements feed, featured problems, and active contests.
  */
 
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
   ArrowRight,
   BookOpen,
   Calendar,
@@ -14,14 +13,12 @@ import {
   Flame,
   Megaphone,
   Pin,
-  Sparkles,
   Swords,
   Terminal,
   Trophy,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
-import { useSiteConfig } from '../context/useSiteConfig';
 import { DailyCheckInCard } from '../components/DailyCheckInCard';
 import { DifficultyRatingBadge } from '../components/DifficultyRatingBadge';
 import { BlogPostItem } from '../types/blog';
@@ -32,7 +29,6 @@ interface HomeSsrPayload {
   problems?: ProblemPreview[];
   contests?: ContestPreview[];
   blogs?: BlogPostItem[];
-  online_judges?: number;
 }
 
 interface ProblemPreview {
@@ -52,18 +48,12 @@ interface ContestPreview {
   is_rated?: boolean;
 }
 
-interface HealthPreview {
-  status?: string;
-  online_judges?: number;
-}
-
 /**
  * Bilingual Scenic Twilight Glass home hub adapting cleanly for signed-in users and guests.
  */
 export const HomeView: React.FC = () => {
   const { user, token } = useAuth();
   const { t, lang } = useI18n();
-  const { siteConfig } = useSiteConfig();
   const initialSsr = !token ? peekSsrData<HomeSsrPayload>('/', lang) : null;
   const [featured, setFeatured] = useState<ProblemPreview[]>(() =>
     Array.isArray(initialSsr?.problems) ? initialSsr.problems.slice(0, 4) : []
@@ -73,9 +63,6 @@ export const HomeView: React.FC = () => {
   );
   const [announcements, setAnnouncements] = useState<BlogPostItem[]>(() =>
     Array.isArray(initialSsr?.blogs) ? initialSsr.blogs.slice(0, 3) : []
-  );
-  const [onlineJudges, setOnlineJudges] = useState<number | null>(() =>
-    typeof initialSsr?.online_judges === 'number' ? initialSsr.online_judges : null
   );
   const [loading, setLoading] = useState(() => !initialSsr);
 
@@ -92,17 +79,12 @@ export const HomeView: React.FC = () => {
       fetch(`/api/v2/problems?limit=4&lang=${lang}`, { headers }).then((r) => r.json()).catch(() => null),
       fetch(`/api/v2/contests?limit=3&lang=${lang}`, { headers }).then((r) => r.json()).catch(() => null),
       fetch(`/api/v2/blog?global_only=true&limit=3&lang=${lang}`, { headers }).then((r) => r.json()).catch(() => null),
-      fetch('/api/v2/health').then((r) => r.json()).catch(() => null),
     ])
-      .then(([pRes, cRes, bRes, hRes]) => {
+      .then(([pRes, cRes, bRes]) => {
         if (!active) return;
         if (Array.isArray(pRes?.data)) setFeatured(pRes.data.slice(0, 4));
         if (Array.isArray(cRes?.data)) setContests(cRes.data.slice(0, 3));
         if (Array.isArray(bRes?.data)) setAnnouncements(bRes.data.slice(0, 3));
-        const h = hRes as HealthPreview | null;
-        if (typeof h?.online_judges === 'number') {
-          setOnlineJudges(h.online_judges);
-        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -127,28 +109,6 @@ export const HomeView: React.FC = () => {
         />
 
         <div className="relative max-w-3xl space-y-5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-pink-500/30 bg-pink-500/10 px-3 py-1 text-xs font-medium text-pink-700 dark:text-pink-300">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>
-                {siteConfig.site_short_name && siteConfig.site_short_name !== siteConfig.site_name
-                  ? `${siteConfig.site_name} (${siteConfig.site_short_name})`
-                  : siteConfig.site_name}
-              </span>
-            </div>
-            {onlineJudges !== null && (
-              <Link
-                to="/status"
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition"
-              >
-                <Activity className="w-3.5 h-3.5" />
-                <span className="tabular-nums-meta">
-                  {onlineJudges} {t('home.judges_online_label')}
-                </span>
-              </Link>
-            )}
-          </div>
-
           <h1 className="font-display-page text-slate-900 dark:text-slate-50">
             {t('home.hero_title')}
           </h1>
