@@ -25,6 +25,7 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
+import { usePageVisibility } from '../hooks/usePageVisibility';
 import { UserAvatar } from '../components/UserAvatar';
 import { ModalOverlay } from '../components/Portal';
 import { formatCompactScore, formatDateTime } from '../utils/format';
@@ -79,6 +80,7 @@ export const PvpHubView: React.FC = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const isPageVisible = usePageVisibility();
   const [surrenderOpen, setSurrenderOpen] = useState(false);
 
   const [history, setHistory] = useState<PvpHistoryItem[]>([]);
@@ -173,19 +175,19 @@ export const PvpHubView: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!overview?.in_queue && !overview?.active_match) return undefined;
+    if ((!overview?.in_queue && !overview?.active_match) || !isPageVisible) return undefined;
     const poll = window.setInterval(() => {
       void loadOverview();
     }, overview?.in_queue ? 2000 : 5000);
     return () => window.clearInterval(poll);
-  }, [overview?.in_queue, overview?.active_match, loadOverview]);
+  }, [overview?.in_queue, overview?.active_match, isPageVisible, loadOverview]);
 
   useEffect(() => {
     const hasBan = Boolean(overview?.queue_ban_until);
-    if (!overview?.in_queue && !overview?.active_match && !hasBan) return undefined;
+    if ((!overview?.in_queue && !overview?.active_match && !hasBan) || !isPageVisible) return undefined;
     const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(tick);
-  }, [overview?.in_queue, overview?.active_match, overview?.queue_ban_until]);
+  }, [overview?.in_queue, overview?.active_match, overview?.queue_ban_until, isPageVisible]);
 
   useEffect(() => {
     if (!token || activeTab !== 'history') return undefined;

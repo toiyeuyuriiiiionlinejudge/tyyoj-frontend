@@ -18,6 +18,8 @@ import {
   Plus,
   Lock,
   Pin,
+  ShieldAlert,
+  Star,
   ArrowRight,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
@@ -47,6 +49,7 @@ interface Contest {
   enable_pretests?: boolean;
   system_test_status?: string;
   is_rated: boolean;
+  is_official?: boolean;
   is_public?: boolean;
   is_private: boolean;
   pinned?: boolean;
@@ -96,7 +99,7 @@ const formatCountdown = (ms: number): string => {
 };
 
 export const ContestsView: React.FC = () => {
-  const { user, token } = useAuth();
+  const { user, token, updateUserLocal } = useAuth();
   const { t, lang: globalLang } = useI18n();
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -245,6 +248,24 @@ export const ContestsView: React.FC = () => {
     }
   };
 
+  const handleTogglePriority = async (contestId: number) => {
+    if (!token) return;
+    const isCurrentlyPinned = user?.priority_contest_id === contestId;
+    const nextId = isCurrentlyPinned ? null : contestId;
+    const res = await fetch('/api/v2/user/priority-contest', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ contest_id: nextId }),
+    });
+    if (res.ok) {
+      updateUserLocal({ priority_contest_id: nextId });
+      window.dispatchEvent(new CustomEvent('tyyoj:tracker-refresh'));
+    }
+  };
+
   const canManageContestsGlobal = canManageContestsSitewide(token, user);
   const canRateContestGlobal = canRateContestsSitewide(token, user);
   const canShowCreateButton = Boolean(token && user && (canManageContestsGlobal || hasAdminOrg));
@@ -354,6 +375,12 @@ export const ContestsView: React.FC = () => {
                 {t('contests.pretest_badge')}
               </span>
             )}
+            {c.is_official && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/14 text-rose-700 dark:text-rose-300 border border-rose-500/25 font-bold">
+                <ShieldAlert className="w-3 h-3" />
+                {t('contests.official_badge')}
+              </span>
+            )}
             {c.pinned && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 font-semibold">
                 <Pin className="w-3 h-3" />
@@ -417,6 +444,34 @@ export const ContestsView: React.FC = () => {
               className="tyyoj-btn-secondary px-3 py-1.5 min-h-[32px] text-xs font-semibold"
             >
               {t('contests.register')}
+            </button>
+          )}
+          {token && state !== 'past' && (
+            <button
+              type="button"
+              data-testid={`contest-pin-priority-${c.key}`}
+              onClick={() => void handleTogglePriority(c.id)}
+              className={`tyyoj-btn-secondary px-2.5 py-1.5 min-h-[32px] text-xs font-semibold ${
+                user?.priority_contest_id === c.id
+                  ? 'border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                  : ''
+              }`}
+              title={
+                user?.priority_contest_id === c.id
+                  ? t('tracker.unpin_priority')
+                  : t('tracker.pin_priority')
+              }
+            >
+              <Star
+                className={`w-3.5 h-3.5 ${
+                  user?.priority_contest_id === c.id ? 'fill-amber-500 text-amber-500' : ''
+                }`}
+              />
+              <span>
+                {user?.priority_contest_id === c.id
+                  ? t('tracker.priority_badge')
+                  : t('tracker.pin_btn')}
+              </span>
             </button>
           )}
           {Boolean(token && user && (c.can_manage_translations ?? c.can_edit ?? canManageContestsGlobal)) && (

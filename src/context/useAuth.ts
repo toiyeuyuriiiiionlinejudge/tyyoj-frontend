@@ -45,6 +45,8 @@ export interface UserInfo {
   background_blur?: number;
   custom_script?: string;
   custom_script_enabled?: boolean;
+  holiday_effects_enabled?: boolean;
+  priority_contest_id?: number | null;
   current_organization_id?: number | null;
   pvp_points?: number;
   pvp_wins?: number;

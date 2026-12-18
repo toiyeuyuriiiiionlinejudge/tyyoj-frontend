@@ -19,6 +19,7 @@ import { TwilightBackdrop } from './components/TwilightBackdrop.tsx';
 import { CustomScriptExecutor } from './components/CustomScriptExecutor.tsx';
 import { ProtectedRoute } from './components/ProtectedRoute.tsx';
 import { OPEN_COMMAND_PALETTE_EVENT } from './utils/commandPaletteEvent.ts';
+import { detectActiveHoliday, type HolidayId } from './utils/holidayDetector.ts';
 
 import {
   BlogView,
@@ -40,6 +41,16 @@ const PvpReadyCheckModal = lazy(() =>
 );
 const FloatingChatWidget = lazy(() =>
   import('./components/FloatingChatWidget.tsx').then((m) => ({ default: m.FloatingChatWidget }))
+);
+const FloatingContestTracker = lazy(() =>
+  import('./components/FloatingContestTracker.tsx').then((m) => ({
+    default: m.FloatingContestTracker,
+  }))
+);
+const HolidayEffectsOverlay = lazy(() =>
+  import('./components/HolidayEffectsOverlay.tsx').then((m) => ({
+    default: m.HolidayEffectsOverlay,
+  }))
 );
 
 const ProblemDetailView = lazy(() =>
@@ -377,8 +388,10 @@ const AppShell: React.FC = () => {
         </Suspense>
       </main>
       <Footer />
+      <HolidayHost />
       {token && user && (
         <Suspense fallback={null}>
+          <FloatingContestTracker />
           {siteConfig.features.chat && <FloatingChatWidget />}
           {siteConfig.features.pvp && (
             <>
@@ -389,6 +402,52 @@ const AppShell: React.FC = () => {
         </Suspense>
       )}
     </div>
+  );
+};
+
+const HolidayHost: React.FC = () => {
+  const { user } = useAuth();
+  const [previewId, setPreviewId] = useState<HolidayId | null>(null);
+  const [toggleOverride, setToggleOverride] = useState<boolean | null>(null);
+  const [storedEnabled] = useState<boolean>(() => {
+    try {
+      const cached = localStorage.getItem('tyyoj_holiday_effects_enabled');
+      return cached === null ? true : cached === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    const onPreview = (ev: Event) => {
+      const detail = (ev as CustomEvent<HolidayId | null>).detail;
+      setPreviewId(detail || null);
+    };
+    const onToggle = (ev: Event) => {
+      const detail = (ev as CustomEvent<boolean>).detail;
+      setToggleOverride(Boolean(detail));
+    };
+    window.addEventListener('tyyoj:holiday-preview', onPreview);
+    window.addEventListener('tyyoj:holiday-toggle', onToggle);
+    return () => {
+      window.removeEventListener('tyyoj:holiday-preview', onPreview);
+      window.removeEventListener('tyyoj:holiday-toggle', onToggle);
+    };
+  }, []);
+
+  const enabled =
+    toggleOverride ??
+    (typeof user?.holiday_effects_enabled === 'boolean'
+      ? user.holiday_effects_enabled
+      : storedEnabled);
+  const detected = enabled ? detectActiveHoliday(new Date(), user?.timezone || 'Asia/Ho_Chi_Minh') : null;
+  const activeHolidayId = previewId ?? detected?.id ?? null;
+  if (!activeHolidayId) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <HolidayEffectsOverlay holidayId={activeHolidayId} />
+    </Suspense>
   );
 };
 

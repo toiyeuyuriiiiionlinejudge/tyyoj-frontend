@@ -35,6 +35,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sigma,
+  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -50,6 +51,10 @@ import { useTheme, ThemeMode } from '../context/useTheme';
 import { useSiteConfig } from '../context/useSiteConfig';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { EDITOR_THEMES, getCodeMirrorTheme } from '../utils/editorThemes';
+import {
+  ALL_HOLIDAY_PRESETS,
+  type HolidayId,
+} from '../utils/holidayDetector';
 import {
   normalizeMathEngine,
   writeStoredMathEngine,
@@ -167,6 +172,7 @@ interface SettingsApiPayload {
   current_organization_id?: number | null;
   custom_script?: string;
   custom_script_enabled?: boolean;
+  holiday_effects_enabled?: boolean;
   member_organizations?: MemberOrg[];
   security?: Partial<SecurityState>;
 }
@@ -217,6 +223,15 @@ export const SettingsView: React.FC = () => {
   const [currentOrgId, setCurrentOrgId] = useState<number | null>(null);
   const [customScript, setCustomScript] = useState<string>('');
   const [customScriptEnabled, setCustomScriptEnabled] = useState<boolean>(false);
+  const [holidayEffectsEnabled, setHolidayEffectsEnabled] = useState<boolean>(() => {
+    try {
+      const cached = localStorage.getItem('tyyoj_holiday_effects_enabled');
+      return cached === null ? true : cached === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [holidayPreviewId, setHolidayPreviewId] = useState<HolidayId | ''>('');
 
   const [memberOrgs, setMemberOrgs] = useState<MemberOrg[]>([]);
   const [security, setSecurity] = useState<SecurityState>({
@@ -297,6 +312,14 @@ export const SettingsView: React.FC = () => {
     setCurrentOrgId(d.current_organization_id ?? null);
     setCustomScript(d.custom_script || '');
     setCustomScriptEnabled(Boolean(d.custom_script_enabled));
+    const holEnabled = d.holiday_effects_enabled !== false;
+    setHolidayEffectsEnabled(holEnabled);
+    try {
+      localStorage.setItem('tyyoj_holiday_effects_enabled', String(holEnabled));
+      window.dispatchEvent(new CustomEvent('tyyoj:holiday-toggle', { detail: holEnabled }));
+    } catch {
+      // Ignore storage failures
+    }
     setMemberOrgs(Array.isArray(d.member_organizations) ? d.member_organizations : []);
     if (d.security) {
       setSecurity({
@@ -613,6 +636,7 @@ export const SettingsView: React.FC = () => {
           current_organization_id: currentOrgId,
           custom_script: customScript,
           custom_script_enabled: customScriptEnabled,
+          holiday_effects_enabled: holidayEffectsEnabled,
         }),
       });
       const json = await res.json();
@@ -630,6 +654,7 @@ export const SettingsView: React.FC = () => {
           language: json.data.language === 'en' ? 'en' : 'vi',
           math_engine: normalizeMathEngine(json.data.math_engine),
           about: json.data.about,
+          holiday_effects_enabled: json.data.holiday_effects_enabled !== false,
         });
         writeStoredMathEngine(json.data.math_engine);
         setLang(json.data.language === 'en' ? 'en' : 'vi', false);
@@ -1242,6 +1267,87 @@ export const SettingsView: React.FC = () => {
                     : '$$\\int_0^{\\infty} e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2},\\quad \\ce{H2O},\\quad \\dv{f}{x}$$'
                 }
               />
+            </div>
+          </div>
+
+          {/* Seasonal Holiday Effects & Live Preview */}
+          <div className="tyyoj-glass rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-amber-500" />
+                  <span>{t('settings.holiday_effects_title')}</span>
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                  {t('settings.holiday_effects_desc')}
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  data-testid="settings-holiday-toggle"
+                  checked={holidayEffectsEnabled}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setHolidayEffectsEnabled(checked);
+                    try {
+                      localStorage.setItem('tyyoj_holiday_effects_enabled', String(checked));
+                      window.dispatchEvent(
+                        new CustomEvent('tyyoj:holiday-toggle', { detail: checked }),
+                      );
+                    } catch {
+                      // Ignore
+                    }
+                  }}
+                  className="h-4 w-4 accent-pink-500 rounded cursor-pointer"
+                />
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {holidayEffectsEnabled
+                    ? t('settings.holiday_effects_on')
+                    : t('settings.holiday_effects_off')}
+                </span>
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <label
+                htmlFor="holiday-preview-select"
+                className="text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                {t('settings.holiday_preview_label')}
+              </label>
+              <select
+                id="holiday-preview-select"
+                data-testid="settings-holiday-preview-select"
+                value={holidayPreviewId}
+                onChange={(e) => {
+                  const next = e.target.value as HolidayId | '';
+                  setHolidayPreviewId(next);
+                  window.dispatchEvent(
+                    new CustomEvent('tyyoj:holiday-preview', { detail: next || null }),
+                  );
+                }}
+                className="tyyoj-select min-h-[36px] text-xs max-w-xs"
+              >
+                <option value="">{t('settings.holiday_preview_auto')}</option>
+                {ALL_HOLIDAY_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {language === 'vi' ? preset.name_vi : preset.name_en}
+                  </option>
+                ))}
+              </select>
+              {holidayPreviewId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHolidayPreviewId('');
+                    window.dispatchEvent(new CustomEvent('tyyoj:holiday-preview', { detail: null }));
+                  }}
+                  className="tyyoj-btn-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  {t('settings.holiday_preview_stop')}
+                </button>
+              )}
             </div>
           </div>
         </form>

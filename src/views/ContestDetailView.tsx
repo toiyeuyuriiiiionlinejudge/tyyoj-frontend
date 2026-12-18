@@ -40,6 +40,7 @@ import {
   Loader2,
   RefreshCw,
   FileText,
+  Star,
 } from 'lucide-react';
 import { MathMarkdown } from '../components/MathMarkdown';
 import { ModalShell } from '../components/ModalShell';
@@ -386,13 +387,19 @@ const formatDuration = (ms: number): string => {
 export const ContestDetailView: React.FC = () => {
   const { key } = useParams<{ key: string }>();
   const navigate = useNavigate();
-  const { token, user } = useAuth();
+  const { token, user, updateUserLocal } = useAuth();
   const { t, lang: globalLang } = useI18n();
   const { siteConfig } = useSiteConfig();
 
   const [activeTab, setActiveTab] = useState<DetailTab>('info');
   const [contest, setContest] = useState<ContestDetailData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [officialLockInfo, setOfficialLockInfo] = useState<{
+    id: number;
+    key: string;
+    name: string;
+    ends_at: string;
+  } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [toastMsg, setToastMsg] = useState<{ text: string; isError: boolean } | null>(null);
 
@@ -561,9 +568,16 @@ export const ContestDetailView: React.FC = () => {
       const res = await fetch(`/api/v2/contest/${key}?lang=${globalLang}`, { headers });
       const json = await res.json();
       if (!res.ok) {
+        if (json?.error === 'OFFICIAL_CONTEST_LOCK_ACTIVE' && json?.official_contest) {
+          setOfficialLockInfo(json.official_contest);
+          setLoadError(t('contests.official_lock_title'));
+          return;
+        }
+        setOfficialLockInfo(null);
         setLoadError(json.error || t('contest.load_unavailable'));
         return;
       }
+      setOfficialLockInfo(null);
       setLoadError(null);
       setContest(json.data);
       if (json.data) {
@@ -1149,6 +1163,25 @@ export const ContestDetailView: React.FC = () => {
     }
   };
 
+  const handleTogglePriority = async () => {
+    if (!token || !contest) return;
+    const isPinned = user?.priority_contest_id === contest.id;
+    const nextId = isPinned ? null : contest.id;
+    const res = await fetch('/api/v2/user/priority-contest', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ contest_id: nextId }),
+    });
+    if (res.ok) {
+      updateUserLocal({ priority_contest_id: nextId });
+      window.dispatchEvent(new CustomEvent('tyyoj:tracker-refresh'));
+      notify(nextId ? t('tracker.pinned_ok') : t('tracker.unpinned_ok'));
+    }
+  };
+
   if (loadError) {
     return (
       <div className="max-w-2xl mx-auto py-16 px-4 text-center space-y-4">
@@ -1157,12 +1190,28 @@ export const ContestDetailView: React.FC = () => {
             <Lock className="w-7 h-7" />
           </div>
           <h1 className="font-display-page text-slate-900 dark:text-white">{loadError}</h1>
-          <Link
-            to="/contests"
-            className="tyyoj-btn-primary inline-flex items-center gap-2 px-4 min-h-[38px] rounded-lg text-sm font-semibold"
-          >
-            {t('contest.back_to_list')}
-          </Link>
+          {officialLockInfo && (
+            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+              <p>
+                {t('contests.official_lock_desc', { name: officialLockInfo.name })}
+              </p>
+              <Link
+                to={`/contest/${officialLockInfo.key}`}
+                data-testid="official-lock-return-link"
+                className="tyyoj-btn-primary inline-flex items-center gap-2 px-4 min-h-[38px] rounded-lg text-sm font-semibold"
+              >
+                {t('contests.official_lock_cta')}
+              </Link>
+            </div>
+          )}
+          <div>
+            <Link
+              to="/contests"
+              className="tyyoj-btn-secondary inline-flex items-center gap-2 px-4 min-h-[38px] rounded-lg text-sm font-semibold"
+            >
+              {t('contest.back_to_list')}
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -1240,6 +1289,12 @@ export const ContestDetailView: React.FC = () => {
                 >
                   {contest.is_rated ? t('contests.rated_badge') : t('contests.unrated_badge')}
                 </span>
+                {contest.is_official && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/14 text-rose-700 dark:text-rose-300 border border-rose-500/25 font-bold">
+                    <ShieldAlert className="w-3 h-3" />
+                    {t('contests.official_badge')}
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 tabular-nums-meta">
                   <Users className="w-3.5 h-3.5" />
                   {contest.participant_count} {t('contests.participants')}
@@ -1292,6 +1347,29 @@ export const ContestDetailView: React.FC = () => {
               </>
             )}
 
+            {token && status !== 'ended' && (
+              <button
+                type="button"
+                data-testid="contest-detail-pin-priority"
+                onClick={() => void handleTogglePriority()}
+                className={`tyyoj-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer ${
+                  user?.priority_contest_id === contest.id
+                    ? 'border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                    : ''
+                }`}
+              >
+                <Star
+                  className={`w-3.5 h-3.5 ${
+                    user?.priority_contest_id === contest.id ? 'fill-amber-500 text-amber-500' : ''
+                  }`}
+                />
+                <span>
+                  {user?.priority_contest_id === contest.id
+                    ? t('tracker.unpin_priority')
+                    : t('tracker.pin_priority')}
+                </span>
+              </button>
+            )}
             {contest.is_registered && token && <button type="button" ref={leaveTrigger} onClick={()=>setLeaveOpen(true)} className="tyyoj-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 min-h-[38px] text-xs font-semibold border border-rose-500/30 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10"><LogOut size={15}/>{vi?'Rời kỳ thi':'Leave Contest'}</button>}
             {(contest.show_problems || contest.can_edit) && (
               <div className="inline-flex flex-wrap items-center gap-1.5">

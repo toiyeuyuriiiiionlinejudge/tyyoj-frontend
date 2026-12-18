@@ -22,6 +22,7 @@ import { getSubmissionPath } from '../utils/submissionUrl';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
+import { usePageVisibility } from '../hooks/usePageVisibility';
 
 export type SubmissionLifecycleStatus = 'queued' | 'compiling' | 'judging' | 'done';
 
@@ -348,6 +349,7 @@ export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProp
   );
   const [compileExpanded, setCompileExpanded] = useState(false);
   const acceptedFiredForRef = useRef<number | null>(null);
+  const isPageVisible = usePageVisibility();
 
   const isDone = progress.status === 'done';
 
@@ -384,7 +386,7 @@ export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProp
   );
 
   useEffect(() => {
-    if (isDone) return;
+    if (isDone || !isPageVisible) return;
 
     let cancelled = false;
     let activeController: AbortController | null = null;
@@ -424,7 +426,7 @@ export const InlineSubmissionStatusCard: React.FC<InlineSubmissionStatusCardProp
       window.clearInterval(intervalId);
       activeController?.abort();
     };
-  }, [submissionId, token, isDone]);
+  }, [submissionId, token, isDone, isPageVisible]);
 
   useEffect(() => {
     if (

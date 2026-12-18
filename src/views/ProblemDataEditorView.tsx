@@ -246,6 +246,8 @@ export const ProblemDataEditorView: React.FC = () => {
   const {
     uploads: chunkUploads,
     startUpload: startChunkUpload,
+    pauseUpload: pauseChunkUpload,
+    resumeUpload: resumeChunkUpload,
     cancelUpload: cancelChunkUpload,
     retryUpload: retryChunkUpload,
     dismissUpload: dismissChunkUpload,
@@ -875,6 +877,8 @@ export const ProblemDataEditorView: React.FC = () => {
 
             <ChunkedUploadProgress
               uploads={chunkUploads}
+              onPause={pauseChunkUpload}
+              onResume={resumeChunkUpload}
               onCancel={cancelChunkUpload}
               onRetry={retryChunkUpload}
               onDismiss={dismissChunkUpload}

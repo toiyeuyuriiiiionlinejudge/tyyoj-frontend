@@ -67,6 +67,7 @@ import {
   type PdfMathEngineOption,
 } from '../utils/mathEngine';
 import { queryClient } from '../utils/realtime';
+import { compressedFetch } from '../utils/compressedFetch';
 import {
   CaseExecutionResult,
   DEFAULT_CODE_TEMPLATES,
@@ -484,7 +485,7 @@ export const ProblemDetailView: React.FC = () => {
         ? `/api/v2/contest/${encodeURIComponent(contestKey)}/problem/${encodeURIComponent(code)}/submit`
         : `/api/v2/problem/${encodeURIComponent(code)}/submit`;
 
-      const res = await fetch(submitEndpoint, {
+      const res = await compressedFetch(submitEndpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({

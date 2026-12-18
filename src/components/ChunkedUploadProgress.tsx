@@ -1,145 +1,141 @@
 /**
- * @file Visual upload queue monitor displaying real-time chunk progress, speed, and ETA.
+ * @file Resumable parallel chunked upload queue card displaying speed, ETA,
+ * adaptive concurrency streams, and Pause / Resume / Cancel / Retry actions.
  */
 
 import React from 'react';
 import {
   CheckCircle2,
-  XCircle,
-  Ban,
-  RotateCcw,
-  X,
+  AlertCircle,
   Loader2,
-  FileUp,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import { useI18n } from '../context/useI18n';
-import {
-  ChunkUploadItem,
-  formatTransferBytes,
-  formatTransferEta,
-} from '../utils/chunkedUpload';
+import type { ChunkedUploadTask } from '../utils/parallelChunkUploader';
 
-interface ChunkedUploadProgressProps {
-  uploads: ChunkUploadItem[];
-  onCancel: (localId: string) => void;
-  onRetry: (localId: string) => void;
-  onDismiss: (localId: string) => void;
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-export const ChunkedUploadProgress: React.FC<ChunkedUploadProgressProps> = ({
+function formatEta(secs: number | null): string {
+  if (secs === null || !Number.isFinite(secs) || secs < 0) return '--';
+  if (secs < 60) return `${secs}s`;
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}m ${s}s`;
+}
+
+interface Props {
+  uploads: ChunkedUploadTask[];
+  onPause?: (clientId: string) => void;
+  onResume?: (clientId: string) => void;
+  onCancel?: (clientId: string) => void;
+  onRetry?: (clientId: string) => void;
+  onDismiss?: (clientId: string) => void;
+}
+
+export const ChunkedUploadProgress: React.FC<Props> = ({
   uploads,
+  onPause,
+  onResume,
   onCancel,
   onRetry,
   onDismiss,
 }) => {
   const { t } = useI18n();
-
-  if (!uploads || uploads.length === 0) {
-    return null;
-  }
+  if (!uploads || uploads.length === 0) return null;
 
   return (
     <div className="space-y-2.5" data-testid="chunked-upload-progress-list">
-      {uploads.map((item) => {
+      {uploads.map((state) => {
         const isActive =
-          item.status === 'preparing' ||
-          item.status === 'uploading' ||
-          item.status === 'assembling';
-        const isDone = item.status === 'completed';
-        const isError = item.status === 'error';
-        const isCancelled = item.status === 'cancelled';
-
-        const barColor = isDone
-          ? 'bg-emerald-500'
-          : isError
-          ? 'bg-red-500'
-          : isCancelled
-          ? 'bg-slate-400 dark:bg-zinc-600'
-          : 'bg-rose-600';
-
-        const statusLabel =
-          item.status === 'preparing'
-            ? t('upload.status_preparing')
-            : item.status === 'uploading'
-            ? t('upload.status_uploading')
-            : item.status === 'assembling'
-            ? t('upload.status_assembling')
-            : item.status === 'completed'
-            ? t('upload.status_completed')
-            : item.status === 'cancelled'
-            ? t('upload.status_cancelled')
-            : t('upload.status_error');
+          state.status === 'hashing' || state.status === 'uploading' || state.status === 'assembling';
+        const isPaused = state.status === 'paused';
+        const isDone = state.status === 'done';
+        const isError = state.status === 'error' || state.status === 'canceled';
 
         return (
           <div
-            key={item.localId}
-            className="rounded-xl border border-slate-900/10 dark:border-white/10 tyyoj-glass-subtle p-3.5 shadow-xs space-y-2"
+            key={state.clientId}
+            data-testid="chunked-upload-progress"
+            className="tyyoj-glass-subtle rounded-xl border border-slate-900/10 dark:border-white/15 p-3.5 space-y-2.5"
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="shrink-0">
-                  {isActive && <Loader2 className="w-4 h-4 text-rose-500 animate-spin" />}
-                  {isDone && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-                  {isError && <XCircle className="w-4 h-4 text-red-500" />}
-                  {isCancelled && <Ban className="w-4 h-4 text-slate-400" />}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <FileUp className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                      {item.filename}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">
-                      {statusLabel}
-                    </span>
-                    <span className="font-mono">
-                      {formatTransferBytes(item.uploadedBytes)} / {formatTransferBytes(item.totalBytes)}
-                    </span>
-                    <span>
-                      {t('upload.chunk_progress')} {item.completedChunks} / {item.totalChunks}
-                    </span>
-                    {isActive && item.speedBytesPerSec > 0 && (
-                      <span className="font-mono text-rose-600 dark:text-rose-400">
-                        {formatTransferBytes(item.speedBytesPerSec)}/s • {t('upload.eta')}{' '}
-                        {formatTransferEta(item.etaSeconds)}
-                      </span>
-                    )}
-                  </div>
-                </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                {state.status === 'hashing' && (
+                  <ShieldCheck className="w-4 h-4 text-sky-500 animate-pulse shrink-0" />
+                )}
+                {(state.status === 'uploading' || state.status === 'assembling') && (
+                  <Loader2 className="w-4 h-4 text-pink-500 animate-spin shrink-0" />
+                )}
+                {isPaused && <Pause className="w-4 h-4 text-amber-500 shrink-0" />}
+                {isDone && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
+                {isError && <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />}
+                <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                  {state.fileName}
+                </span>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs font-bold font-mono text-slate-800 dark:text-slate-200 w-10 text-right">
-                  {item.percentage}%
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                  {state.percent}%
                 </span>
-                {isActive && (
+                {(state.status === 'uploading' || state.status === 'hashing') && onPause && (
                   <button
                     type="button"
-                    onClick={() => onCancel(item.localId)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-900/15 dark:border-white/15 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-zinc-800 transition cursor-pointer"
+                    onClick={() => onPause(state.clientId)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer"
+                    title={t('upload.pause_btn')}
                   >
-                    <X className="w-3 h-3" />
-                    <span>{t('upload.cancel')}</span>
+                    <Pause className="w-3 h-3" />
+                    <span>{t('upload.pause_btn')}</span>
                   </button>
                 )}
-                {(isError || isCancelled) && (
+                {isPaused && onResume && (
                   <button
                     type="button"
-                    onClick={() => onRetry(item.localId)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-[11px] font-semibold transition cursor-pointer"
+                    onClick={() => onResume(state.clientId)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer"
+                    title={t('upload.resume_btn')}
+                  >
+                    <Play className="w-3 h-3" />
+                    <span>{t('upload.resume_btn')}</span>
+                  </button>
+                )}
+                {(isActive || isPaused) && onCancel && (
+                  <button
+                    type="button"
+                    onClick={() => onCancel(state.clientId)}
+                    className="p-1 rounded hover:bg-rose-500/15 text-slate-500 hover:text-rose-500 transition cursor-pointer"
+                    title={t('upload.cancel_btn')}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {state.status === 'error' && onRetry && (
+                  <button
+                    type="button"
+                    onClick={() => onRetry(state.clientId)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    <span>{t('upload.retry')}</span>
+                    {t('upload.retry_btn')}
                   </button>
                 )}
-                {!isActive && (
+                {(isDone || isError) && onDismiss && (
                   <button
                     type="button"
-                    onClick={() => onDismiss(item.localId)}
-                    title={t('upload.dismiss')}
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-200 dark:hover:bg-zinc-800 transition cursor-pointer"
+                    onClick={() => onDismiss(state.clientId)}
+                    className="p-1 rounded hover:bg-slate-900/10 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 cursor-pointer"
+                    title={t('upload.dismiss_btn')}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -147,17 +143,56 @@ export const ChunkedUploadProgress: React.FC<ChunkedUploadProgressProps> = ({
               </div>
             </div>
 
-            <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-zinc-800 overflow-hidden">
+            <div className="w-full h-2 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-150 ${barColor}`}
-                style={{ width: `${item.percentage}%` }}
+                className={`h-full transition-all duration-200 rounded-full ${
+                  isDone
+                    ? 'bg-emerald-500'
+                    : isError
+                      ? 'bg-rose-500'
+                      : isPaused
+                        ? 'bg-amber-500'
+                        : 'bg-gradient-to-r from-pink-500 via-purple-500 to-sky-500'
+                }`}
+                style={{ width: `${Math.min(100, Math.max(0, state.percent))}%` }}
               />
             </div>
 
-            {isError && item.error && (
-              <p className="text-[11px] text-red-600 dark:text-red-400 font-medium">
-                {item.error}
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300 font-mono">
+              <span>
+                {formatBytes(state.bytesUploaded)} / {formatBytes(state.totalBytes)}
+                {state.totalChunks > 1
+                  ? ` • ${t('upload.chunks_progress', {
+                      done: state.completedChunks,
+                      total: state.totalChunks,
+                    })}`
+                  : ''}
+              </span>
+              {state.status === 'hashing' && <span>{t('upload.status_preparing')}</span>}
+              {state.status === 'uploading' && (
+                <span>
+                  {formatBytes(state.speedBps)}/s • ETA {formatEta(state.etaSeconds)} • {state.concurrency}x
+                  {state.resumedFromChunks > 0 ? ` • ${t('upload.resumed_badge')}` : ''}
+                </span>
+              )}
+              {isPaused && <span>{t('upload.paused_status')}</span>}
+              {state.status === 'assembling' && <span>{t('upload.status_assembling')}</span>}
+              {isDone && (
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  {t('upload.status_completed')}
+                </span>
+              )}
+              {state.status === 'canceled' && (
+                <span className="text-amber-600 dark:text-amber-400">
+                  {t('upload.status_cancelled')}
+                </span>
+              )}
+            </div>
+
+            {state.errorMessage && (
+              <div className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/25 rounded-lg px-2.5 py-1.5">
+                {state.errorMessage}
+              </div>
             )}
           </div>
         );

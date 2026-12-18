@@ -103,6 +103,8 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
     uploads,
     hasActiveUploads,
     startUpload,
+    pauseUpload,
+    resumeUpload,
     cancelUpload,
     retryUpload,
     dismissUpload,
@@ -497,6 +499,8 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ token, isOwner
       {/* Live Chunked Upload Progress Queue */}
       <ChunkedUploadProgress
         uploads={uploads}
+        onPause={pauseUpload}
+        onResume={resumeUpload}
         onCancel={cancelUpload}
         onRetry={retryUpload}
         onDismiss={dismissUpload}

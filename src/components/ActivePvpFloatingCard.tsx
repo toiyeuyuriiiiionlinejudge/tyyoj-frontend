@@ -9,6 +9,7 @@ import { AlertTriangle, Clock, Flag, LogIn, Swords } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useI18n } from '../context/useI18n';
 import { useSocketRoom } from '../utils/realtime';
+import { usePageVisibility } from '../hooks/usePageVisibility';
 import { ModalOverlay, Portal } from './Portal';
 import {
   computeRemainingSecs,
@@ -22,6 +23,7 @@ export const ActivePvpFloatingCard: React.FC = () => {
   const { t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
+  const isPageVisible = usePageVisibility();
 
   const [activeMatch, setActiveMatch] = useState<PvpActiveMatchSummary | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -85,18 +87,18 @@ export const ActivePvpFloatingCard: React.FC = () => {
   const visible = shouldShowActivePvpCard(activeMatch, location.pathname);
 
   useEffect(() => {
-    if (!token || !user || (!visible && !activeMatch)) return undefined;
+    if (!token || !user || (!visible && !activeMatch) || !isPageVisible) return undefined;
     const poll = window.setInterval(() => {
       void refreshActiveMatch();
     }, 5000);
     return () => window.clearInterval(poll);
-  }, [token, user, visible, activeMatch, refreshActiveMatch]);
+  }, [token, user, visible, activeMatch, isPageVisible, refreshActiveMatch]);
 
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!visible || !isPageVisible) return undefined;
     const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(tick);
-  }, [visible]);
+  }, [visible, isPageVisible]);
 
   const handleConfirmSurrender = async () => {
     if (!token || !activeMatch || surrendering) return;

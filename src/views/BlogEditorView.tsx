@@ -12,6 +12,7 @@ import { useI18n } from '../context/useI18n';
 import { BlogMetaCapabilities, BlogPostItem } from '../types/blog';
 import { MartorMarkdownEditor } from '../components/MartorMarkdownEditor';
 import { LookupUser, SearchableUserMultiSelect } from '../components/SearchableUserMultiSelect';
+import { compressedFetch } from '../utils/compressedFetch';
 
 function toLocalDateTimeInput(iso?: string): string {
   if (!iso) return '';
@@ -148,7 +149,7 @@ export const BlogEditorView: React.FC = () => {
 
     try {
       const targetUrl = isEdit && slug ? `/api/v2/blog/${encodeURIComponent(slug)}` : '/api/v2/blog';
-      const res = await fetch(targetUrl, {
+      const res = await compressedFetch(targetUrl, {
         method: isEdit ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
